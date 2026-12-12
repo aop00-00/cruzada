@@ -101,3 +101,10 @@ El pellizco para zoom queda para H3.
 
 - El repositorio estaba vacío; H1 se publica directamente en `main` como
   commit inicial.
+
+## Vista previa en Vercel
+
+- Además de Cloudflare Pages (hosting final), el proyecto se despliega en
+  Vercel (plan gratuito) para poder revisarlo desde el celular. `vercel.json`
+  fija Vite, `dist/` y `no-cache` para `sw.js`. `public/_headers` es el
+  equivalente para Cloudflare Pages.

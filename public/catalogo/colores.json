@@ -1,0 +1,294 @@
+{
+  "provisional": true,
+  "nota": "Paleta provisional. Reemplazar con la lista de colores del proveedor (nombres exactos).",
+  "colores": [
+    {
+      "id": "blanco",
+      "nombre": "Blanco",
+      "hex": "#F4F4F1",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "negro",
+      "nombre": "Negro",
+      "hex": "#141414",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "rojo-ferrari",
+      "nombre": "Rojo Ferrari",
+      "hex": "#C8102E",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "rojo-vino",
+      "nombre": "Rojo Vino",
+      "hex": "#6E1423",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "rosa-mexicano",
+      "nombre": "Rosa Mexicano",
+      "hex": "#E4007C",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "rosa-pastel",
+      "nombre": "Rosa Pastel",
+      "hex": "#F4B6C8",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "naranja",
+      "nombre": "Naranja",
+      "hex": "#F26B1D",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "amarillo",
+      "nombre": "Amarillo",
+      "hex": "#FFCC00",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "oro",
+      "nombre": "Oro",
+      "hex": "#C9A13B",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "plata",
+      "nombre": "Plata",
+      "hex": "#B8B9BC",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "gris-oxford",
+      "nombre": "Gris Oxford",
+      "hex": "#4A4D52",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "gris-perla",
+      "nombre": "Gris Perla",
+      "hex": "#C9CACC",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "azul-rey",
+      "nombre": "Azul Rey",
+      "hex": "#1D4FB8",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "azul-marino",
+      "nombre": "Azul Marino",
+      "hex": "#14213D",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "azul-cielo",
+      "nombre": "Azul Cielo",
+      "hex": "#5BB8E8",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "turquesa",
+      "nombre": "Turquesa",
+      "hex": "#1FB5AD",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "verde-bandera",
+      "nombre": "Verde Bandera",
+      "hex": "#006847",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "verde-limon",
+      "nombre": "Verde Limón",
+      "hex": "#8DC63F",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "verde-militar",
+      "nombre": "Verde Militar",
+      "hex": "#4B5320",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "morado",
+      "nombre": "Morado",
+      "hex": "#5B2A86",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "lila",
+      "nombre": "Lila",
+      "hex": "#B49CD8",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "cafe",
+      "nombre": "Café",
+      "hex": "#5C3A21",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "camel",
+      "nombre": "Camel",
+      "hex": "#C19A6B",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    },
+    {
+      "id": "hueso",
+      "nombre": "Hueso",
+      "hex": "#E9E1CC",
+      "materiales": [
+        "piel",
+        "sintetico",
+        "charol",
+        "hilo-bordado",
+        "agujeta"
+      ]
+    }
+  ]
+}

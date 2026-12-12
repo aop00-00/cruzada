@@ -1,0 +1,9 @@
+{
+  "moldes": [
+    {
+      "id": "agujeta",
+      "nombre": "Guante de agujeta",
+      "ruta": "moldes/agujeta"
+    }
+  ]
+}

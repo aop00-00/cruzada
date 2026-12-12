@@ -1,0 +1,5 @@
+# Cloudflare Pages: el service worker siempre se revisa para que lleguen las actualizaciones.
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache

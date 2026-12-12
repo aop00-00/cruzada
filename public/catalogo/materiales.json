@@ -1,0 +1,25 @@
+{
+  "provisional": true,
+  "materiales": [
+    {
+      "id": "piel",
+      "nombre": "Piel"
+    },
+    {
+      "id": "sintetico",
+      "nombre": "Sintético"
+    },
+    {
+      "id": "charol",
+      "nombre": "Charol"
+    },
+    {
+      "id": "hilo-bordado",
+      "nombre": "Hilo de bordado"
+    },
+    {
+      "id": "agujeta",
+      "nombre": "Agujeta de algodón"
+    }
+  ]
+}

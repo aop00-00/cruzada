@@ -1,0 +1,275 @@
+{
+  "id": "agujeta",
+  "nombre": "Guante de agujeta",
+  "provisional": true,
+  "notaProvisional": "Capas generadas con scripts/placeholder-molde.ts a partir de referencia/mapa-zonas.webp. Se reemplaza con los renders finales de Blender.",
+  "vistas": [
+    {
+      "id": "dorso",
+      "nombre": "Dorso",
+      "completa": {
+        "ancho": 1073,
+        "alto": 2048
+      },
+      "preview": {
+        "ancho": 536,
+        "alto": 1024
+      }
+    },
+    {
+      "id": "palma",
+      "nombre": "Palma",
+      "completa": {
+        "ancho": 1005,
+        "alto": 2048
+      },
+      "preview": {
+        "ancho": 502,
+        "alto": 1024
+      }
+    }
+  ],
+  "zonas": [
+    {
+      "id": "dorso",
+      "numero": 1,
+      "nombre": "Dorso",
+      "colorId": "#FF0000",
+      "vistas": [
+        "dorso",
+        "palma",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "muneca",
+      "numero": 2,
+      "nombre": "Muñeca",
+      "colorId": "#00FF00",
+      "vistas": [
+        "dorso",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "ribete",
+      "numero": 3,
+      "nombre": "Ribete general",
+      "colorId": "#0000FF",
+      "vistas": [
+        "dorso",
+        "palma",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "pulgar-exterior",
+      "numero": 4,
+      "nombre": "Pulgar exterior",
+      "colorId": "#FFFF00",
+      "vistas": [
+        "dorso",
+        "palma",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "pulgar-interior",
+      "numero": 5,
+      "nombre": "Pulgar interior",
+      "colorId": "#FF00FF",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "ribete-pulgar",
+      "numero": 6,
+      "nombre": "Ribete del pulgar",
+      "colorId": "#00FFFF",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "palma-izquierda",
+      "numero": 7,
+      "nombre": "Palma izquierda",
+      "colorId": "#800000",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "palma-derecha",
+      "numero": 8,
+      "nombre": "Palma derecha",
+      "colorId": "#008000",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "charol",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "piel"
+    },
+    {
+      "id": "agujetas",
+      "numero": 9,
+      "nombre": "Agujetas",
+      "colorId": "#000080",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "agujeta"
+    },
+    {
+      "id": "espada",
+      "numero": 10,
+      "nombre": "Espada «Hecho en México»",
+      "colorId": "#808000",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "hilo-bordado"
+    },
+    {
+      "id": "logo-curvatura",
+      "numero": 11,
+      "nombre": "Logo de la curvatura de los dedos",
+      "colorId": "#800080",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "hilo-bordado"
+    },
+    {
+      "id": "cruz-logo-dorso",
+      "numero": 12,
+      "nombre": "Relleno de la cruz del logo del dorso",
+      "colorId": "#008080",
+      "vistas": [
+        "dorso"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "hilo-bordado"
+    }
+  ],
+  "acabados": [
+    {
+      "id": "mate",
+      "nombre": "Mate",
+      "brillo": 0.15,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0,
+      "gradiente": 0
+    },
+    {
+      "id": "brillante",
+      "nombre": "Brillante",
+      "brillo": 0.6,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0,
+      "gradiente": 0
+    },
+    {
+      "id": "charol",
+      "nombre": "Charol",
+      "brillo": 1,
+      "contrasteSombra": 0.45,
+      "tinteBrillo": 0,
+      "gradiente": 0
+    },
+    {
+      "id": "metalico",
+      "nombre": "Metálico",
+      "brillo": 0.8,
+      "contrasteSombra": 0.15,
+      "tinteBrillo": 0.85,
+      "gradiente": 0.3
+    }
+  ],
+  "areasLogo": []
+}

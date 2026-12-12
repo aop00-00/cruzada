@@ -1,0 +1,103 @@
+# Decisiones
+
+Registro de decisiones tomadas donde el documento de arranque era ambiguo o
+donde hubo que elegir entre opciones. La más reciente va al final.
+
+## Stack y dependencias
+
+| Paquete | Versión | Nota |
+|---|---|---|
+| react / react-dom | 18.3.1 | El documento pide React 18 (ya existe la 19). |
+| zustand + zundo | 5.1.0 / 2.3.0 | zundo da deshacer/rehacer. Límite: 100 pasos (mínimo pedido: 50). |
+| zod | 4.6.7 | Valida molde.json, catálogos y diseños importados. |
+| idb-keyval | 6.3.0 | Guardado en IndexedDB (se usa en H4). |
+| vite / @vitejs/plugin-react | 8.4.2 / 6.3.1 | |
+| typescript | 7.0.2 | `strict` + `noUncheckedIndexedAccess`. |
+| tailwindcss + @tailwindcss/vite | 4.3.5 | Tailwind 4, sin `tailwind.config`; los colores viven en `src/index.css` (`@theme`). |
+| vite-plugin-pwa | 2.0.0 | `npm audit` marca 4 avisos moderados en `glob`/`minimatch` de workbox-build. Sólo se usan al compilar, no llegan al celular. |
+| vitest | 5.1.2 | |
+| @napi-rs/canvas | 1.2.1 | Canvas en Node para pruebas y scripts (binario precompilado, sin compilar nada). |
+| tsx | 4.23.15 | Ejecuta los scripts en TypeScript. |
+
+Sin librería de gestos: tocar y deslizar se manejan con Pointer Events.
+El pellizco para zoom queda para H3.
+
+## Molde provisional
+
+- **Fuente única: el mapa de zonas.** `referencia/guante-blanco.webp` y
+  `referencia/mapa-zonas.webp` son renders distintos y no coinciden píxel a
+  píxel (proporciones diferentes). Si las zonas salieran del mapa y la base del
+  render blanco, quedarían desfasadas. Por eso `scripts/placeholder-molde.ts`
+  saca **todo** del mapa:
+  - `zones.png`: clasifica cada píxel por tono y saturación entre las zonas
+    que existen en esa vista. Los logos de marca (10, 11, 12) sólo se permiten
+    dentro de su rectángulo, para que el antialias no se lea como otra zona.
+  - `shading.png`: el brillo (máx. de R, G, B) de cada píxel dividido entre el
+    brillo típico de su zona. Así el volumen y el grano del cuero salen del
+    color original sin importar si era rojo o morado. Después se iguala el
+    brillo medio de todas las zonas (exponente por zona) para que un mismo
+    color se vea igual en cualquier zona.
+  - `highlights.png`: cuánto se acerca cada píxel al blanco respecto al color
+    de su zona (el brillo especular desatura).
+  - `fixed.png`: logo del caballero, etiqueta ovalada de goma y ojillos de
+    ventilación, tal cual vienen en el mapa.
+  - `base.png`: guante blanco = shading + brillo.
+  - Las etiquetas numeradas y sus líneas guía se borran y se rellenan con los
+    vecinos.
+- Las coordenadas del script describen la imagen de referencia, no el guante:
+  la app nunca las usa. Con los renders de Blender el script deja de usarse.
+- El molde provisional sólo tiene **dorso y palma**: no hay referencia de la
+  vista 3/4. Cuando llegue el render final basta con agregar la carpeta
+  `tres-cuartos/` y su entrada en `vistas` de `molde.json`.
+- Las imágenes de referencia llegaron en WebP, no JPG. Se guardan en
+  `referencia/` con su formato original.
+- Resolución: el mapa da ~500×970 px por vista; se escala a 2048 px de alto
+  (completa) y 1024 (vista previa) como pide el documento. La nitidez real
+  llegará con los renders de Blender.
+
+## Convenciones del molde
+
+- Archivos por resolución: `{vista}/{capa}.png` es la resolución completa
+  (exportar) y `{vista}/1024/{capa}.png` la vista previa (pantalla).
+- `molde.json` lleva, además de lo pedido: `provisional`, `notaProvisional`,
+  tamaños por vista (`completa`, `preview`) y en cada zona `materialPorDefecto`
+  y `acabadoPorDefecto` opcionales.
+- Parámetros de acabado en `molde.json`: `brillo` (opacidad de highlights en
+  screen), `contrasteSombra` (pasada extra de shading en multiply, charol),
+  `tinteBrillo` (brillo teñido con el color de la zona, metálico) y
+  `gradiente` (degradado en overlay, metálico).
+- `colorId` de `zones.png`: colores planos arbitrarios y muy distintos entre
+  sí. El motor tolera desviaciones de hasta 48 (distancia RGB) por compresión.
+- `public/moldes/index.json` lista los moldes disponibles (en un sitio
+  estático no se puede listar una carpeta).
+- Colores personalizados en un diseño: `colorId = "custom:#RRGGBB"`.
+
+## Motor
+
+- El motor recibe una `Plataforma` (crear canvas, cargar imagen). Así corre
+  igual en el navegador, en un Web Worker (exportación, H5) y en Node (pruebas).
+- `zones.png` se lee una vez al cargar la vista y se convierte en un índice de
+  zona por píxel (`Uint8Array`). El hit test es una lectura en ese arreglo. Si
+  el dedo cae en un hueco (logo fijo, costura), busca la zona más cercana en un
+  radio de ~1.2 % del alto.
+- Máscaras suaves de 1 px: alfa = vecinos 3×3 de la zona / vecinos que son zona
+  o exterior. Las máscaras de zonas vecinas suman exactamente 1, y se componen
+  con `lighter` (suma): la costura no se aclara ni se oscurece. No se usa
+  `ctx.filter` porque Safari no lo soporta.
+- Caché por zona, recortada a su caja: máscara, color teñido y brillo
+  recortado. Cambiar un color sólo vuelve a teñir esa zona.
+- Máximo 3 vistas compuestas en memoria; las demás se precargan en tiempo
+  libre y se liberan (`width = 0`, `ImageBitmap.close()`).
+- Imágenes cargadas con `createImageBitmap(..., { premultiplyAlpha: 'none',
+  colorSpaceConversion: 'none' })` para no alterar los colores de `zones.png`.
+
+## Pruebas
+
+- `tests/fixtures/referencia-{dorso,palma}.png` son las imágenes de referencia
+  de la composición. Si no existen, la prueba las genera. Para aceptar un
+  cambio visual intencional, bórralas y vuelve a correr `npm test`.
+
+## Repositorio
+
+- El repositorio estaba vacío; H1 se publica directamente en `main` como
+  commit inicial.

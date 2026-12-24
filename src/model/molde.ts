@@ -43,6 +43,17 @@ export const AcabadoSchema = z.object({
   tinteBrillo: z.number().min(0).max(1).default(0),
   /** Intensidad de un degradado sutil sobre la zona (0-1). */
   gradiente: z.number().min(0).max(1).default(0),
+  /** Propiedades físicas para el modelo 3D. */
+  superficie: z
+    .object({
+      rugosidad: z.number().min(0).max(1),
+      metal: z.number().min(0).max(1),
+      barniz: z.number().min(0).max(1),
+      rugosidadBarniz: z.number().min(0).max(1),
+      lustre: z.number().min(0).max(1),
+      relieve: z.number().min(0).max(2),
+    })
+    .optional(),
 });
 export type Acabado = z.infer<typeof AcabadoSchema>;
 
@@ -52,6 +63,28 @@ export const AreaLogoSchema = z.object({
   vista: VistaIdSchema,
 });
 export type AreaLogo = z.infer<typeof AreaLogoSchema>;
+
+const ruta = z.string().min(1);
+const grados = z.number().min(-360).max(360);
+export const Modelo3DSchema = z.object({
+  glb: ruta,
+  ventana: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  pielFrente: ruta,
+  pielAtras: ruta,
+  grano: ruta,
+  trenza: ruta,
+  /** Nombre de la malla en el GLB → zona y tipo de material. */
+  piezas: z.record(
+    z.string(),
+    z.object({
+      zona: z.string().min(1).optional(),
+      tipo: z.enum(['piel', 'vivo', 'satin', 'agujeta', 'calcomania', 'hule', 'hilo', 'orificio']),
+      color: hex.optional(),
+      textura: ruta.optional(),
+    }),
+  ),
+  vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
+});
 
 export const MoldeSchema = z
   .object({
@@ -63,6 +96,8 @@ export const MoldeSchema = z
     zonas: z.array(ZonaSchema).min(1),
     acabados: z.array(AcabadoSchema).min(1),
     areasLogo: z.array(AreaLogoSchema).default([]),
+    /** Modelo 3D. Si falta, la app usa las capas 2D. */
+    modelo3d: Modelo3DSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const unicos = (lista: string[], campo: string) => {
@@ -75,6 +110,16 @@ export const MoldeSchema = z
     unicos(m.zonas.map((z) => z.id), 'id de zona');
     unicos(m.zonas.map((z) => z.colorId.toUpperCase()), 'colorId de zona');
     unicos(m.vistas.map((v) => v.id), 'vista');
+    if (m.modelo3d) {
+      const zonas = new Set(m.zonas.map((z) => z.id));
+      const conPieza = new Set<string>();
+      for (const [nombre, p] of Object.entries(m.modelo3d.piezas)) {
+        if (!p.zona) continue;
+        if (!zonas.has(p.zona)) ctx.addIssue({ code: 'custom', message: `La pieza 3D ${nombre} apunta a una zona que no existe: ${p.zona}` });
+        conPieza.add(p.zona);
+      }
+      for (const z of zonas) if (!conPieza.has(z)) ctx.addIssue({ code: 'custom', message: `La zona ${z} no tiene pieza en el modelo 3D` });
+    }
     const acabados = new Set(m.acabados.map((a) => a.id));
     for (const z of m.zonas) {
       for (const a of z.acabadosPermitidos) {

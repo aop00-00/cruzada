@@ -20,6 +20,10 @@
     {
       "id": "agujeta",
       "nombre": "Agujeta de algodón"
+    },
+    {
+      "id": "satin",
+      "nombre": "Satín"
     }
   ]
 }

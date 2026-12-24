@@ -31,8 +31,9 @@ export default defineConfig({
       },
       workbox: {
         // Todo el molde y el catálogo quedan guardados para usarse sin conexión.
-        globPatterns: ['**/*.{js,css,html,png,json,webmanifest,svg,woff2}'],
-        globIgnores: ['**/referencia/**'],
+        globPatterns: ['**/*.{js,css,html,png,json,webmanifest,svg,woff2,glb,webp}'],
+        // Las capas 2D sólo se usan si el equipo no tiene WebGL: no ocupan espacio de los demás.
+        globIgnores: ['**/referencia/**', '**/moldes/*/dorso/**', '**/moldes/*/palma/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
     }),

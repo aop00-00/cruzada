@@ -14,7 +14,7 @@ npm run build        # compila a dist/
 npm run preview      # sirve dist/ (con service worker)
 ```
 
-Agrega `?debug` a la URL para ver cuánto tarda cada composición.
+Agrega `?debug` a la URL para tener el visor en `window.visor` desde la consola.
 
 ### Scripts
 
@@ -25,23 +25,42 @@ Agrega `?debug` a la URL para ver cuánto tarda cada composición.
 ## Estructura
 
 ```
-src/engine/    motor de composición (sin React): máscaras, hit test, composición
+src/engine3d/  visor 3D (sin React): modelo, materiales, luces, cámara, tocar zonas
+src/engine/    motor 2D por capas (respaldo sin WebGL 2)
 src/model/     tipos, esquemas zod, diseños y migraciones
 src/store/     Zustand (diseño con historial; estado de la interfaz)
 src/ui/        pantallas y componentes
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
 public/catalogo/ colores y materiales del proveedor
+modelado/      genera el guante 3D a partir de las referencias (Python + Blender)
+docs/          plan del guante 3D
 scripts/       herramientas de taller (molde provisional, íconos)
 referencia/    imágenes originales de Iván (no se publican)
 ```
+
+## Regenerar el guante 3D
+
+Sólo hace falta si cambia la forma, una costura o un logo. No se usa al compilar.
+
+```bash
+python3 -m venv .venv3d
+.venv3d/bin/pip install -r modelado/requirements.txt
+PY=.venv3d/bin/python ./modelado/todo.sh /tmp/guante3d .04 80000
+.venv3d/bin/python modelado/verificar.py /tmp/guante3d
+```
+
+El último comando mide la coincidencia con las referencias. El plan, las
+medidas y lo que falta están en [docs/PLAN-3D.md](docs/PLAN-3D.md).
 
 ## Agregar un molde
 
 1. Crea `public/moldes/<id>/molde.json` (mismo formato que `agujeta`).
 2. Por cada vista: `<vista>/{base,shading,highlights,zones,fixed}.png` a 2048 px,
    las mismas en `<vista>/1024/` y `<vista>/logo-areas.json`.
-3. Agrégalo a `public/moldes/index.json`.
+3. Para 3D: el `.glb` con una malla por pieza y la sección `modelo3d` de
+   `molde.json`, que dice a qué zona pertenece cada pieza.
+4. Agrégalo a `public/moldes/index.json`.
 
 No hay que tocar código.
 

@@ -1,0 +1,22 @@
+{
+ "dorso": {
+  "silueta_iou": 0.9737,
+  "desvio_medio_px": 5.86,
+  "p95_px": 17.0,
+  "alto_px": 1456,
+  "z01_iou": 0.958,
+  "z02_iou": 0.944,
+  "z04_iou": 0.727
+ },
+ "palma": {
+  "silueta_iou": 0.9679,
+  "desvio_medio_px": 6.84,
+  "p95_px": 17.0,
+  "alto_px": 1456,
+  "z01_iou": 0.94,
+  "z05_iou": 0.869,
+  "z06_iou": 0.811,
+  "z07_iou": 0.913
+ },
+ "referencia_dorso_vs_palma_iou": 0.946
+}

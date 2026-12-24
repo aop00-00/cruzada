@@ -2,7 +2,7 @@
   "id": "agujeta",
   "nombre": "Guante de agujeta",
   "provisional": true,
-  "notaProvisional": "Capas generadas con scripts/placeholder-molde.ts a partir de referencia/mapa-zonas.webp. Se reemplaza con los renders finales de Blender.",
+  "notaProvisional": "El perfil lateral del guante 3D es inferido: las referencias sólo muestran dorso y palma. Las capas 2D son un respaldo para equipos sin WebGL.",
   "vistas": [
     {
       "id": "dorso",
@@ -33,7 +33,7 @@
     {
       "id": "dorso",
       "numero": 1,
-      "nombre": "Dorso",
+      "nombre": "Dorso y curva de los dedos",
       "colorId": "#FF0000",
       "vistas": [
         "dorso",
@@ -42,12 +42,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "muneca",
@@ -60,17 +62,19 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "ribete",
       "numero": 3,
-      "nombre": "Ribete general",
+      "nombre": "Bases y borde de la abertura",
       "colorId": "#0000FF",
       "vistas": [
         "dorso",
@@ -79,12 +83,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "negro",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "pulgar-exterior",
@@ -98,12 +104,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "pulgar-interior",
@@ -115,12 +123,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "ribete-pulgar",
@@ -132,12 +142,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "palma-izquierda",
@@ -149,12 +161,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "palma-derecha",
@@ -166,12 +180,14 @@
       ],
       "acabadosPermitidos": [
         "mate",
+        "regular",
+        "satinado",
         "brillante",
-        "charol",
         "metalico"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "piel"
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "agujetas",
@@ -182,85 +198,137 @@
         "palma"
       ],
       "acabadosPermitidos": [
-        "mate",
-        "brillante"
+        "regular"
       ],
-      "colorPorDefecto": "negro",
-      "materialPorDefecto": "agujeta"
+      "colorPorDefecto": "blanco",
+      "materialPorDefecto": "agujeta",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "espada",
       "numero": 10,
-      "nombre": "Espada «Hecho en México»",
+      "nombre": "Espada y «HECHO EN MÉXICO»",
       "colorId": "#808000",
       "vistas": [
         "palma"
       ],
       "acabadosPermitidos": [
-        "mate",
-        "brillante",
-        "metalico"
+        "regular"
       ],
       "colorPorDefecto": "negro",
-      "materialPorDefecto": "hilo-bordado"
+      "materialPorDefecto": "hilo-bordado",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "logo-curvatura",
       "numero": 11,
-      "nombre": "Logo de la curvatura de los dedos",
+      "nombre": "Arco y borde de cruz (palma)",
       "colorId": "#800080",
       "vistas": [
         "palma"
       ],
       "acabadosPermitidos": [
-        "mate",
-        "brillante",
-        "metalico"
+        "regular"
       ],
       "colorPorDefecto": "negro",
-      "materialPorDefecto": "hilo-bordado"
+      "materialPorDefecto": "hilo-bordado",
+      "acabadoPorDefecto": "regular"
     },
     {
       "id": "cruz-logo-dorso",
       "numero": 12,
-      "nombre": "Relleno de la cruz del logo del dorso",
+      "nombre": "Interior de la cruz (dorso)",
       "colorId": "#008080",
       "vistas": [
         "dorso"
       ],
       "acabadosPermitidos": [
-        "mate",
-        "brillante",
-        "metalico"
+        "regular"
       ],
       "colorPorDefecto": "blanco",
-      "materialPorDefecto": "hilo-bordado"
+      "materialPorDefecto": "hilo-bordado",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "forro",
+      "numero": 13,
+      "nombre": "Forro satinado",
+      "colorId": "#FF8000",
+      "vistas": [
+        "palma"
+      ],
+      "acabadosPermitidos": [
+        "regular"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "satin",
+      "acabadoPorDefecto": "regular"
     }
   ],
   "acabados": [
     {
       "id": "mate",
       "nombre": "Mate",
-      "brillo": 0.15,
+      "brillo": 0.12,
       "contrasteSombra": 0,
       "tinteBrillo": 0,
-      "gradiente": 0
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.88,
+        "metal": 0,
+        "barniz": 0,
+        "rugosidadBarniz": 0.5,
+        "lustre": 0,
+        "relieve": 1.1
+      }
+    },
+    {
+      "id": "regular",
+      "nombre": "Regular",
+      "brillo": 0.4,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0,
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.4,
+        "metal": 0,
+        "barniz": 0,
+        "rugosidadBarniz": 0.4,
+        "lustre": 0,
+        "relieve": 1
+      }
+    },
+    {
+      "id": "satinado",
+      "nombre": "Satinado",
+      "brillo": 0.55,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0.2,
+      "gradiente": 0.1,
+      "superficie": {
+        "rugosidad": 0.38,
+        "metal": 0.12,
+        "barniz": 0.25,
+        "rugosidadBarniz": 0.42,
+        "lustre": 0.6,
+        "relieve": 0.55
+      }
     },
     {
       "id": "brillante",
       "nombre": "Brillante",
-      "brillo": 0.6,
-      "contrasteSombra": 0,
-      "tinteBrillo": 0,
-      "gradiente": 0
-    },
-    {
-      "id": "charol",
-      "nombre": "Charol",
       "brillo": 1,
-      "contrasteSombra": 0.45,
+      "contrasteSombra": 0.4,
       "tinteBrillo": 0,
-      "gradiente": 0
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.34,
+        "metal": 0,
+        "barniz": 1,
+        "rugosidadBarniz": 0.06,
+        "lustre": 0,
+        "relieve": 0.35
+      }
     },
     {
       "id": "metalico",
@@ -268,8 +336,143 @@
       "brillo": 0.8,
       "contrasteSombra": 0.15,
       "tinteBrillo": 0.85,
-      "gradiente": 0.3
+      "gradiente": 0.3,
+      "superficie": {
+        "rugosidad": 0.33,
+        "metal": 0.92,
+        "barniz": 0.35,
+        "rugosidadBarniz": 0.18,
+        "lustre": 0,
+        "relieve": 0.7
+      }
     }
   ],
-  "areasLogo": []
+  "areasLogo": [],
+  "modelo3d": {
+    "glb": "3d/guante.glb",
+    "ventana": [
+      -3.8,
+      4.8,
+      0,
+      14.8
+    ],
+    "pielFrente": "3d/piel-palma.webp",
+    "pielAtras": "3d/piel-dorso.webp",
+    "grano": "3d/grano.webp",
+    "trenza": "3d/trenza.webp",
+    "piezas": {
+      "z01": {
+        "zona": "dorso",
+        "tipo": "piel"
+      },
+      "z02": {
+        "zona": "muneca",
+        "tipo": "piel"
+      },
+      "z03": {
+        "zona": "ribete",
+        "tipo": "vivo"
+      },
+      "z04": {
+        "zona": "pulgar-exterior",
+        "tipo": "piel"
+      },
+      "z05": {
+        "zona": "pulgar-interior",
+        "tipo": "piel"
+      },
+      "z06": {
+        "zona": "ribete-pulgar",
+        "tipo": "piel"
+      },
+      "z07": {
+        "zona": "palma-izquierda",
+        "tipo": "piel"
+      },
+      "z08": {
+        "zona": "palma-derecha",
+        "tipo": "piel"
+      },
+      "z09": {
+        "zona": "agujetas",
+        "tipo": "agujeta"
+      },
+      "z10": {
+        "zona": "espada",
+        "tipo": "calcomania",
+        "textura": "3d/logo-espada.webp"
+      },
+      "z11": {
+        "zona": "logo-curvatura",
+        "tipo": "calcomania",
+        "textura": "3d/logo-arco.webp"
+      },
+      "z12": {
+        "zona": "cruz-logo-dorso",
+        "tipo": "calcomania",
+        "textura": "3d/logo-cruz.webp"
+      },
+      "z13": {
+        "zona": "forro",
+        "tipo": "satin"
+      },
+      "caballero": {
+        "tipo": "calcomania",
+        "textura": "3d/logo-caballero.webp"
+      },
+      "ovalo": {
+        "tipo": "hule",
+        "textura": "3d/ovalo.webp"
+      },
+      "hilo": {
+        "tipo": "hilo",
+        "color": "#CFC7B4"
+      },
+      "orificios": {
+        "tipo": "orificio",
+        "color": "#070707"
+      },
+      "aros": {
+        "tipo": "orificio",
+        "color": "#1B1B1B"
+      }
+    },
+    "vistas": [
+      {
+        "id": "dorso",
+        "nombre": "Dorso",
+        "guante": "izquierdo",
+        "giro": 0,
+        "inclinacion": 0
+      },
+      {
+        "id": "palma",
+        "nombre": "Palma",
+        "guante": "derecho",
+        "giro": 0,
+        "inclinacion": 0
+      },
+      {
+        "id": "pulgar",
+        "nombre": "Pulgar",
+        "guante": "derecho",
+        "giro": -68,
+        "inclinacion": 6
+      },
+      {
+        "id": "tres-cuartos",
+        "nombre": "3/4",
+        "guante": "derecho",
+        "giro": -32,
+        "inclinacion": 14
+      },
+      {
+        "id": "par",
+        "nombre": "Par",
+        "guante": "par",
+        "giro": 0,
+        "inclinacion": 0
+      }
+    ]
+  }
 }

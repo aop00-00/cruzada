@@ -115,7 +115,7 @@ describe('composición del molde de agujeta', () => {
     d.zonas['muneca']!.colorId = 'azul-marino';
     d.zonas['palma-derecha']!.colorId = 'oro';
     d.zonas['palma-derecha']!.acabadoId = 'metalico';
-    d.zonas['pulgar-exterior']!.acabadoId = 'charol';
+    d.zonas['pulgar-exterior']!.acabadoId = 'brillante';
     estilos = resolverEstilos(d, molde, catalogo);
   });
 

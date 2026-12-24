@@ -108,3 +108,28 @@ El pellizco para zoom queda para H3.
   Vercel (plan gratuito) para poder revisarlo desde el celular. `vercel.json`
   fija Vite, `dist/` y `no-cache` para `sw.js`. `public/_headers` es el
   equivalente para Cloudflare Pages.
+
+## Guante 3D (diciembre)
+
+- **Cambio de alcance.** El documento de arranque decía no usar Three.js ni 3D
+  en tiempo real en esta fase. Se cambió a petición expresa del cliente para
+  diferenciar el producto. Lo demás sigue igual: sitio estático, sin backend,
+  sin servicios de terceros, sin mensualidades y sin IA en la app.
+- **Sin IA generativa para el guante.** El modelo se calcula con código a partir
+  de medidas de las referencias. Los logos salen de los archivos originales.
+- **13 zonas** según la guía nueva de Iván (`referencia/v2`). Reemplazan a las 12
+  anteriores. 01 a 08 llevan color y acabado; 09 a 13 sólo color.
+- **5 acabados:** mate, regular, satinado, brillante y metálico. «Brillante»
+  reemplaza a «charol». Un diseño con un acabado que ya no existe o no permitido
+  en la zona usa el acabado por defecto.
+- **Un guante y su espejo.** El dorso de la referencia es el guante izquierdo y
+  la palma el derecho. Un diseño aplica igual a los dos.
+- **Etiqueta ovalada, caballero e hilo son fijos**, como en la guía.
+- **Perfil inferido.** Ver `docs/PLAN-3D.md`.
+- **El 2D queda de respaldo** para equipos sin WebGL 2. Su mapa de zonas viene
+  del molde provisional y no se rehízo.
+- **three 0.188.0** se descarga aparte (171 KB comprimido) para que la interfaz
+  abra antes. El modelo y las texturas se precargan en paralelo.
+- **Escenario oscuro**, como la guía de Iván: el guante blanco se perdía sobre gris claro.
+- Las imágenes de prueba del 2D se regeneraron por los colores y acabados
+  nuevos. Con el molde anterior las pruebas pasan sin cambios en el motor.

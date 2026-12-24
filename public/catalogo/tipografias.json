@@ -1,0 +1,12 @@
+{
+  "tipografias": [
+    { "id": "anton", "nombre": "Anton", "estilo": "Bloque", "archivo": "letras/anton.woff2" },
+    { "id": "alfa-slab-one", "nombre": "Alfa Slab One", "estilo": "Pesada", "archivo": "letras/alfa-slab-one.woff2" },
+    { "id": "russo-one", "nombre": "Russo One", "estilo": "Deportiva", "archivo": "letras/russo-one.woff2" },
+    { "id": "saira-stencil-one", "nombre": "Saira Stencil One", "estilo": "Esténcil", "archivo": "letras/saira-stencil-one.woff2" },
+    { "id": "cinzel", "nombre": "Cinzel", "estilo": "Romana", "archivo": "letras/cinzel.woff2" },
+    { "id": "unifrakturcook", "nombre": "UnifrakturCook", "estilo": "Gótica", "archivo": "letras/unifrakturcook.woff2" },
+    { "id": "kaushan-script", "nombre": "Kaushan Script", "estilo": "Pincel", "archivo": "letras/kaushan-script.woff2" },
+    { "id": "lobster", "nombre": "Lobster", "estilo": "Cursiva", "archivo": "letras/lobster.woff2" }
+  ]
+}

@@ -1,17 +1,31 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshPhysicalMaterial, Vector2, Vector3, Vector4, type Group, type Texture,
+  BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalMaterial, NoColorSpace, SRGBColorSpace,
+  Vector2, Vector3, Vector4, type Group, type Texture,
 } from 'three';
 import { CapaDelLogo } from './capa';
 import { aLogo, curvaturaDe, dot, marcoDe, type Marco } from './colocacion';
 import { FRAG_OCLUSION, fragPiel, type TexturasPiel } from './materiales';
 import { SuperficiePiel, type DatosPiel } from './superficie';
-import type { EstiloLogo3D, EstilosLogos3D, EstilosZonas3D, Logo3D, Modelo3D, PoseLogo, Tecnica, Vec3 } from './tipos';
+import type { ArteLogo, Dibujo, EstiloLogo3D, EstilosLogos3D, EstilosZonas3D, Modelo3D, PoseLogo, Tecnica, Vec3 } from './tipos';
 
 /** Piel completa en una sola malla: sirve para buscar puntos y para dibujar los logos encima. */
 export interface PielUnida extends DatosPiel {
   /** Cuatro bytes por vértice: sombra horneada, índice de la zona en `zonas`, y dos libres. */
   ao: Uint8Array;
   zonas: string[];
+}
+
+/** Lo que hace falta saber de un logo para moverlo, sea del modelo o de quien diseña. */
+export interface DatosLogo {
+  /** Ancho × alto a escala 1. */
+  medida: [number, number];
+  escala: [number, number];
+  /** Lugar de fábrica; null si no tiene. */
+  base: { centro: Vec3; eje: Vec3 } | null;
+  /** Zona que le da color. */
+  zona: string | null;
+  /** Pieza con volumen real que usa con la técnica «hule». */
+  malla?: string;
 }
 
 /** Franja del borde del puño que tapa el vivo. */
@@ -204,9 +218,18 @@ interface Uniformes {
   uRelieve: { value: number }; uMarco: { value: number };
 }
 
+/** Texturas que se piden hasta que una aplicación las usa. */
+interface Extra { promesa: Promise<Texture[]>; listas: Texture[] | null }
+type TipoExtra = 'relieve' | 'bordado';
+
 interface LogoVivo {
   id: string;
-  def: Logo3D;
+  def: DatosLogo;
+  /** Null si es un logo del modelo. */
+  arte: ArteLogo | null;
+  /** El dibujo impreso; bordado puede llevar otra textura, con el color de cada hilo. */
+  capa: Texture;
+  mallas: Mesh[];
   estilo: EstiloLogo3D | null;
   pose: PoseLogo;
   marco: Marco;
@@ -215,12 +238,15 @@ interface LogoVivo {
   material: MeshPhysicalMaterial;
   geo: BufferGeometry;
   region: { c: Vec3; r: number; n: Vec3; enMano: boolean } | null;
-  capa: CapaDelLogo;
+  piso: CapaDelLogo;
   alfa: Alfa;
   malla: MallaCurva | null;
 }
 
 type PedirTextura = (ruta: string) => Promise<Texture>;
+
+/** Dibujos quitados que se conservan, para que deshacer no los vuelva a calcular. */
+const DIBUJOS_DE_MAS = 4;
 
 /**
  * Los logos del guante. Cada uno se dibuja sobre los mismos triángulos de la piel que tiene debajo:
@@ -234,73 +260,88 @@ export class Logos {
   private zonaSup: Vector3[];
   private zonas3d: EstilosZonas3D = {};
   private salida: Uint32Array<ArrayBuffer>;
-  private extras = new Map<string, Promise<Texture>>();
-  private vacia: Texture;
+  private extras = new Map<string, Extra>();
+  /** Texturas de los logos de quien diseña, de la que lleva más tiempo a la más nueva. */
+  private dibujos = new Map<string, { textura: Texture; alfa: Alfa }>();
+  private atributos: Record<string, BufferAttribute>;
+  private marcado: { id: string | null; fuerza: number } = { id: null, fuerza: 1 };
   private vivo = true;
+  /** Altura de la orilla de la piel en el puño. */
+  private suelo = Infinity;
 
   /**
    * @param capas texturas de color ya cargadas
    * @param mallas piezas con volumen (óvalo) con su geometría en el espacio del guante, compartida por los dos guantes
+   * @param ejeX el contenido de cada guante está corrido esto hacia la izquierda, para girar sobre el centro de la silueta
    */
-  /** Altura de la orilla de la piel en el puño. */
-  private suelo = Infinity;
-
   constructor(
-    modelo: Modelo3D,
+    private modelo: Modelo3D,
     private piel: PielUnida,
-    tex: TexturasPiel,
+    private tex: TexturasPiel,
     capas: Map<string, Texture>,
-    vacia: Texture,
+    private vacia: Texture,
     mallas: Map<string, { geo: BufferGeometry; mallas: Mesh[] }>,
-    grupos: Group[],
+    private grupos: Group[],
     private pedirTextura: PedirTextura,
     private pedirCuadro: () => void,
+    private ejeX = 0,
+    private aniso = 1,
   ) {
-    this.vacia = vacia;
     this.zonaColor = piel.zonas.map(() => new Vector3(1, 1, 1));
     this.zonaSup = piel.zonas.map(() => new Vector3(0.5, 0, 1));
     this.superficie = new SuperficiePiel(piel);
     this.salida = new Uint32Array(piel.idx.length);
     for (let i = 1; i < piel.pos.length; i += 3) this.suelo = Math.min(this.suelo, piel.pos[i]!);
-    const atributos = {
+    this.atributos = {
       position: new BufferAttribute(piel.pos, 3),
       normal: new BufferAttribute(piel.nor, 3),
       aAO: new BufferAttribute(piel.ao, 4, true),
     };
-    let orden = 1;
     for (const [id, def] of Object.entries(modelo.logos)) {
-      const u: Uniformes = {
-        uCapa0: { value: capas.get(def.capas[0]!.textura) ?? vacia },
-        uCapa1: { value: (def.capas[1] && capas.get(def.capas[1].textura)) ?? vacia },
-        uRel: { value: vacia }, uPuntadas: { value: vacia },
-        uColor0: { value: new Vector4() }, uColor1: { value: new Vector4() },
-        uCentro: { value: new Vector3() }, uT: { value: new Vector3() }, uB: { value: new Vector3() }, uN: { value: new Vector3() },
-        uMedida: { value: new Vector2() }, uEscala: { value: 1 }, uCurva: { value: 0 }, uCuerpo: { value: 1 },
-        uBorde: { value: new Vector4() }, uSombra: { value: 0 }, uArrugas: { value: 1 }, uGrabado: { value: 0 }, uReflejo: { value: new Vector2() },
-        uRelieve: { value: 1 }, uMarco: { value: 0 },
-      };
-      const material = materialLogo(u, tex, this.zonaColor, this.zonaSup);
-      const geo = new BufferGeometry();
-      for (const [n, a] of Object.entries(atributos)) geo.setAttribute(n, a);
-      const pose: PoseLogo = { centro: [...def.centro], eje: [...def.eje], escala: 1, giro: 0 };
-      const pieza = def.malla ? mallas.get(def.malla) : undefined;
-      const l: LogoVivo = {
-        id, def, estilo: null, pose, marco: marcoDe(pose), curva: 0, u, material, geo, region: null, capa: new CapaDelLogo(),
-        alfa: unirAlfas(def.capas.map((c) => capas.get(c.textura)).filter((t): t is Texture => !!t)),
-        malla: pieza ? new MallaCurva(pieza.geo, pieza.mallas, def) : null,
-      };
-      for (const g of grupos) {
-        const m = new Mesh(geo, material);
-        m.name = `logo-${id}`;
-        m.renderOrder = orden;
-        m.frustumCulled = false; // la geometría cambia al moverlo
-        m.raycast = () => undefined; // los toques se resuelven en logoEn()
-        g.add(m);
-      }
-      this.vivos.set(id, l);
-      this.colocar(l, pose);
-      orden++;
+      const t = def.capas.map((c) => capas.get(c.textura) ?? vacia), pieza = def.malla ? mallas.get(def.malla) : undefined;
+      const datos = { medida: def.medida, escala: def.escala, base: { centro: def.centro, eje: def.eje }, zona: def.capas.find((c) => c.zona)?.zona ?? null, malla: def.malla };
+      this.agregar(id, datos, null, t, unirAlfas(t.filter((x) => x !== vacia)), { ...datos.base, escala: 1, giro: 0 }, pieza ? new MallaCurva(pieza.geo, pieza.mallas, datos) : null);
     }
+  }
+
+  private agregar(id: string, def: DatosLogo, arte: ArteLogo | null, capas: Texture[], alfa: Alfa, pose: PoseLogo, malla: MallaCurva | null): LogoVivo {
+    const { vacia } = this;
+    const u: Uniformes = {
+      uCapa0: { value: capas[0]! }, uCapa1: { value: capas[1] ?? vacia },
+      uRel: { value: vacia }, uPuntadas: { value: vacia },
+      uColor0: { value: new Vector4() }, uColor1: { value: new Vector4() },
+      uCentro: { value: new Vector3() }, uT: { value: new Vector3() }, uB: { value: new Vector3() }, uN: { value: new Vector3() },
+      uMedida: { value: new Vector2() }, uEscala: { value: 1 }, uCurva: { value: 0 }, uCuerpo: { value: 1 },
+      uBorde: { value: new Vector4() }, uSombra: { value: 0 }, uArrugas: { value: 1 }, uGrabado: { value: 0 }, uReflejo: { value: new Vector2() },
+      uRelieve: { value: 1 }, uMarco: { value: this.marcado.id === id ? this.marcado.fuerza : 0 },
+    };
+    const material = materialLogo(u, this.tex, this.zonaColor, this.zonaSup), geo = new BufferGeometry();
+    for (const [n, a] of Object.entries(this.atributos)) geo.setAttribute(n, a);
+    const l: LogoVivo = {
+      id, def, arte, capa: capas[0]!, mallas: [], estilo: null, pose, marco: marcoDe(pose), curva: 0, u, material, geo, region: null, piso: new CapaDelLogo(), alfa, malla,
+    };
+    for (const g of this.grupos) {
+      const m = new Mesh(geo, material);
+      m.name = `logo-${id}`;
+      m.renderOrder = this.vivos.size + 1;
+      m.frustumCulled = false; // la geometría cambia al moverlo
+      m.raycast = () => undefined; // los toques se resuelven en logoEn()
+      m.position.x = -this.ejeX;
+      g.add(m);
+      l.mallas.push(m);
+    }
+    this.vivos.set(id, l);
+    this.colocar(l, pose);
+    return l;
+  }
+
+  private quitar(l: LogoVivo) {
+    for (const m of l.mallas) m.removeFromParent();
+    // Los atributos son de todos los logos: soltarlos aquí obligaría a subirlos otra vez.
+    for (const n of Object.keys(this.atributos)) l.geo.deleteAttribute(n);
+    l.geo.dispose();
+    l.material.dispose();
+    this.vivos.delete(l.id);
   }
 
   get ids() { return [...this.vivos.keys()]; }
@@ -324,14 +365,51 @@ export class Logos {
     for (const l of this.vivos.values()) this.vestir(l);
   }
 
-  /** `tomado` es el logo que se está arrastrando: conserva el lugar donde lo lleva el dedo. */
+  /**
+   * Pone los logos como dice el diseño: agrega los que falten, quita los de quien diseña que ya no estén y los encima en ese orden.
+   * `tomado` es el logo que se está arrastrando: conserva el lugar donde lo lleva el dedo.
+   */
   aplicar(e: EstilosLogos3D, tomado: string | null) {
-    for (const l of this.vivos.values()) {
-      const s = e[l.id];
-      if (!s) continue;
+    for (const l of [...this.vivos.values()]) if (l.arte && e[l.id]?.arte?.clave !== l.arte.clave) this.quitar(l);
+    let orden = 1;
+    for (const [id, s] of Object.entries(e)) {
+      const l = this.vivos.get(id) ?? (s.arte ? this.conArte(id, s.arte, s.pose) : null);
+      if (!l) continue;
       l.estilo = s;
-      if (l.id !== tomado) this.colocar(l, s.pose);
+      for (const m of l.mallas) m.renderOrder = orden;
+      orden++;
+      if (id !== tomado) this.colocar(l, s.pose);
       this.vestir(l);
+    }
+    this.soltarDibujos();
+  }
+
+  /** Baja o calcula lo que esos logos necesitan para verse completos. */
+  async preparar(e: EstilosLogos3D): Promise<void> {
+    await Promise.allSettled(Object.entries(e).flatMap(([id, s]) => {
+      const t = s.aplicacion.tecnica;
+      return [...(t === 'plano' ? [] : [this.extra(id, s.arte ?? null, 'relieve')]), ...(t === 'bordado' ? [this.extra(id, s.arte ?? null, 'bordado')] : [])].map((x) => x?.promesa);
+    }));
+  }
+
+  private conArte(id: string, arte: ArteLogo, pose: PoseLogo): LogoVivo {
+    const d = this.dibujos.get(arte.clave) ?? { textura: aTextura(voltear({ ...arte.color, datos: arte.color.datos.slice() }), true, this.aniso), alfa: alfaDe(arte.color) };
+    this.dibujos.delete(arte.clave);
+    this.dibujos.set(arte.clave, d); // al final de la fila: es el que se acaba de usar
+    return this.agregar(id, { medida: arte.medida, escala: arte.escala, base: null, zona: null }, arte, [d.textura], d.alfa, pose, null);
+  }
+
+  private soltarDibujos() {
+    const enUso = new Set([...this.vivos.values()].map((l) => l.arte?.clave));
+    const libres = [...this.dibujos.keys()].filter((c) => !enUso.has(c));
+    for (const c of libres.slice(0, Math.max(0, libres.length - DIBUJOS_DE_MAS))) {
+      this.dibujos.get(c)!.textura.dispose();
+      this.dibujos.delete(c);
+      for (const tipo of ['relieve', 'bordado'] as const) {
+        const x = this.extras.get(`${c}|${tipo}`);
+        this.extras.delete(`${c}|${tipo}`);
+        x?.promesa.then((ts) => ts.forEach((t) => t.dispose()), () => undefined);
+      }
     }
   }
 
@@ -347,6 +425,7 @@ export class Logos {
   }
 
   marcar(id: string | null, fuerza = 1) {
+    this.marcado = { id, fuerza };
     for (const l of this.vivos.values()) l.u.uMarco.value = l.id === id ? fuerza : 0;
   }
 
@@ -358,8 +437,8 @@ export class Logos {
 
   /** Logo con dibujo en ese punto de la piel (o muy cerca: los trazos son finos y el dedo no). `espejo`: se tocó el guante izquierdo. */
   logoEn(p: Vec3, normal: Vec3, tolerancia: number, espejo = false): string | null {
-    for (const l of [...this.vivos.values()].reverse()) {
-      if (dot(normal, l.marco.n) < -0.2 || !l.capa.lleva(p)) continue;
+    for (const l of this.deArribaAbajo()) {
+      if (dot(normal, l.marco.n) < -0.2 || !l.piso.lleva(p)) continue;
       const [x, y] = aLogo(p, l.marco, l.curva);
       const w = l.def.medida[0] * l.pose.escala, h = l.def.medida[1] * l.pose.escala;
       if (alfaCerca(l.alfa, (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h)) return l.id;
@@ -367,10 +446,14 @@ export class Logos {
     return null;
   }
 
+  private deArribaAbajo() {
+    return [...this.vivos.values()].sort((a, b) => b.mallas[0]!.renderOrder - a.mallas[0]!.renderOrder);
+  }
+
   /** Distancia del punto a la caja del logo (negativa = adentro), en unidades. */
   distanciaACaja(id: string, p: Vec3, normal: Vec3): number {
     const l = this.vivos.get(id);
-    if (!l || dot(normal, l.marco.n) < -0.2 || !l.capa.lleva(p)) return Infinity;
+    if (!l || dot(normal, l.marco.n) < -0.2 || !l.piso.lleva(p)) return Infinity;
     const [x, y] = aLogo(p, l.marco, l.curva);
     return Math.max(Math.abs(x) - (l.def.medida[0] * l.pose.escala) / 2, Math.abs(y) - (l.def.medida[1] * l.pose.escala) / 2);
   }
@@ -399,6 +482,11 @@ export class Logos {
       l.geo.dispose();
       l.material.dispose();
     }
+    // Las texturas del modelo son del visor; éstas no.
+    for (const [clave, d] of this.dibujos) {
+      d.textura.dispose();
+      for (const tipo of ['relieve', 'bordado']) this.extras.get(`${clave}|${tipo}`)?.listas?.forEach((t) => t.dispose());
+    }
   }
 
   /** `enMano`: lo lleva el dedo y no hace falta afinar la lista de triángulos en cada cuadro. */
@@ -416,7 +504,7 @@ export class Logos {
     }
     l.pose = { centro: [...centro], eje: [...pose.eje], escala: pose.escala, giro: pose.giro };
     l.marco = marcoDe(l.pose);
-    l.curva = base ? 0 : curvaturaDe(l.pose, l.def);
+    l.curva = base ? 0 : l.def.base ? curvaturaDe(l.pose, l.def.base) : 1;
     const { u, marco: m, def } = l;
     u.uCentro.value.set(...m.c);
     u.uT.value.set(...m.t);
@@ -430,7 +518,7 @@ export class Logos {
     if (!g || (g.enMano && !enMano) || Math.hypot(g.c[0] - m.c[0], g.c[1] - m.c[1], g.c[2] - m.c[2]) + r > g.r || g.r > r * 1.8 + 0.6 || dot(g.n, m.n) < 0.96) {
       const radio = r + 0.4; // holgura: los movimientos cortos no recalculan la lista
       const cerca = this.superficie.indicesCerca(m.c, radio, m.n, -0.55, this.salida);
-      const n = l.capa.filtrar(this.piel, this.salida, cerca, m, l.curva, radio);
+      const n = l.piso.filtrar(this.piel, this.salida, cerca, m, l.curva, radio);
       let idx = l.geo.getIndex();
       if (!idx || idx.array.length < n) {
         idx = new BufferAttribute(new Uint32Array(Math.min(this.salida.length, Math.ceil(n * 1.4) + 300)), 1).setUsage(DynamicDrawUsage);
@@ -481,15 +569,24 @@ export class Logos {
       l.malla.visible = conMalla;
       if (conMalla) l.malla.doblar(l, this.superficie, esOriginal(l.pose, l.def));
     }
-    if (tec !== 'plano') this.traer(l, l.def.relieve, u.uRel);
-    if (tec === 'bordado') this.traer(l, l.def.puntadas, u.uPuntadas);
+    u.uCapa0.value = l.capa;
+    if (tec !== 'plano') this.traer(l, 'relieve');
+    if (tec === 'bordado') this.traer(l, 'bordado');
     // Mientras baja el mapa no hay volumen: con la textura vacía el borde saldría cuadrado.
     this.ajustarFaltantes(l);
   }
 
-  private zonaBajo(l: LogoVivo): string | null {
-    const g = this.superficie.cercano(l.marco.c, l.marco.n, 1.5);
-    return g ? (this.piel.zonas[this.piel.ao[this.piel.idx[g.tri * 3]! * 4 + 1]!] ?? null) : null;
+  private zonaBajo(l: LogoVivo): string | null { return this.zonaEn(l.marco.c, l.marco.n); }
+
+  /** Zona de la piel más cercana a un punto. */
+  zonaEn(p: Vec3, normal: Vec3): string | null {
+    const g = this.superficie.cercano(p, normal, 1.5);
+    return g && this.zonaDe(g.tri);
+  }
+
+  /** Zona de un triángulo de la piel. */
+  zonaDe(tri: number): string | null {
+    return this.piel.zonas[this.piel.ao[this.piel.idx[tri * 3]! * 4 + 1]!] ?? null;
   }
 
   private ajustarFaltantes(l: LogoVivo) {
@@ -501,19 +598,43 @@ export class Logos {
     if (l.estilo?.aplicacion.tecnica === 'grabado') u.uGrabado.value = hayRel ? 1 : 0;
   }
 
-  /** Los mapas de volumen se bajan sólo cuando alguien elige una aplicación que los usa. */
-  private traer(l: LogoVivo, ruta: string, u: { value: Texture }) {
-    if (u.value !== this.vacia) return;
-    let p = this.extras.get(ruta);
-    if (!p) {
-      p = this.pedirTextura(ruta);
-      this.extras.set(ruta, p);
-      p.catch(() => this.extras.delete(ruta)); // sin conexión: se vuelve a intentar en el siguiente cambio
-    }
-    p.then(
+  /** Los mapas de volumen se bajan, o se calculan, sólo cuando alguien elige una aplicación que los usa. */
+  private extra(id: string, arte: ArteLogo | null, tipo: TipoExtra): Extra | null {
+    const def = this.modelo.logos[id];
+    if (!arte && !def) return null;
+    const clave = arte ? `${arte.clave}|${tipo}` : tipo === 'relieve' ? def!.relieve : def!.puntadas;
+    const ya = this.extras.get(clave);
+    if (ya) return ya;
+    const pedir = async (): Promise<Texture[]> => {
+      if (!arte) return [await this.pedirTextura(clave)];
+      // Nadie más usa estos arreglos: se voltean ahí mismo, sin copiarlos.
+      if (tipo === 'relieve') return [aTextura(voltear(await arte.relieve()), false, this.aniso)];
+      const { puntadas, color } = await arte.bordado();
+      return [aTextura(voltear(puntadas), false, this.aniso), aTextura(voltear(color), true, this.aniso)];
+    };
+    const x: Extra = { listas: null, promesa: pedir() };
+    this.extras.set(clave, x);
+    x.promesa.then((t) => { x.listas = t; }, () => this.extras.delete(clave)); // sin conexión: se vuelve a intentar en el siguiente cambio
+    return x;
+  }
+
+  private traer(l: LogoVivo, tipo: TipoExtra) {
+    const x = this.extra(l.id, l.arte, tipo);
+    if (!x) return;
+    const poner = ([t, hilos]: Texture[]) => {
+      if (tipo === 'relieve') l.u.uRel.value = t!;
+      else {
+        l.u.uPuntadas.value = t!;
+        if (hilos) l.u.uCapa0.value = hilos;
+      }
+    };
+    if (x.listas) return poner(x.listas);
+    x.promesa.then(
       (t) => {
-        if (!this.vivo) return;
-        u.value = t;
+        // Mientras llegaban pudieron quitarlo o ponerle otra aplicación.
+        const tec = l.estilo?.aplicacion.tecnica;
+        if (!this.vivo || this.vivos.get(l.id) !== l || tec === 'plano' || (tipo === 'bordado' && tec !== 'bordado')) return;
+        poner(t);
         this.ajustarFaltantes(l);
         this.pedirCuadro();
       },
@@ -543,7 +664,7 @@ class MallaCurva {
   private activa = false;
   private enBase = true;
 
-  constructor(private geo: BufferGeometry, private mallas: Mesh[], private def: Logo3D) {
+  constructor(private geo: BufferGeometry, private mallas: Mesh[], private def: DatosLogo & { base: { centro: Vec3; eje: Vec3 } }) {
     this.p0 = Float32Array.from(geo.getAttribute('position').array);
     this.n0 = Float32Array.from(geo.getAttribute('normal').array);
     for (const m of mallas) {
@@ -586,7 +707,7 @@ class MallaCurva {
 
   /** Separa la pieza original en «lugar sobre el logo» y «altura sobre la piel». */
   private medir(sup: SuperficiePiel): Float32Array {
-    const m = marcoDe({ centro: this.def.centro, eje: this.def.eje, escala: 1, giro: 0 });
+    const m = marcoDe({ ...this.def.base, escala: 1, giro: 0 });
     const idx = new Uint32Array(sup.datos.idx.length);
     const n = sup.indicesCerca(m.c, Math.hypot(...this.def.medida) * 0.5 + 0.8, m.n, 0, idx);
     const mapa = this.calcar(m, 0, 1, sup.datos, idx, n), k = nuevoPunto();
@@ -739,9 +860,31 @@ function normalizar(v: Vec3) {
   v[2] /= l;
 }
 
-function esOriginal(p: PoseLogo, d: Logo3D): boolean {
+function esOriginal(p: PoseLogo, { base }: DatosLogo): boolean {
   const igual = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-  return p.escala === 1 && p.giro === 0 && p.centro.every((v, i) => igual(v, d.centro[i]!)) && p.eje.every((v, i) => igual(v, d.eje[i]!));
+  return !!base && p.escala === 1 && p.giro === 0 && p.centro.every((v, i) => igual(v, base.centro[i]!)) && p.eje.every((v, i) => igual(v, base.eje[i]!));
+}
+
+/** Pone la última fila primero, como la espera la tarjeta gráfica. Cambia el mismo arreglo. */
+function voltear(d: Dibujo): Dibujo {
+  const f = d.ancho * 4, fila = new Uint8Array(f);
+  for (let a = 0, b = (d.alto - 1) * f; a < b; a += f, b -= f) {
+    fila.set(d.datos.subarray(a, a + f));
+    d.datos.copyWithin(a, b, b + f);
+    d.datos.set(fila, b);
+  }
+  return d;
+}
+
+function aTextura({ ancho, alto, datos }: Dibujo, color: boolean, aniso: number): Texture {
+  const t = new DataTexture(datos, ancho, alto);
+  t.colorSpace = color ? SRGBColorSpace : NoColorSpace;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = aniso;
+  t.needsUpdate = true;
+  return t;
 }
 
 function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zonaSup: Vector3[]): MeshPhysicalMaterial {
@@ -781,6 +924,17 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
   m.defines = { ...m.defines, ZONAS: Math.max(1, zonaColor.length) };
   m.customProgramCacheKey = () => 'cruzada-logo';
   return m;
+}
+
+/** Máscara de toque de un dibujo en memoria: el punto más opaco de cada cuadro. */
+function alfaDe(d: Dibujo): Alfa {
+  const f = Math.min(1, 256 / Math.max(d.ancho, d.alto)), ancho = Math.max(1, Math.round(d.ancho * f)), alto = Math.max(1, Math.round(d.alto * f)), datos = new Uint8Array(ancho * alto);
+  for (let y = 0; y < d.alto; y++)
+    for (let x = 0; x < d.ancho; x++) {
+      const i = Math.min(alto - 1, Math.floor(y * f)) * ancho + Math.min(ancho - 1, Math.floor(x * f)), a = d.datos[(y * d.ancho + x) * 4 + 3]!;
+      if (a > datos[i]!) datos[i] = a;
+    }
+  return { datos, ancho, alto };
 }
 
 /** Máscara de toque: unión de las capas a baja resolución. */

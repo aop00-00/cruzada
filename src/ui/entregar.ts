@@ -1,0 +1,55 @@
+import type { Biblioteca } from '../store/biblioteca';
+import { nombreDeArchivo } from '../storage/respaldo';
+import { useUI } from '../store/ui';
+
+/** Exporta un diseño, o todos sin `id`: en celular abre la hoja de compartir y en computadora lo descarga. */
+export async function exportar(biblioteca: Biblioteca, id?: string): Promise<void> {
+  const { avisar } = useUI.getState();
+  try {
+    const r = await biblioteca.exportar(id);
+    if (!r) return avisar('Todavía no hay diseños guardados.', 'mal');
+    const como = await entregar(new File([r.texto], nombreDeArchivo(r.nombre), { type: 'application/json' }));
+    if (como === 'descargado') avisar('El respaldo quedó en tus descargas.');
+  } catch (e) {
+    console.error(e);
+    avisar('No se pudo crear el respaldo.', 'mal');
+  }
+}
+
+export async function importar(biblioteca: Biblioteca, archivo: File): Promise<void> {
+  const { avisar } = useUI.getState();
+  try {
+    const { nuevos, repetidos, errores } = await biblioteca.importar(await archivo.text());
+    const partes = [
+      nuevos.length === 1 ? `Se agregó «${nuevos[0]!.nombre}».` : nuevos.length ? `Se agregaron ${nuevos.length} diseños.` : '',
+      repetidos === 1 ? (nuevos.length ? 'Otro ya estaba.' : 'Ese diseño ya estaba.') : repetidos ? `${repetidos} ya estaban.` : '',
+      ...errores.slice(0, 2),
+      errores.length > 2 ? `Y ${errores.length - 2} problemas más.` : '',
+    ];
+    avisar(partes.filter(Boolean).join(' '), errores.length ? 'mal' : 'bien');
+  } catch (e) {
+    console.error(e);
+    avisar('No se pudo importar: a tu equipo no le queda espacio o el navegador no deja guardar.', 'mal');
+  }
+}
+
+async function entregar(f: File): Promise<'compartido' | 'descargado' | 'cancelado'> {
+  // En computadora la hoja de compartir estorba más de lo que ayuda.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) {
+    try {
+      await navigator.share({ files: [f] });
+      return 'compartido';
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return 'cancelado';
+      // Android no comparte archivos .json: se descarga.
+    }
+  }
+  const a = document.createElement('a'), url = URL.createObjectURL(f);
+  a.href = url;
+  a.download = f.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'descargado';
+}

@@ -591,6 +591,7 @@
         "nombre": "Bordado",
         "detalle": "Hilo cosido sobre la piel",
         "tecnica": "bordado",
+        "materialId": "hilo-bordado",
         "superficie": {
           "rugosidad": 0.55,
           "metal": 0,
@@ -629,6 +630,16 @@
         }
       }
     ],
+    "propios": {
+      "aplicacion": "impreso",
+      "tamano": 1.9,
+      "largo": 5,
+      "escala": [
+        0.35,
+        2.5
+      ],
+      "maximo": 8
+    },
     "vistas": [
       {
         "id": "dorso",

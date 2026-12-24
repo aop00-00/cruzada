@@ -29,7 +29,7 @@ interface Props {
   guante: Vista3D['guante'] | undefined;
 }
 
-/** Panel del logo elegido: con qué aplicación va, de qué color, de qué tamaño y cómo está girado. */
+/** Panel de un logo de la marca: con qué aplicación va, de qué color, de qué tamaño y cómo está girado. */
 export function PanelLogo({ molde, modelo, catalogo, diseno, logoId, estilo, guante }: Props) {
   const { cambiarLogo, cambiarZona, restablecerLogo } = useDiseno.getState();
   const { seleccionarLogo, previsualizarLogo, confirmarLogo, setPestanaLogo, enfocarLogo } = useUI.getState();
@@ -40,7 +40,7 @@ export function PanelLogo({ molde, modelo, catalogo, diseno, logoId, estilo, gua
   const zona = molde.zonas.find((z) => z.id === zonaId);
   const zd = zonaId ? diseno.zonas[zonaId] : undefined;
   const grabado = estilo.aplicacion.tecnica === 'grabado';
-  const activa = pestana === 'color' && !zd ? 'aplicacion' : pestana;
+  const activa = pestana === 'propio' || (pestana === 'color' && !zd) ? 'aplicacion' : pestana;
   const puesto: LogoDiseno = { ...estilo.pose, aplicacionId: estilo.aplicacion.id };
   // El color se dice sólo si es el de todo el logo: del caballero nada más cambia el interior de la cruz.
   const color = grabado ? 'Sin color' : zd && logo.capas.every((c) => c.zona) && nombreDeColor(catalogo, zd.colorId);
@@ -62,10 +62,11 @@ export function PanelLogo({ molde, modelo, catalogo, diseno, logoId, estilo, gua
             pose={estilo.pose}
             limites={logo.escala}
             sentido={sentidoDeGiro(guante, estilo.pose.eje)}
-            enSuLugar={mismaPose(puesto, original)}
+            alInicio={mismaPose(puesto, original)}
+            textoInicio="Volver a su lugar"
             onVer={(cambios) => previsualizarLogo(logoId, cambios)}
             onGuardar={confirmarLogo}
-            onVolver={() => {
+            onInicio={() => {
               restablecerLogo(logoId, original);
               enfocarLogo(); // su lugar puede estar del otro lado del guante
             }}

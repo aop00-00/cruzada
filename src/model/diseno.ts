@@ -23,22 +23,30 @@ export const LogoDisenoSchema = z.object({
 });
 export type LogoDiseno = z.infer<typeof LogoDisenoSchema>;
 
-/** Imágenes y textos del cliente (se completa en H4). */
-export const ElementoGraficoSchema = z.object({
+/** Logo o texto de quien diseña. Se coloca igual que un logo de la marca. */
+const elemento = LogoDisenoSchema.extend({
   id: z.string().min(1),
-  tipo: z.enum(['imagen', 'texto']),
-  areaId: z.string().min(1),
-  x: z.number(),
-  y: z.number(),
-  escala: z.number().positive(),
-  rotacion: z.number(),
-  tecnica: z.enum(['bordado', 'impreso']),
-  colorId: z.string().optional(),
-  texto: z.string().optional(),
-  tipografia: z.string().optional(),
-  blobId: z.string().optional(),
+  /** Color del catálogo. Null = los colores de la imagen. */
+  colorId: z.string().min(1).nullable(),
 });
+export const ElementoGraficoSchema = z.discriminatedUnion('tipo', [
+  elemento.extend({
+    tipo: z.literal('imagen'),
+    nombre: z.string().min(1),
+    /** Archivo original, guardado aparte. */
+    archivoId: z.string().min(1),
+    /** Qué se hace con el fondo liso de la imagen. Sin este dato, no tiene uno. */
+    fondo: z.enum(['dejar', 'orilla', 'todo']).optional(),
+  }),
+  elemento.extend({
+    tipo: z.literal('texto'),
+    texto: z.string().min(1).max(80),
+    tipografiaId: z.string().min(1),
+  }),
+]);
 export type ElementoGrafico = z.infer<typeof ElementoGraficoSchema>;
+export type ElementoImagen = Extract<ElementoGrafico, { tipo: 'imagen' }>;
+export type ElementoTexto = Extract<ElementoGrafico, { tipo: 'texto' }>;
 
 export const DisenoSchema = z.object({
   schemaVersion: z.literal(ESQUEMA_ACTUAL),
@@ -50,9 +58,10 @@ export const DisenoSchema = z.object({
   zonas: z.record(z.string(), ZonaDisenoSchema),
   /** Logos del molde. Un diseño anterior sin este dato usa los lugares originales. */
   logos: z.record(z.string(), LogoDisenoSchema).default({}),
+  /** Logos y textos de quien diseña, del de abajo al de encima. */
   elementos: z.array(ElementoGraficoSchema).default([]),
   notas: z.string().optional(),
-});
+}).refine((d) => new Set([...Object.keys(d.logos), ...d.elementos.map((e) => e.id)]).size === Object.keys(d.logos).length + d.elementos.length, { path: ['elementos'], message: 'hay logos con el mismo id' });
 export type Diseno = z.infer<typeof DisenoSchema>;
 
 export function nuevoId(): string {
@@ -64,6 +73,41 @@ export function nuevoId(): string {
 export function logoOriginal(molde: Molde, logoId: string): LogoDiseno | null {
   const l = molde.modelo3d?.logos[logoId];
   return l ? { centro: [...l.centro], eje: [...l.eje], escala: 1, giro: 0, aplicacionId: l.aplicacion } : null;
+}
+
+/** Lo que hace distinto el dibujo de un elemento. Moverlo, cambiarle el color o la aplicación no obliga a prepararlo otra vez. */
+export function claveDeArte(e: Pick<ElementoImagen, 'tipo' | 'archivoId' | 'fondo'> | Pick<ElementoTexto, 'tipo' | 'texto' | 'tipografiaId'>): string {
+  return e.tipo === 'imagen' ? `imagen|${e.archivoId}|${e.fondo ?? ''}` : `texto|${e.tipografiaId}|${e.texto}`;
+}
+
+/** Cómo se llama un elemento en la interfaz y en la ficha. */
+export const nombreDeElemento = (e: ElementoGrafico) => (e.tipo === 'texto' ? e.texto : e.nombre);
+
+/** Lugar, tamaño, giro y aplicación de un logo, sea de la marca o de quien diseña. */
+export function logoDe(d: Diseno, id: string): LogoDiseno | null {
+  return d.logos[id] ?? d.elementos.find((e) => e.id === id) ?? null;
+}
+
+/** El diseño con ese logo cambiado. Si no existe, lo devuelve igual. */
+export function conLogo(d: Diseno, id: string, cambios: Partial<LogoDiseno>): Diseno {
+  const l = d.logos[id];
+  if (l) return { ...d, logos: { ...d.logos, [id]: { ...l, ...cambios } } };
+  if (!d.elementos.some((e) => e.id === id)) return d;
+  return { ...d, elementos: d.elementos.map((e) => (e.id === id ? { ...e, ...cambios } : e)) };
+}
+
+/** Copia independiente, con su propio id. */
+export function duplicarDiseno(d: Diseno, nombre: string, ahora = new Date()): Diseno {
+  const iso = ahora.toISOString();
+  return { ...structuredClone(d), id: nuevoId(), nombre, creado: iso, editado: iso };
+}
+
+/** El primer nombre de la serie («Diseño 1», «Diseño 2»…) que no esté usado. */
+export function nombreLibre(usados: Iterable<string>, serie: (n: number) => string): string {
+  const igual = (t: string) => t.trim().toLocaleLowerCase('es'), ya = new Set([...usados].map(igual));
+  let n = 1;
+  while (ya.has(igual(serie(n)))) n++;
+  return serie(n);
 }
 
 /** Diseño nuevo con los valores por defecto del molde. */

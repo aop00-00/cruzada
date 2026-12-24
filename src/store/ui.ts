@@ -1,10 +1,18 @@
 import { create } from 'zustand';
-import type { Diseno, LogoDiseno } from '../model/diseno';
+import { conLogo, type LogoDiseno, type Diseno } from '../model/diseno';
 import type { VistaId } from '../model/molde';
 import { useDiseno } from './diseno';
 
 export type Pestana = 'color' | 'acabado' | 'logos';
-export type PestanaLogo = 'aplicacion' | 'color' | 'tamano';
+/** `propio`: lo que sólo tienen los logos de quien diseña (cambiar la imagen o el texto, quitar el fondo). */
+export type PestanaLogo = 'propio' | 'aplicacion' | 'color' | 'tamano';
+export type Pantalla = 'editor' | 'disenos';
+
+/** Mensaje breve que se quita solo. */
+export interface Aviso {
+  texto: string;
+  tono: 'bien' | 'mal';
+}
 
 /** Cambio de un logo que se ve en el guante pero todavía no se guarda (dedo sobre un control). */
 export interface LogoEnVivo {
@@ -13,6 +21,10 @@ export interface LogoEnVivo {
 }
 
 interface EstadoUI {
+  pantalla: Pantalla;
+  aviso: Aviso | null;
+  /** Se está preparando un logo propio. */
+  preparando: boolean;
   vista: VistaId;
   /** Vista del modelo 3D (ids en molde.modelo3d.vistas). */
   vista3d: string;
@@ -29,6 +41,10 @@ interface EstadoUI {
   yaArrastro: boolean;
   pestana: Pestana;
   pestanaLogo: PestanaLogo;
+  setPantalla(p: Pantalla): void;
+  avisar(texto: string, tono?: Aviso['tono']): void;
+  quitarAviso(): void;
+  setPreparando(si: boolean): void;
   setVista(v: VistaId): void;
   setVista3d(v: string): void;
   /** La cámara ya está en esa vista: sólo cambia la pestaña activa. */
@@ -48,6 +64,9 @@ interface EstadoUI {
 }
 
 export const useUI = create<EstadoUI>()((set, get) => ({
+  pantalla: 'editor',
+  aviso: null,
+  preparando: false,
   vista: 'dorso',
   vista3d: 'dorso',
   pulsoVista: 0,
@@ -59,6 +78,10 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   yaArrastro: false,
   pestana: 'color',
   pestanaLogo: 'aplicacion',
+  setPantalla: (pantalla) => set({ pantalla, aviso: null }), // el aviso hablaba de la otra pantalla
+  avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
+  quitarAviso: () => set({ aviso: null }),
+  setPreparando: (preparando) => set({ preparando }),
   setVista: (vista) => set({ vista }),
   setVista3d: (vista3d) => set((s) => ({ vista3d, pulsoVista: s.pulsoVista + 1 })),
   marcarVista3d: (vista3d) => set({ vista3d }),
@@ -84,6 +107,5 @@ useDiseno.subscribe((s, antes) => {
 
 /** El diseño con el cambio en vivo encima. */
 export function conLogoEnVivo(diseno: Diseno, vivo: LogoEnVivo | null): Diseno {
-  const l = vivo && diseno.logos[vivo.id];
-  return l ? { ...diseno, logos: { ...diseno.logos, [vivo.id]: { ...l, ...vivo.cambios } } } : diseno;
+  return vivo ? conLogo(diseno, vivo.id, vivo.cambios) : diseno;
 }

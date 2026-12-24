@@ -74,6 +74,8 @@ export const AplicacionSchema = z.object({
   nombre: z.string().min(1),
   detalle: z.string().min(1),
   tecnica: z.enum(['plano', 'bordado', 'hule', 'grabado']),
+  /** Material del catálogo que limita sus colores (el hilo). Sin este dato, van todos. */
+  materialId: z.string().min(1).optional(),
   superficie: SuperficieSchema,
 });
 export type Aplicacion = z.infer<typeof AplicacionSchema>;
@@ -91,6 +93,19 @@ export const LogoSchema = z.object({
   malla: z.string().min(1).optional(),
   escala: z.tuple([z.number().positive(), z.number().positive()]),
 });
+
+/** Reglas para los logos y textos que agrega quien diseña. */
+export const PropiosSchema = z.object({
+  /** Aplicación con la que llegan. */
+  aplicacion: z.string().min(1),
+  /** Raíz del área y largo máximo de un logo recién puesto, en unidades del modelo. */
+  tamano: z.number().positive(),
+  largo: z.number().positive(),
+  escala: z.tuple([z.number().positive(), z.number().positive()]),
+  /** Cuántos se pueden poner en un diseño. */
+  maximo: z.number().int().positive(),
+});
+export type Propios = z.infer<typeof PropiosSchema>;
 
 export const Modelo3DSchema = z.object({
   glb: ruta,
@@ -112,6 +127,8 @@ export const Modelo3DSchema = z.object({
   /** Logos que se pueden mover por la piel. */
   logos: z.record(z.string(), LogoSchema).default({}),
   aplicaciones: z.array(AplicacionSchema).default([]),
+  /** Si falta, no se pueden agregar logos ni textos. */
+  propios: PropiosSchema.optional(),
   vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
 });
 
@@ -159,6 +176,9 @@ export const MoldeSchema = z
         if (l.malla && !(l.malla in m.modelo3d.piezas)) ctx.addIssue({ code: 'custom', message: `El logo ${id} usa una pieza que no existe: ${l.malla}` });
         if (l.escala[0] > 1 || l.escala[1] < 1) ctx.addIssue({ code: 'custom', message: `La escala del logo ${id} debe incluir su tamaño original (1)` });
       }
+      const p = m.modelo3d.propios;
+      if (p && !aplicaciones.has(p.aplicacion)) ctx.addIssue({ code: 'custom', message: `Los logos propios usan una aplicación que no existe: ${p.aplicacion}` });
+      if (p && (p.escala[0] > 1 || p.escala[1] < 1)) ctx.addIssue({ code: 'custom', message: 'La escala de los logos propios debe incluir su tamaño original (1)' });
       for (const z of zonas) if (!conPieza.has(z)) ctx.addIssue({ code: 'custom', message: `La zona ${z} no tiene pieza ni logo en el modelo 3D` });
     }
     const acabados = new Set(m.acabados.map((a) => a.id));

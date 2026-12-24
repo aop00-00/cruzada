@@ -1,7 +1,8 @@
 import { BoxGeometry, Group, Mesh, Texture, type MeshPhysicalMaterial } from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Logos } from '../../src/engine3d/logos';
-import type { EstilosLogos3D, Vec3 } from '../../src/engine3d/tipos';
+import type { ArteLogo, Dibujo, EstilosLogos3D, Vec3 } from '../../src/engine3d/tipos';
+import { pinta } from '../helpers/dibujos';
 import { modeloDelGuante, pielDelGuante } from '../helpers/pielDelGuante';
 
 const modelo = modeloDelGuante();
@@ -117,5 +118,84 @@ describe('logos sobre la piel del guante real', () => {
     logos.aplicar(estilos({ arco: { centro, eje, escala: 0.6 }, ovalo: { aplicacion: 'impreso' } }), null);
     expect(logos.tapado('arco')).toBe(false);
     logos.aplicar(estilos(), null);
+  });
+});
+
+describe('logos de quien diseña', () => {
+  /** Sólo la mitad izquierda del dibujo tiene tinta. */
+  const medio = (): Dibujo => pinta(8, 4, (x) => (x < 4 ? [200, 0, 0, 255] : [0, 0, 0, 0]));
+  const arte = (clave: string) => ({
+    clave, medida: [2, 1] as [number, number], escala: [0.5, 2] as [number, number], color: medio(),
+    relieve: vi.fn(async () => medio()), bordado: vi.fn(async () => ({ puntadas: medio(), color: medio() })),
+  }) satisfies ArteLogo;
+  const lugar: Vec3 = [0, 8, -3];
+  const con = (propios: [string, ArteLogo, string?][]): EstilosLogos3D => ({
+    ...estilos(),
+    ...Object.fromEntries(propios.map(([id, a, app = 'impreso']) => [id, {
+      pose: { centro: lugar, eje: [0, 0, -1] as Vec3, escala: 1, giro: 0 }, arte: a, colores: [null], aplicacion: modelo.aplicaciones.find((x) => x.id === app)!,
+    }])),
+  });
+  const orden = () => Object.fromEntries(izq.children.map((c) => [c.name.replace('logo-', ''), c.renderOrder]));
+  const llegue = () => new Promise((r) => setTimeout(r, 0));
+  afterEach(() => logos.aplicar(estilos(), null));
+
+  it('aparece en los dos guantes encima de los de la marca, y se quita sin dejar rastro', () => {
+    const antes = izq.children.length, propiosDelGrupo = () => izq.children.length - antes;
+    logos.aplicar(con([['a', arte('A')], ['b', arte('B')]]), null);
+    expect(propiosDelGrupo()).toBe(2);
+    expect(orden()).toEqual({ ...Object.fromEntries(Object.keys(modelo.logos).map((id, i) => [id, i + 1])), a: 5, b: 6 });
+    // En otro orden, se enciman al revés.
+    logos.aplicar(con([['b', arte('B')], ['a', arte('A')]]), null);
+    expect([orden()['b'], orden()['a']]).toEqual([5, 6]);
+    logos.aplicar(estilos(), null);
+    expect(propiosDelGrupo()).toBe(0);
+    expect(logos.pose('a')).toBeNull();
+  });
+
+  it('se toca donde tiene tinta, no en su parte transparente', () => {
+    logos.aplicar(con([['a', arte('A')]]), null);
+    const { centro } = logos.pose('a')!, { t } = logos.marco('a')!;
+    const en = (k: number) => logos.logoEn([centro[0] + t[0] * k, centro[1] + t[1] * k, centro[2] + t[2] * k], [0, 0, -1], 0.01);
+    expect([en(-0.5), en(0.5)]).toContain('a');
+    expect([en(-0.5), en(0.5)].filter((x) => x === 'a')).toHaveLength(1);
+  });
+
+  it('el relieve y los hilos se calculan al pedirlos, y una sola vez', async () => {
+    const a = arte('A');
+    logos.aplicar(con([['a', a]]), null);
+    await llegue();
+    expect([a.relieve.mock.calls.length, a.bordado.mock.calls.length]).toEqual([0, 0]);
+    logos.aplicar(con([['a', a, 'bordado']]), null);
+    expect(dibujo('a').u.uBorde!.value.toArray()[3]).toBe(0); // mientras llegan se ve sin hilos
+    await llegue();
+    await llegue();
+    expect(dibujo('a').u.uBorde!.value.toArray()[3]).toBeGreaterThan(0);
+    logos.aplicar(con([['a', a, 'vinil']]), null);
+    logos.aplicar(con([['a', a, 'bordado']]), null);
+    // Quitarlo y deshacer no los vuelve a calcular.
+    logos.aplicar(estilos(), null);
+    logos.aplicar(con([['a', a, 'bordado']]), null);
+    expect([a.relieve.mock.calls.length, a.bordado.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('cambiar el dibujo conserva el lugar; el que lleva el dedo no se mueve', () => {
+    logos.aplicar(con([['a', arte('A')]]), null);
+    const puesto = logos.pose('a')!;
+    logos.aplicar(con([['a', arte('A2')]]), null);
+    expect(logos.pose('a')).toEqual(puesto);
+    logos.mover('a', { ...puesto, centro: [0, 10, -3] });
+    const enMano = logos.pose('a')!;
+    logos.aplicar(con([['a', arte('A2')]]), 'a');
+    expect(logos.pose('a')).toEqual(enMano);
+  });
+
+  it('suelta la memoria de los dibujos que ya no se usan', async () => {
+    const liberadas: string[] = [], original = Texture.prototype.dispose;
+    const espia = vi.spyOn(Texture.prototype, 'dispose').mockImplementation(function (this: Texture) { liberadas.push(this.uuid); original.call(this); });
+    for (let i = 0; i < 10; i++) logos.aplicar(con([['a', arte(`D${i}`)]]), null);
+    await llegue();
+    expect(liberadas.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(liberadas).size).toBe(liberadas.length);
+    espia.mockRestore();
   });
 });

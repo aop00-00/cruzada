@@ -1,16 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ColoresSchema, MaterialesSchema } from '../../src/model/catalogo';
 import { crearDiseno, logoOriginal } from '../../src/model/diseno';
-import { MoldeSchema } from '../../src/model/molde';
 import { mismaPose, useDiseno } from '../../src/store/diseno';
 import { conLogoEnVivo, useUI } from '../../src/store/ui';
-import { RAIZ } from '../helpers/plataformaNode';
-
-const leer = (r: string) => JSON.parse(readFileSync(join(RAIZ, 'public', r), 'utf8'));
-const molde = MoldeSchema.parse(leer('moldes/agujeta/molde.json'));
-const catalogo = { colores: ColoresSchema.parse(leer('catalogo/colores.json')), materiales: MaterialesSchema.parse(leer('catalogo/materiales.json')) };
+import { catalogo, molde } from '../helpers/datos';
+import { imagen, texto } from '../helpers/elementos';
 
 const pasos = () => useDiseno.temporal.getState().pastStates.length;
 const logo = (id: string) => useDiseno.getState().diseno!.logos[id]!;
@@ -144,5 +137,60 @@ describe('selector de color libre', () => {
     expect(pasos()).toBe(n + 4);
     useDiseno.temporal.getState().undo(4);
     expect(color()).toBe(antes);
+  });
+});
+
+describe('logos y textos propios', () => {
+  const { agregarElemento, cambiarElemento, eliminarElemento } = useDiseno.getState();
+  const elementos = () => useDiseno.getState().diseno!.elementos;
+  const { undo, redo } = useDiseno.temporal.getState();
+
+  it('agregar, cambiar, mover y eliminar son un paso cada uno, y todo se deshace', () => {
+    agregarElemento(imagen('a'));
+    agregarElemento(texto('b'));
+    cambiarElemento('b', { texto: 'CAMPEÓN', tipografiaId: 'cinzel' });
+    cambiarLogo('b', enPulgar);
+    cambiarLogo('b', { aplicacionId: 'bordado' });
+    eliminarElemento('a');
+    expect(pasos()).toBe(6);
+    expect(elementos()).toEqual([texto('b', { texto: 'CAMPEÓN', tipografiaId: 'cinzel', ...enPulgar, aplicacionId: 'bordado' })]);
+    undo();
+    expect(elementos().map((e) => e.id)).toEqual(['a', 'b']);
+    undo(5);
+    expect(elementos()).toEqual([]);
+    redo(2);
+    expect(elementos()).toEqual([imagen('a'), texto('b')]);
+  });
+
+  it('no toca a los demás ni gasta pasos si nada cambia', () => {
+    agregarElemento(imagen('a'));
+    agregarElemento(texto('b'));
+    const [a] = elementos(), { logos } = useDiseno.getState().diseno!;
+    cambiarElemento('b', { colorId: 'oro' });
+    expect(elementos()[0]).toBe(a);
+    expect(useDiseno.getState().diseno!.logos).toBe(logos);
+    cambiarElemento('b', { colorId: 'oro' });
+    cambiarLogo('b', { giro: 0 });
+    cambiarElemento('no-existe', { colorId: 'oro' });
+    eliminarElemento('no-existe');
+    expect(pasos()).toBe(3);
+  });
+
+  it('deslizar en el selector de color es un solo paso', () => {
+    agregarElemento(texto('b'));
+    for (const c of ['#111111', '#222222', '#333333']) cambiarElemento('b', { colorId: c }, 'g1');
+    expect(pasos()).toBe(2);
+    cambiarElemento('b', { colorId: '#444444' }, 'g2');
+    expect(pasos()).toBe(3);
+    undo(2);
+    expect(elementos()[0]!.colorId).toBe('negro');
+  });
+
+  it('también se ven en vivo mientras se cambia su tamaño', () => {
+    agregarElemento(imagen('a'));
+    useUI.getState().previsualizarLogo('a', { escala: 2 });
+    const d = useDiseno.getState().diseno!;
+    expect(conLogoEnVivo(d, useUI.getState().logoEnVivo).elementos[0]!.escala).toBe(2);
+    expect(d.elementos[0]!.escala).toBe(1);
   });
 });

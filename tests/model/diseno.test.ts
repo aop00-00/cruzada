@@ -1,15 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ColoresSchema, MaterialesSchema, colorPersonalizado, hexDeColor, nombreDeColor } from '../../src/model/catalogo';
-import { completarConMolde, crearDiseno, logoOriginal, migrarDiseno } from '../../src/model/diseno';
+import { colorPersonalizado, colorQueContrasta, hexDeColor, nombreDeColor } from '../../src/model/catalogo';
+import { claveDeArte, completarConMolde, conLogo, crearDiseno, duplicarDiseno, logoDe, logoOriginal, migrarDiseno, nombreDeElemento, nombreLibre } from '../../src/model/diseno';
 import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../src/model/estilos';
 import { MoldeSchema } from '../../src/model/molde';
-import { RAIZ } from '../helpers/plataformaNode';
-
-const leer = (r: string) => JSON.parse(readFileSync(join(RAIZ, 'public', r), 'utf8'));
-const molde = MoldeSchema.parse(leer('moldes/agujeta/molde.json'));
-const catalogo = { colores: ColoresSchema.parse(leer('catalogo/colores.json')), materiales: MaterialesSchema.parse(leer('catalogo/materiales.json')) };
+import type { ArteLogo } from '../../src/engine3d/tipos';
+import { catalogo, leer, molde } from '../helpers/datos';
+import { imagen, texto } from '../helpers/elementos';
 
 describe('archivos del molde y catálogo', () => {
   it('molde.json es válido y tiene las 13 zonas numeradas', () => {
@@ -150,7 +146,88 @@ describe('logos', () => {
   });
 });
 
+describe('logos y textos propios', () => {
+  const con = (...elementos: ReturnType<typeof imagen | typeof texto>[]) => ({ ...crearDiseno(molde, catalogo), elementos });
+  const arte = (clave: string): ArteLogo => ({ clave, medida: [2, 1], escala: molde.modelo3d!.propios!.escala, color: { ancho: 4, alto: 2, datos: new Uint8Array(32) }, relieve: () => Promise.reject(), bordado: () => Promise.reject() });
+  const artes = (...e: Parameters<typeof claveDeArte>[0][]) => new Map(e.map((x) => [claveDeArte(x), arte(claveDeArte(x))]));
+
+  it('se guardan e importan completos; un diseño anterior no trae', () => {
+    const d = con(imagen('a'), texto('b'));
+    const r = migrarDiseno(JSON.parse(JSON.stringify(d)));
+    expect(r).toEqual({ ok: true, diseno: d });
+    const { elementos: _, ...viejo } = d, v = migrarDiseno(viejo);
+    expect(v.ok && v.diseno.elementos).toEqual([]);
+  });
+
+  it('rechaza los que vienen mal, sin romperse', () => {
+    for (const malo of [{ tipo: 'video' }, { escala: 0 }, { archivoId: '' }, { colorId: undefined }, { fondo: 'otro' }, { centro: [0, null, 1] }]) {
+      const d = JSON.parse(JSON.stringify(con(imagen('a'))));
+      Object.assign(d.elementos[0], malo);
+      expect(migrarDiseno(JSON.parse(JSON.stringify(d))), JSON.stringify(malo)).toMatchObject({ ok: false, error: expect.stringMatching(/elementos/) });
+    }
+  });
+
+  it('dos logos no pueden llevar el mismo id, tampoco el de uno de la marca', () => {
+    expect(migrarDiseno(con(imagen('a'), texto('a')))).toMatchObject({ ok: false, error: expect.stringMatching(/mismo id/) });
+    expect(migrarDiseno(con(imagen('espada')))).toMatchObject({ ok: false });
+  });
+
+  it('se dibujan encima de los de la marca, en su orden y sólo cuando están listos', () => {
+    const d = con(imagen('a'), texto('b'), texto('c', { texto: 'OTRO' }));
+    expect(Object.keys(resolverLogos3D(d, molde, catalogo))).toHaveLength(4);
+    const e = resolverLogos3D(d, molde, catalogo, artes(d.elementos[0]!, d.elementos[2]!));
+    expect(Object.keys(e).slice(4)).toEqual(['a', 'c']);
+    expect(e['a']!.arte!.clave).toBe(claveDeArte(imagen('x')));
+  });
+
+  it('una imagen conserva sus colores o se pinta de uno; la escala se limita', () => {
+    const d = con(imagen('a', { escala: 99 }), imagen('b', { colorId: 'oro', escala: 0.01, aplicacionId: 'lentejuela' }));
+    const e = resolverLogos3D(d, molde, catalogo, artes(d.elementos[0]!)), [min, max] = molde.modelo3d!.propios!.escala;
+    expect([e['a']!.colores, e['b']!.colores]).toEqual([[null], [hexDeColor(catalogo, 'oro')]]);
+    expect([e['a']!.pose.escala, e['b']!.pose.escala]).toEqual([max, min]);
+    expect(e['b']!.aplicacion.id).toBe(molde.modelo3d!.propios!.aplicacion);
+  });
+
+  it('moverlo o cambiarle el color no cambia su dibujo; el fondo, el texto o la letra sí', () => {
+    const a = imagen('a'), b = texto('b');
+    expect(claveDeArte({ ...a, escala: 2, colorId: 'oro' } as typeof a)).toBe(claveDeArte(a));
+    expect(new Set([a, imagen('a', { fondo: 'todo' }), imagen('a', { archivoId: 'z' }), b, texto('b', { texto: 'IVAN' }), texto('b', { tipografiaId: 'cinzel' })].map(claveDeArte)).size).toBe(6);
+  });
+
+  it('se buscan y cambian igual que los de la marca', () => {
+    const d = con(imagen('a'));
+    expect(logoDe(d, 'a')!.escala).toBe(1);
+    expect(logoDe(conLogo(d, 'a', { giro: 30 }), 'a')!.giro).toBe(30);
+    expect(logoDe(conLogo(d, 'espada', { giro: 30 }), 'espada')!.giro).toBe(30);
+    expect(conLogo(d, 'nadie', { giro: 30 })).toBe(d);
+    expect([nombreDeElemento(imagen('a')), nombreDeElemento(texto('b'))]).toEqual(['Escudo', 'IVÁN']);
+  });
+});
+
+describe('copias y nombres', () => {
+  it('la copia es otra: cambiarla no toca al original', () => {
+    const d = { ...crearDiseno(molde, catalogo, 'Rojo'), elementos: [imagen('a')] }, c = duplicarDiseno(d, 'Rojo (copia)', new Date('2030-01-01T00:00:00Z'));
+    expect(c).toMatchObject({ nombre: 'Rojo (copia)', creado: '2030-01-01T00:00:00.000Z', editado: '2030-01-01T00:00:00.000Z', elementos: d.elementos });
+    expect(c.id).not.toBe(d.id);
+    c.zonas['dorso']!.colorId = 'x';
+    c.elementos[0]!.centro[0] = 99;
+    expect(d.zonas['dorso']!.colorId).not.toBe('x');
+    expect(d.elementos[0]!.centro[0]).toBe(0);
+  });
+
+  it('busca el primer nombre libre sin fijarse en mayúsculas', () => {
+    const serie = (n: number) => `Diseño ${n}`;
+    expect(nombreLibre([], serie)).toBe('Diseño 1');
+    expect(nombreLibre(['diseño 1', 'Diseño 3', ' DISEÑO 2 '], serie)).toBe('Diseño 4');
+  });
+});
+
 describe('colores', () => {
+  it('siempre hay un color del catálogo que se nota sobre otro', () => {
+    expect(colorQueContrasta(catalogo, '#0a0a0a')).toBe('blanco');
+    expect(colorQueContrasta(catalogo, '#ffffff')).toBe('negro');
+  });
+
   it('resuelve colores personalizados y del catálogo', () => {
     expect(hexDeColor(catalogo, 'rojo-ferrari')).toBe('#C8102E');
     expect(hexDeColor(catalogo, colorPersonalizado('#00ff00'))).toBe('#00FF00');
@@ -177,7 +254,7 @@ describe('colores', () => {
 });
 
 describe('reglas de los logos en el molde', () => {
-  const crudo = () => JSON.parse(readFileSync(join(RAIZ, 'public/moldes/agujeta/molde.json'), 'utf8'));
+  const crudo = () => leer('moldes/agujeta/molde.json');
   const falla = (cambiar: (m: ReturnType<typeof crudo>) => void) => {
     const m = crudo();
     cambiar(m);
@@ -189,6 +266,11 @@ describe('reglas de los logos en el molde', () => {
     expect(falla((m) => { m.modelo3d.logos.espada.capas[0].zona = 'no-existe'; })).toMatch(/no-existe/);
     expect(falla((m) => { m.modelo3d.logos.espada.aplicacion = 'neon'; })).toMatch(/neon/);
     expect(falla((m) => { m.modelo3d.logos.ovalo.malla = 'perdida'; })).toMatch(/perdida/);
+  });
+  it('los logos propios necesitan una aplicación que exista y un tamaño que incluya el original', () => {
+    expect(falla((m) => { m.modelo3d.propios.aplicacion = 'neon'; })).toMatch(/neon/);
+    expect(falla((m) => { m.modelo3d.propios.escala = [1.2, 2]; })).toMatch(/tamaño original/);
+    expect(falla((m) => { delete m.modelo3d.propios; })).toBe('');
   });
   it('rechaza tres capas y límites de tamaño que dejan fuera el original', () => {
     expect(falla((m) => { m.modelo3d.logos.espada.capas = Array(3).fill(m.modelo3d.logos.espada.capas[0]); })).not.toBe('');

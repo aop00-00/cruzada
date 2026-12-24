@@ -51,6 +51,26 @@ export interface Logo3D {
   escala: [number, number];
 }
 
+/** Imagen en memoria: RGBA sin premultiplicar, filas de arriba hacia abajo. */
+export interface Dibujo {
+  ancho: number;
+  alto: number;
+  datos: Uint8Array;
+}
+
+/** Logo o texto que no viene con el modelo: lo pone quien diseña. */
+export interface ArteLogo {
+  /** Cambia si cambia el dibujo, y sólo entonces. */
+  clave: string;
+  /** Ancho × alto a escala 1, en unidades del modelo. */
+  medida: [number, number];
+  escala: [number, number];
+  color: Dibujo;
+  /** Se calculan hasta que una aplicación los necesita. */
+  relieve(): Promise<Dibujo>;
+  bordado(): Promise<{ puntadas: Dibujo; color: Dibujo }>;
+}
+
 /** Lugar de un logo: punto sobre la piel, dirección de la que se proyecta, escala y giro en grados (horario visto de frente). */
 export interface PoseLogo {
   centro: Vec3;
@@ -64,6 +84,8 @@ export interface EstiloLogo3D {
   aplicacion: Aplicacion3D;
   /** Color de cada capa; null = los colores de su imagen. */
   colores: (string | null)[];
+  /** Dibujo de un logo que no viene con el modelo. */
+  arte?: ArteLogo;
 }
 export type EstilosLogos3D = Record<string, EstiloLogo3D>;
 

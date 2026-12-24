@@ -1,52 +1,50 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 import type { PoseLogo } from '../../engine3d/tipos';
-import type { Catalogo } from '../../model/catalogo';
 import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../model/estilos';
-import type { Molde } from '../../model/molde';
+import type { Artes } from '../../store/artes';
 import { useDiseno } from '../../store/diseno';
 import { conLogoEnVivo, useUI } from '../../store/ui';
+import { BarraEditor } from '../components/BarraEditor';
 import { IndicadorVistas } from '../components/IndicadorVistas';
 import { ListaLogos } from '../components/ListaLogos';
 import { PanelLogo } from '../components/PanelLogo';
+import { PanelPropio } from '../components/PanelPropio';
 import { PanelZona } from '../components/PanelZona';
 import { zonaDeLogo } from '../logos';
 import { precargarModelo } from '../precargar';
+import { HAY_WEBGL, useServicios } from '../servicios';
 
 // El motor 3D (three.js) se descarga aparte para que la app abra rápido.
 const traer3D = () => import('../components/Guante3D');
 const Guante3D = lazy(traer3D);
 const Guante2D = lazy(() => import('../components/Guante2D'));
-
-interface Props {
-  molde: Molde;
-  urlMolde: string;
-  catalogo: Catalogo;
-}
-
-const HAY_WEBGL = (() => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
-})();
 if (HAY_WEBGL) traer3D().catch(() => undefined); // si falla, lazy lo reintenta y muestra el error
+
+const SIN_ARTES: Artes['estado'] = createStore(() => ({ listos: new Map(), fallas: new Map() }));
 
 const vibrar = (ms: number) => navigator.vibrate?.(ms);
 
-export function Editor({ molde, urlMolde, catalogo }: Props) {
+export function Editor() {
+  const { molde, urlMolde, catalogo, modelo, artes, visor } = useServicios();
   const guardado = useDiseno((s) => s.diseno)!;
   const cambiarLogo = useDiseno((s) => s.cambiarLogo);
   const ui = useUI();
-  const modelo = HAY_WEBGL ? molde.modelo3d : undefined;
+  const listos = useStore(artes?.estado ?? SIN_ARTES, (s) => s.listos);
   useState(() => modelo && precargarModelo(modelo, urlMolde));
+  useEffect(() => void artes?.mostrar(guardado.elementos), [artes, guardado.elementos]);
 
   // Lo que se ve incluye el cambio que un control está haciendo en este momento.
   const diseno = useMemo(() => conLogoEnVivo(guardado, ui.logoEnVivo), [guardado, ui.logoEnVivo]);
   const estilos = useMemo(() => resolverEstilos(guardado, molde, catalogo), [guardado, molde, catalogo]);
   const estilos3d = useMemo(() => resolverEstilos3D(guardado, molde, catalogo), [guardado, molde, catalogo]);
-  const logos = useMemo(() => resolverLogos3D(diseno, molde, catalogo), [diseno, molde, catalogo]);
-  const logoId = modelo && ui.logoSeleccionado && ui.logoSeleccionado in modelo.logos ? ui.logoSeleccionado : null;
+  const logos = useMemo(() => resolverLogos3D(diseno, molde, catalogo, listos), [diseno, molde, catalogo, listos]);
+
+  // El logo elegido pudo desaparecer al deshacer.
+  const elemento = artes && diseno.elementos.find((e) => e.id === ui.logoSeleccionado);
+  const logoId = elemento ? elemento.id : modelo && ui.logoSeleccionado && ui.logoSeleccionado in modelo.logos ? ui.logoSeleccionado : null;
+  const guante = modelo?.vistas.find((v) => v.id === ui.vista3d)?.guante;
 
   // Al cambiar de panel desaparece el botón que se tocó: con teclado o lector de pantalla se sigue desde el panel nuevo.
   const panel = useRef<HTMLElement>(null);
@@ -56,7 +54,7 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
     logoAntes.current = logoId;
   }, [logoId]);
 
-  const elegirLogo = (id: string) => ui.seleccionarLogo(id, modelo ? zonaDeLogo(modelo, id) : null);
+  const elegirLogo = (id: string) => ui.seleccionarLogo(id, modelo && id in modelo.logos ? zonaDeLogo(modelo, id) : ui.zonaSeleccionada);
   const tocar = ({ zona, logo }: { zona: string | null; logo?: string | null }) => {
     if (logo) elegirLogo(logo);
     else if (zona) {
@@ -69,20 +67,14 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
     vibrar(8);
   };
   const moverLogo = (id: string, pose: PoseLogo) => {
-    const antes = guardado.logos[id]?.centro;
+    const antes = logos[id]?.pose.centro;
     if (antes?.some((v, i) => v !== pose.centro[i])) ui.marcarArrastre();
     cambiarLogo(id, pose);
   };
 
   return (
     <div className="editor flex h-full flex-col">
-      {/* Barra superior */}
-      <header className="pt-seguro flex items-center gap-2 bg-tinta px-3">
-        <div className="flex min-h-12 flex-1 items-center gap-2 overflow-hidden">
-          <span className="text-xs font-bold tracking-[0.2em] text-neutral-400">CRUZADA</span>
-          <h1 className="truncate text-base font-semibold">{guardado.nombre}</h1>
-        </div>
-      </header>
+      <BarraEditor diseno={guardado} />
 
       {/* Guante */}
       <main className="escenario relative flex min-h-[38%] flex-1 flex-col">
@@ -99,7 +91,7 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
                   pulsoVista={ui.pulsoVista}
                   zonaSeleccionada={ui.zonaSeleccionada}
                   pulso={ui.pulsoSeleccion}
-                  logoSeleccionado={logoId}
+                  logoSeleccionado={logoId && logoId in logos ? logoId : null}
                   pulsoEnfocar={ui.pulsoEnfocar}
                   pista={!ui.yaArrastro}
                   onTocar={tocar}
@@ -107,9 +99,13 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
                   onMoverLogo={moverLogo}
                   onTraerLogo={cambiarLogo}
                   onVista={ui.marcarVista3d}
+                  onVisor={(actual) => visor.setState({ actual })}
                   etiqueta="Guante en 3D. Arrastra para girarlo, pellizca para acercarlo y toca una zona o un logo para elegirlo. El logo elegido se arrastra a su nuevo lugar. Con teclado, las flechas mueven el logo elegido o giran el guante."
                 />
               </div>
+              {ui.preparando && (
+                <p className="aparece pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[13px] font-medium text-white" role="status">Preparando logo…</p>
+              )}
               <IndicadorVistas vistas={modelo.vistas} actual={ui.vista3d} onCambiar={ui.setVista3d} />
             </>
           ) : (
@@ -120,23 +116,16 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
 
       {/* Panel inferior */}
       <section ref={panel} tabIndex={-1} className="pb-seguro min-h-0 overflow-y-auto rounded-t-2xl outline-none bg-panel px-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.35)]" aria-label={logoId ? 'Edición del logo' : 'Edición de la zona'}>
-        {modelo && logoId ? (
-          <PanelLogo
-            key={logoId}
-            molde={molde}
-            modelo={modelo}
-            catalogo={catalogo}
-            diseno={diseno}
-            logoId={logoId}
-            estilo={logos[logoId]!}
-            guante={modelo.vistas.find((v) => v.id === ui.vista3d)?.guante}
-          />
+        {modelo && artes && elemento ? (
+          <PanelPropio key={elemento.id} modelo={modelo} artes={artes} elemento={elemento} guante={guante} />
+        ) : modelo && logoId ? (
+          <PanelLogo key={logoId} molde={molde} modelo={modelo} catalogo={catalogo} diseno={diseno} logoId={logoId} estilo={logos[logoId]!} guante={guante} />
         ) : (
           <PanelZona
             molde={molde}
             catalogo={catalogo}
             diseno={diseno}
-            logos={modelo ? <ListaLogos modelo={modelo} urlBase={urlMolde} estilos={logos} onElegir={(id) => { elegirLogo(id); ui.enfocarLogo(); }} /> : null}
+            logos={modelo ? <ListaLogos modelo={modelo} elementos={diseno.elementos} estilos={logos} onElegir={(id) => { elegirLogo(id); ui.enfocarLogo(); }} /> : null}
           />
         )}
       </section>

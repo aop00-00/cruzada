@@ -1,8 +1,8 @@
-import type { EstilosLogos3D, EstilosZonas3D, Superficie } from '../engine3d/tipos';
+import type { ArteLogo, EstilosLogos3D, EstilosZonas3D, Superficie } from '../engine3d/tipos';
 import type { EstiloZona, EstilosZonas } from '../engine/types';
 import type { Catalogo } from './catalogo';
 import { hexDeColor } from './catalogo';
-import { logoOriginal, type Diseno } from './diseno';
+import { claveDeArte, logoOriginal, type Diseno } from './diseno';
 import type { Molde } from './molde';
 
 const BLANCO = '#FFFFFF';
@@ -36,8 +36,13 @@ export function resolverEstilos3D(diseno: Diseno, molde: Molde, catalogo: Catalo
   return e;
 }
 
-/** Lugar, aplicación y colores de cada logo para el modelo 3D. */
-export function resolverLogos3D(diseno: Diseno, molde: Molde, catalogo: Catalogo): EstilosLogos3D {
+const NADA: ReadonlyMap<string, ArteLogo> = new Map();
+
+/**
+ * Lugar, aplicación y colores de cada logo para el modelo 3D, del de abajo al de encima.
+ * `artes`: dibujos ya preparados de los logos de quien diseña; los que falten no salen todavía.
+ */
+export function resolverLogos3D(diseno: Diseno, molde: Molde, catalogo: Catalogo, artes = NADA): EstilosLogos3D {
   const m = molde.modelo3d;
   const e: EstilosLogos3D = {};
   if (!m) return e;
@@ -50,6 +55,15 @@ export function resolverLogos3D(diseno: Diseno, molde: Molde, catalogo: Catalogo
       pose: { ...pose, escala: Math.min(max, Math.max(min, pose.escala)) },
       aplicacion: app.get(aplicacionId) ?? app.get(l.aplicacion)!,
       colores: l.capas.map((c) => (c.zona ? (zonas[c.zona]?.color ?? BLANCO) : null)),
+    };
+  }
+  for (const { id, colorId, centro, eje, escala, giro, aplicacionId, ...el } of diseno.elementos) {
+    const arte = artes.get(claveDeArte(el)), aplicacion = app.get(aplicacionId) ?? app.get(m.propios?.aplicacion ?? '') ?? m.aplicaciones[0];
+    if (!arte || !aplicacion) continue;
+    e[id] = {
+      pose: { centro, eje, giro, escala: Math.min(arte.escala[1], Math.max(arte.escala[0], escala)) },
+      aplicacion, arte,
+      colores: [colorId === null ? null : (hexDeColor(catalogo, colorId) ?? BLANCO)],
     };
   }
   return e;

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { ColoresSchema, MaterialesSchema, TipografiasSchema, type Catalogo } from './catalogo';
 
 export class ErrorDeArchivo extends Error {
   constructor(
@@ -31,4 +32,14 @@ export async function cargarJson<T extends z.ZodType>(url: string, esquema: T, f
     throw new ErrorDeArchivo(url, p ? `${p.path.join('.') || 'raíz'} — ${p.message}` : 'formato inválido.');
   }
   return r.data;
+}
+
+/** Colores, materiales y letras que se pueden elegir. */
+export async function cargarCatalogo(url: string): Promise<Catalogo> {
+  const [colores, materiales, tipografias] = await Promise.all([
+    cargarJson(`${url}/colores.json`, ColoresSchema),
+    cargarJson(`${url}/materiales.json`, MaterialesSchema),
+    cargarJson(`${url}/tipografias.json`, TipografiasSchema),
+  ]);
+  return { colores, materiales, tipografias };
 }

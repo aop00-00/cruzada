@@ -75,6 +75,21 @@ body {
   }
 }
 
+/* Hojas que suben desde abajo. El navegador limita el tamaño de los <dialog>: se quita. */
+.hoja {
+  max-height: calc(85dvh - var(--teclado, 0px));
+  animation: sube 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+@keyframes sube {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
 /* Control deslizable: el riel va abajo del texto y responde en todo su alto. */
 .deslizador {
   appearance: none;

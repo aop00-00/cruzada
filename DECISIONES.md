@@ -174,3 +174,47 @@ El pellizco para zoom queda para H3.
   metálico se aclara un poco, porque un negro puro no refleja nada.
 - **La sombra bajo el óvalo ya no está horneada en la piel**; se dibuja con el logo.
 - **Diseños anteriores** sin este dato abren con los logos en su lugar original.
+
+## Guardado de diseños (diciembre)
+
+- **Un segundo después del último cambio**, y de inmediato al salir de la app o cambiar
+  de diseño. Un diseño nuevo se guarda hasta su primer cambio, para no llenar la lista de
+  guantes en blanco.
+- **Qué se guarda:** el diseño en JSON, una miniatura JPG y los archivos originales de los
+  logos. La imagen del guante, el relieve y los hilos se vuelven a calcular.
+- **Los archivos se guardan una sola vez** aunque se usen en varios diseños (su id es el
+  SHA-256 del contenido). Se borran un día después de que ningún diseño los usa.
+- **La fecha `editado` distingue versiones.** Al importar, el mismo diseño con la misma
+  fecha se salta; con otra fecha entra como diseño aparte. Importar nunca encima ni borra.
+- **Lo que no se puede leer no se borra:** se avisa que hay diseños de una versión más
+  nueva.
+- **Sin espacio o sin permiso para guardar,** la app avisa, lo sigue intentando y deja
+  exportar lo que está en pantalla.
+- **iPhone:** Safari borra lo guardado por un sitio si pasan siete días sin usarlo, y la
+  app instalada en la pantalla de inicio no comparte sus datos con Safari. Por eso la
+  lista recomienda instalarla y pasar los diseños con un respaldo.
+- **Android no comparte archivos `.json`** desde la web: ahí el respaldo se descarga.
+
+## Logos y textos propios (diciembre)
+
+- **El área de logo es toda la piel.** El documento pedía polígonos por vista; con el
+  modelo 3D el logo se apoya en el cuero y no puede salirse de él. Tampoco se queda en la
+  abertura de las agujetas.
+- **Se comportan como los de la marca:** mismos gestos, mismas seis aplicaciones y también
+  salen en los dos guantes. Van encima de los de la marca, en el orden en que se agregan.
+- **PNG, JPG, WebP o SVG de hasta 8 MB.** Se revisa el contenido, no el nombre. Un SVG se
+  abre como imagen: no puede ejecutar código ni pedir nada a internet.
+- **El fondo blanco se quita solo;** uno de otro color liso se puede quitar con un botón.
+  «Quitar huecos» quita también el que quedó encerrado, como el centro de una «O». No usa
+  IA: compara colores.
+- **Una imagen llega con sus colores** y se puede pintar de uno solo. Un texto llega en el
+  color del catálogo que más se nota sobre la zona donde cae.
+- **Ocho letras** con licencia libre (OFL), incluidas en la app para que funcionen sin
+  internet. Un renglón de hasta 32 caracteres y sólo signos que traen todas; un emoji lo
+  dibujaría distinto cada celular.
+- **El bordado es una simulación,** no un archivo para la máquina: puntada satinada en los
+  trazos angostos y relleno en lo ancho, hasta 8 colores de hilo. El proveedor hace su
+  propio ponchado a partir del archivo original.
+- **Un logo nuevo llega al mejor espacio libre de lo que se está viendo.** Prefiere llegar
+  más chico que encimado, cortado por la abertura o partido por una costura.
+- **Hasta ocho por diseño** (`maximo` en `molde.json`), por la memoria de los celulares.

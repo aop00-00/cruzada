@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
+import { logoDe } from '../../model/diseno';
 import { mismaPose, useDiseno, useHistorial } from '../../store/diseno';
 import { useUI } from '../../store/ui';
 
 /** Deshace o rehace y, si eso cambió de lugar al logo elegido, gira el guante para que se vea a dónde se fue. */
 function conLogoALaVista(paso: () => void) {
   const { logoSeleccionado: id, enfocarLogo } = useUI.getState();
-  const lugar = () => (id ? useDiseno.getState().diseno?.logos[id] : undefined);
+  const lugar = () => {
+    const d = useDiseno.getState().diseno;
+    return id && d ? logoDe(d, id) : null;
+  };
   const antes = lugar();
   paso();
   const ahora = lugar();

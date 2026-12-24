@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { anguloEntre, ejeEstable, normalizarGiro, suave, unitario } from './colocacion';
 import { crearEstudio } from './estudio';
-import { Logos, type PielUnida } from './logos';
+import { Logos, type DatosLogo, type PielUnida } from './logos';
 import { aplicarSuperficie, crearMaterial, type MaterialPieza, type TexturasPiel } from './materiales';
 import type { Golpe } from './superficie';
 import type { EstilosLogos3D, EstilosZonas3D, Modelo3D, Pieza3D, PoseLogo, Vec3, Vista3D } from './tipos';
@@ -21,9 +21,6 @@ const ANCHO = 8.9;
 const SEPARACION = 7.9;
 /** El eje de giro va al centro de la silueta, no al del puño. */
 const EJE_X = 0.55;
-
-/** Puntos de la caja de un logo que se revisan para ver si cabe. */
-const ORILLAS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]] as const;
 
 interface PiezaViva extends MaterialPieza {
   def: Pieza3D;
@@ -86,6 +83,9 @@ export class Visor3D {
   private sucio = false;
   private vivo = true;
   private logos: Logos | null = null;
+  /** Lo último que se pidió ver: después de un retrato se vuelve a poner. */
+  private zonasActuales: EstilosZonas3D | null = null;
+  private logosActuales: EstilosLogos3D | null = null;
   private seleccionado: string | null = null;
   private tomado: Tomado | null = null;
   private previo = 0;
@@ -171,16 +171,16 @@ export class Visor3D {
       if (conVolumen) mallasDeLogo.set(nombre, { geo, mallas: viva.mallas });
       this.piezas.set(nombre, viva);
     }
+    // El contenido se desplaza para girar sobre el centro de la silueta.
+    for (const grupo of [this.izq, this.der]) for (const h of grupo.children) h.position.x -= EJE_X;
     const vacia = new DataTexture(new Uint8Array(4), 1, 1);
     vacia.needsUpdate = true;
     this.texturas.push(vacia);
     this.logos = new Logos(
       this.modelo, unirPiel(pielMallas, (n) => this.modelo.piezas[nombrePieza(n, this.modelo.piezas)!]!.zona ?? ''), piel, deTextura, vacia,
-      mallasDeLogo as Map<string, { geo: BufferGeometry; mallas: Mesh[] }>, [this.izq, this.der], (r) => tex(r), () => this.pedir(),
+      mallasDeLogo as Map<string, { geo: BufferGeometry; mallas: Mesh[] }>, [this.izq, this.der], (r) => tex(r), () => this.pedir(), EJE_X, aniso,
     );
     this.logos.marcar(this.seleccionado);
-    // El contenido se desplaza para girar sobre el centro de la silueta.
-    for (const grupo of [this.izq, this.der]) for (const h of grupo.children) h.position.x -= EJE_X;
     this.izq.scale.x = -1;
     this.escena.add(this.izq, this.der);
 
@@ -194,17 +194,25 @@ export class Visor3D {
   }
 
   aplicar(estilos: EstilosZonas3D) {
+    this.zonasActuales = estilos;
+    this.vestirZonas(estilos);
+    this.pedir();
+  }
+
+  private vestirZonas(estilos: EstilosZonas3D) {
     for (const [, p] of this.piezas) {
       const e = p.def.zona ? estilos[p.def.zona] : undefined;
       if (e) aplicarSuperficie(p, p.def.tipo, e.color, e.superficie);
     }
     this.logos?.aplicarZonas(estilos);
-    this.pedir();
   }
 
-  /** Lugar, aplicación y colores de todos los logos. */
+  /** Lugar, aplicación, colores y orden de todos los logos. Los de quien diseña que no estén en la lista se quitan. */
   aplicarLogos(estilos: EstilosLogos3D) {
+    this.logosActuales = estilos;
     this.logos?.aplicar(estilos, this.tomado?.id ?? null);
+    // Deshacer pudo quitar el logo que lleva el dedo.
+    if (this.tomado && !this.logos?.pose(this.tomado.id)) this.tomado = null;
     this.pedir();
   }
 
@@ -304,7 +312,7 @@ export class Visor3D {
     for (const g of [this.izq, this.der]) if (g.visible) this.rayo.intersectObject(g, true, golpes);
     const visibles = golpes.filter((h) => h.object.visible).sort((a, b) => a.distance - b.distance);
     const primero = visibles[0];
-    const zonaDeLogo = (id: string) => this.logos!.def(id)!.capas.find((c) => c.zona)?.zona ?? null;
+    const zonaDeLogo = (id: string) => this.logos!.def(id)!.zona;
     if (primero && this.logos) {
       const conVolumen = this.logos.deMalla(primero.object.name);
       if (conVolumen) return { zona: zonaDeLogo(conVolumen), logo: conVolumen };
@@ -387,8 +395,22 @@ export class Visor3D {
 
   /** Coloca el logo en el mejor espacio libre de lo que se está viendo, lo más al centro posible. */
   traerLogo(id: string): PoseLogo | null {
-    const pose = this.logos?.pose(id);
-    if (!pose) return null;
+    const pose = this.logos?.pose(id), nueva = pose && this.buscarLugar(this.logos!.def(id)!, pose, id);
+    if (!nueva) return null;
+    this.logos!.mover(id, nueva);
+    this.pedir();
+    return this.logos!.pose(id);
+  }
+
+  /** Dónde poner un logo que todavía no existe: un espacio libre de lo que se está viendo. Dice también sobre qué zona queda. */
+  lugarNuevo(medida: [number, number], escala: [number, number]): { pose: PoseLogo; zona: string | null } | null {
+    if (!this.logos) return null;
+    const def: DatosLogo = { medida, escala, base: null, zona: null };
+    const pose = this.buscarLugar(def, { centro: [0, 0, 0], eje: [0, 0, -1], escala: 1, giro: 0 }, null);
+    return pose && { pose, zona: this.logos.zonaEn(pose.centro, pose.eje) };
+  }
+
+  private buscarLugar(def: DatosLogo, pose: PoseLogo, id: string | null): PoseLogo | null {
     if (this.meta) this.estado = { ...this.meta }; // a media animación: se coloca en la vista a la que iba
     this.meta = null;
     this.acomodar();
@@ -396,30 +418,38 @@ export class Visor3D {
     const grupo = this.estado.foco < -0.5 ? this.izq : this.estado.foco > 0.5 ? this.der : pose.eje[2] < 0 ? this.izq : this.der;
     const enPar = Math.abs(this.estado.foco) < 0.5, px = this.pxPorUnidad();
     const c = enPar ? this.aPantalla(grupo, [EJE_X, CENTRO_Y, 0]) : { x: this.tam.w / 2, y: this.tam.h / 2 };
-    const [w, h] = logos.def(id)!.medida.map((v) => v * pose.escala * px * 0.45) as [number, number];
-    const libre = (x: number, y: number) => {
+    const [w, h] = def.medida.map((v) => v * pose.escala * px * 0.5) as [number, number], min = def.escala[0] / pose.escala;
+    const abierto = (x: number, y: number) => !this.golpeEn(grupo, x, y) && this.dentro(grupo, x, y);
+    /** Qué tan malo es que el logo llegue a ese punto. `lado`: hacia dónde queda la orilla del logo. */
+    const costo = (x: number, y: number, lado: number, centro: Golpe, zona: string | null) => {
       const g = this.golpeEn(grupo, x, y);
-      return g && g.frente > 0.45 && !otros.some((o) => logos.distanciaACaja(o, g.punto, g.normal) < 0) ? 1 : 0;
+      // Las agujetas y el vivo tapan además un poco de la piel que está junto a la abertura.
+      if (!g ? this.dentro(grupo, x, y) : Math.abs(lado) === 1 && abierto(x + lado * 0.25 * px, y)) return 8;
+      if (!g) return 2;
+      if (otros.some((o) => logos.distanciaACaja(o, g.punto, g.normal) < 0.1)) return 4;
+      const [dx, dy, dz] = g.punto.map((v, j) => v - centro.punto[j]!) as Vec3, [nx, ny, nz] = centro.normal;
+      if (Math.abs(dx * nx + dy * ny + dz * nz) > 0.25 + 0.3 * Math.hypot(dx, dy, dz)) return 4; // cruza el pliegue del pulgar
+      return g.frente < 0.45 ? 1.5 : logos.zonaDe(g.tri) === zona ? 0 : 0.6;
     };
-    let mejor: { g: Golpe; nota: number } | null = null;
-    for (let i = 0; i < 160; i++) {
-      const r = 0.45 * Math.sqrt(i), a = i * 2.39996, x = c.x + r * px * Math.cos(a), y = c.y - r * px * Math.sin(a);
+    // Más chico es mejor que cortado o encimado (el caballero en el pulgar).
+    const tallas: { k: number; puntos: [number, number][] }[] = [];
+    for (let k = 1; k >= Math.max(min, 0.3); k -= 0.15) tallas.push({ k, puntos: repartir(def.medida[0] * pose.escala * k, def.medida[1] * pose.escala * k) });
+    let mejor: { g: Golpe; k: number; costo: number } | null = null;
+    for (let i = 0; i < 390; i++) { // hasta 7.5 unidades del centro: todo el alto del guante
+      const r = 0.38 * Math.sqrt(i), a = i * 2.39996, x = c.x + r * px * Math.cos(a), y = c.y - r * px * Math.sin(a);
       const g = this.golpeEn(grupo, x, y);
       if (!g || g.frente < 0.6) continue;
-      let cabe = 0;
-      for (const [ox, oy] of ORILLAS) cabe += libre(x + ox * w, y + oy * h);
-      const nota = cabe + 6 * g.frente - r * 0.45; // de frente pesa más que centrado: en la orilla casi no se ve
-      if (!mejor || nota > mejor.nota) mejor = { g, nota };
+      const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + r * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
+      for (const { k, puntos } of tallas) {
+        let total = base + 9 * (1 - k);
+        for (const [ox, oy] of puntos) {
+          if (mejor && total >= mejor.costo) break;
+          total += (9 / puntos.length) * costo(x + ox * w * k, y + oy * h * k, ox, g, zona);
+        }
+        if (!mejor || total < mejor.costo) mejor = { g, k, costo: total };
+      }
     }
-    if (!mejor) return null;
-    // Si no cabe completo donde quedó (el caballero en el pulgar), llega más chico en vez de cortado.
-    const p = this.aPantalla(grupo, mejor.g.punto), min = logos.def(id)!.escala[0] / pose.escala;
-    const cabe = (k: number) => ORILLAS.every(([ox, oy]) => (this.golpeEn(grupo, p.x + ox * w * k, p.y + oy * h * k)?.frente ?? 0) > 0.3);
-    let k = 1;
-    while (k > min && !cabe(k)) k = Math.max(min, k - 0.1);
-    logos.mover(id, this.poseEn(id, { ...pose, escala: pose.escala * (cabe(k) ? k : 1) }, mejor.g));
-    this.pedir();
-    return logos.pose(id);
+    return mejor && this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
   }
 
   /** Gira el guante hasta que el logo quede de frente. Devuelve la vista a la que fue, o null si ya se veía. */
@@ -468,6 +498,41 @@ export class Visor3D {
     this.pedir();
     if (!blob) throw new Error('No se pudo generar la imagen');
     return blob;
+  }
+
+  /**
+   * Foto chica de un diseño, sin que la pantalla parpadee: se dibuja, se copia y se vuelve a poner lo que estaba
+   * antes de que el navegador alcance a mostrarlo. Null si ahora no se puede (cargando, o con un logo en la mano).
+   */
+  async retratar(zonas: EstilosZonas3D, logos: EstilosLogos3D, vista: string, alto: number): Promise<HTMLCanvasElement | null> {
+    const v = this.modelo.vistas.find((x) => x.id === vista);
+    await this.logos?.preparar(logos);
+    if (!v || !this.logos || !this.vivo || this.tomado || this.tam.w < 2 || this.renderer.getContext().isContextLost()) return null;
+    const antes = this.estado, foto = document.createElement('canvas');
+    this.vestirZonas(zonas);
+    this.logos.aplicar(logos, null);
+    this.logos.marcar(null);
+    for (const [, p] of this.piezas) p.pulso.value = 0;
+    this.estado = estadoDeVista(v);
+    this.acomodar();
+    this.renderer.render(this.escena, this.camara);
+    // Lo que ocupa la vista, al centro del lienzo.
+    const par = 1 - Math.min(1, Math.abs(this.estado.foco)), px = this.canvas.height / this.altoVisible(), w = (ANCHO + par * SEPARACION) * px, h = ALTO * px;
+    foto.height = alto;
+    foto.width = Math.round((alto * w) / h);
+    const x = foto.getContext('2d');
+    if (x) {
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(this.canvas, (this.canvas.width - w) / 2, (this.canvas.height - h) / 2, w, h, 0, 0, foto.width, foto.height);
+    }
+    this.estado = antes;
+    if (this.zonasActuales) this.vestirZonas(this.zonasActuales);
+    if (this.logosActuales) this.logos.aplicar(this.logosActuales, null);
+    this.logos.marcar(this.seleccionado);
+    this.acomodar();
+    this.renderer.render(this.escena, this.camara);
+    this.pedir();
+    return x && foto;
   }
 
   get triangulos() { return this.renderer.info.render.triangles; }
@@ -583,13 +648,12 @@ export class Visor3D {
   }
 
   /** El mismo logo, apoyado en otro punto de la piel. */
-  private poseEn(id: string, p: PoseLogo, g: Golpe): PoseLogo {
-    const def = this.logos!.def(id)!;
+  private poseEn(def: DatosLogo, p: PoseLogo, g: Golpe): PoseLogo {
     const r = Math.max(0.45, Math.min(1.3, Math.min(...def.medida) * 0.5 * p.escala));
     const n = ejeEstable(this.logos!.superficie.normalSuave(g.punto, r, g.normal));
     // Cerca de su lugar original conserva el eje de la foto: así no da un tirón al empezar a moverlo.
-    const k = suave(0, 1.5, Math.hypot(g.punto[0] - def.centro[0], g.punto[1] - def.centro[1], g.punto[2] - def.centro[2]));
-    return { ...p, centro: g.punto, eje: k < 1 ? mezclaEje(def.eje, n, k) : n };
+    const b = def.base, k = b ? suave(0, 1.5, Math.hypot(g.punto[0] - b.centro[0], g.punto[1] - b.centro[1], g.punto[2] - b.centro[2])) : 1;
+    return { ...p, centro: g.punto, eje: b && k < 1 ? mezclaEje(b.eje, n, k) : n };
   }
 
   /**
@@ -597,7 +661,7 @@ export class Visor3D {
    * cuadros, porque al cruzar el pliegue del pulgar la piel cambia de dirección de golpe. `ms` 0 = sin suavizar.
    */
   private apoyar(t: Tomado, g: Golpe, ms: number): boolean {
-    const antes = this.logos!.pose(t.id)!, p = this.poseEn(t.id, antes, g);
+    const antes = this.logos!.pose(t.id)!, p = this.poseEn(this.logos!.def(t.id)!, antes, g);
     t.volteando = ms > 0 && anguloEntre(antes.eje, p.eje) > 1;
     if (t.volteando) p.eje = mezclaEje(antes.eje, p.eje, 1 - Math.exp(-ms / 70));
     this.logos!.mover(t.id, p);
@@ -639,7 +703,6 @@ export class Visor3D {
     return mejor;
   }
 
-  /** ¿El punto cae dentro de la silueta aunque no haya piel de frente (la abertura)? */
   /** ¿Al llevar el logo ahí quedaría en la abertura de la agujeta, o tan pegado que se lo comerían las cintas? */
   private enAbertura(id: string, grupo: Group, x: number, y: number, g: Golpe | null): boolean {
     if (!g) return this.dentro(grupo, x, y);
@@ -662,6 +725,7 @@ export class Visor3D {
     return null;
   }
 
+  /** ¿El punto cae dentro de la silueta aunque no haya piel de frente (la abertura)? */
   private dentro(grupo: Group, x: number, y: number): boolean {
     const { o, d } = this.rayoLocal(grupo, x, y);
     return !!this.logos!.superficie.rayo([o[0] + d[0] * 200, o[1] + d[1] * 200, o[2] + d[2] * 200], [-d[0], -d[1], -d[2]]);
@@ -732,6 +796,17 @@ export class Visor3D {
     this.camara.updateMatrixWorld();
     this.escena.updateMatrixWorld();
   }
+}
+
+/** Puntos repartidos por la caja de un logo (-1 a 1), para ver si cabe. Van más juntos que lo ancho de la abertura de la agujeta. */
+function repartir(ancho: number, alto: number): [number, number][] {
+  const [nx, ny] = [ancho, alto].map((v) => Math.max(2, Math.min(5, Math.ceil(v / 0.55)))) as [number, number], p: [number, number][] = [];
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= ny; j++) {
+      const x = (2 * i) / nx - 1, y = (2 * j) / ny - 1, k = Math.abs(x) + Math.abs(y) > 1.99 ? 0.8 : 1; // casi ningún dibujo llega a las esquinas
+      p.push([x * k, y * k]);
+    }
+  return p;
 }
 
 function estadoDeVista(v: Vista3D): Estado {

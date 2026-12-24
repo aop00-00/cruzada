@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { cercania, componentes, adentro, ajustar, desenfocar } from '../../src/arte/mapas';
+import { ErrorDeImagen, preparar } from '../../src/arte/preparar';
+import { medidaDeSvg } from '../../src/arte/imagen';
+import { LARGO_MAXIMO, limpiarTexto } from '../../src/arte/texto';
+import { tipoDeImagen } from '../../src/arte/tipos';
+import type { Dibujo } from '../../src/engine3d/tipos';
+import { pinta, pixel, type RGBA } from '../helpers/dibujos';
+
+const REGLAS = { tamano: 2, largo: 5 };
+const BLANCO: RGBA = [255, 255, 255, 255], ROJO: RGBA = [200, 20, 30, 255], NADA: RGBA = [0, 0, 0, 0];
+
+/** Dona roja de 120 px sobre un fondo, con el hoyo del mismo color que el fondo. */
+const dona = (fondo: RGBA, centro = fondo) => pinta(200, 160, (x, y) => {
+  const r = Math.hypot(x - 100, y - 80);
+  return r < 60 ? (r < 25 ? centro : ROJO) : fondo;
+});
+/** Opacidad en el centro de la imagen ya preparada, donde está el hoyo. */
+const enMedio = (d: Dibujo) => pixel(d, d.ancho >> 1, d.alto >> 1);
+
+describe('mapas de píxeles', () => {
+  it('la distancia coincide con la calculada punto por punto', () => {
+    const w = 31, h = 23, m = new Uint8Array(w * h);
+    for (let i = 0; i < m.length; i++) m[i] = (i * 7919) % 41 === 0 ? 1 : 0;
+    const { d, i: cual } = cercania(m, w, h);
+    for (let p = 0; p < m.length; p++) {
+      let mejor = Infinity;
+      for (let q = 0; q < m.length; q++) if (m[q]) mejor = Math.min(mejor, Math.hypot((p % w) - (q % w), Math.floor(p / w) - Math.floor(q / w)));
+      expect(d[p]).toBeCloseTo(mejor, 4);
+      expect(m[cual[p]!]).toBe(1);
+    }
+    expect(cercania(new Uint8Array(6), 3, 2).d[0]).toBe(Infinity);
+  });
+
+  it('separa piezas y mide su caja', () => {
+    const m = [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1];
+    expect(componentes(m, 4, 3).area).toEqual([0, 2, 2, 1]);
+    const { area, caja } = componentes([1, 0, 0, 1], 2, 2, true);
+    expect(area).toEqual([0, 2]);
+    expect(caja[1]).toEqual([0, 0, 1, 1]);
+  });
+
+  it('el borde de la imagen cuenta como orilla', () => {
+    expect([...adentro(new Uint8Array(9).fill(1), 3, 3)]).toEqual([1, 1, 1, 1, 2, 1, 1, 1, 1]);
+  });
+
+  it('cambiar de tamaño y desenfocar conservan el promedio', () => {
+    const a = Float32Array.from({ length: 12 * 10 }, (_, i) => (i * 37) % 11), media = (v: Float32Array) => v.reduce((s, x) => s + x, 0) / v.length;
+    expect(media(ajustar(a, 12, 10, 5, 4))).toBeCloseTo(media(a), 3);
+    expect(media(desenfocar(new Float32Array(400).fill(3), 20, 20, 4))).toBeCloseTo(3, 4);
+  });
+});
+
+describe('preparar una imagen', () => {
+  it('quita solo el fondo blanco y deja el blanco de adentro', () => {
+    const p = preparar(dona(BLANCO), REGLAS);
+    expect(p.fondo).toBe('orilla');
+    expect(pixel(p.color, 1, 1)[3]).toBe(0);
+    expect(enMedio(p.color)).toEqual(BLANCO);
+  });
+
+  it('también quita el blanco de los huecos, o deja todo, si se pide', () => {
+    expect(enMedio(preparar(dona(BLANCO), REGLAS, 'todo').color)[3]).toBe(0);
+    const p = preparar(dona(BLANCO), REGLAS, 'dejar');
+    expect(p.fondo).toBe('dejar');
+    expect(p.medida[0] / p.medida[1]).toBeCloseTo(200 / 160, 1); // sin recortar
+  });
+
+  it('un fondo oscuro no se quita solo, pero se puede', () => {
+    const negro: RGBA = [10, 10, 12, 255];
+    expect(preparar(dona(negro), REGLAS).fondo).toBe('dejar');
+    expect(pixel(preparar(dona(negro), REGLAS, 'orilla').color, 1, 1)[3]).toBe(0);
+  });
+
+  it('no queda un filo claro donde el dibujo venía mezclado con el blanco', () => {
+    const d = pinta(200, 160, (x, y) => {
+      const k = Math.max(0, Math.min(1, 60 - Math.hypot(x - 100, y - 80) + 0.5));
+      return [255 - 55 * k, 255 - 235 * k, 255 - 225 * k, 255];
+    });
+    const { color } = preparar(d, REGLAS);
+    for (let x = 0; x < color.ancho; x++) {
+      const [, g, , a] = pixel(color, x, color.alto >> 1);
+      if (a > 20) expect(g).toBeLessThan(60);
+    }
+  });
+
+  it('una foto o una imagen ya recortada no traen fondo que quitar', () => {
+    expect(preparar(pinta(80, 60, (x, y) => [x * 3, y * 4, 120, 255]), REGLAS).fondo).toBeNull();
+    expect(preparar(dona(NADA), REGLAS).fondo).toBeNull();
+  });
+
+  it('un cuadro liso no desaparece al quitarle el fondo', () => {
+    const p = preparar(pinta(60, 60, () => BLANCO), REGLAS);
+    expect(p.fondo).toBe('dejar');
+    expect(enMedio(p.color)).toEqual(BLANCO);
+  });
+
+  it('una imagen vacía da un error que se puede enseñar', () => {
+    expect(() => preparar(pinta(20, 20, () => NADA), REGLAS)).toThrow(ErrorDeImagen);
+  });
+
+  it('recorta lo que sobra y todos ocupan lo mismo, sin pasarse de largo', () => {
+    const cuadro = preparar(pinta(300, 300, (x, y) => (x > 99 && x < 200 && y > 99 && y < 200 ? ROJO : NADA)), REGLAS).medida;
+    expect(cuadro[0]).toBeCloseTo(2, 0);
+    expect(cuadro[1]).toBeCloseTo(cuadro[0], 5);
+    const tira = preparar(pinta(400, 10, () => ROJO), REGLAS).medida;
+    expect(tira[0]).toBeGreaterThan(4.9);
+    expect(tira[0]).toBeLessThan(5.2);
+    expect(tira[1]).toBeLessThan(0.3);
+  });
+
+  it('una imagen grande se reduce y su miniatura cabe en la lista', () => {
+    const p = preparar(pinta(1600, 1600, () => ROJO), REGLAS, 'dejar');
+    expect(p.color.ancho * p.color.alto).toBeLessThanOrEqual(1024 * 1024 * 1.01);
+    expect(Math.max(p.chico.ancho, p.chico.alto)).toBeLessThanOrEqual(144);
+  });
+});
+
+describe('archivos y texto', () => {
+  const bytes = (...b: (number | string)[]) => new Uint8Array(b.flatMap((x) => (typeof x === 'number' ? [x] : [...new TextEncoder().encode(x)])));
+
+  it('reconoce la imagen por su contenido, no por su nombre', () => {
+    expect(tipoDeImagen(bytes(0x89, 'PNG\r\n'))).toBe('image/png');
+    expect(tipoDeImagen(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe('image/jpeg');
+    expect(tipoDeImagen(bytes('RIFF1234WEBPVP8 '))).toBe('image/webp');
+    expect(tipoDeImagen(bytes('\uFEFF<?xml version="1.0"?>\n<!-- hecho a mano -->\n<svg xmlns="http://www.w3.org/2000/svg">'))).toBe('image/svg+xml');
+    for (const no of ['', 'hola', '<html><body>svg</body></html>', '%PDF-1.7', 'GIF89a']) expect(tipoDeImagen(bytes(no))).toBeNull();
+  });
+
+  it('mide un SVG por su viewBox o por sus medidas', () => {
+    expect(medidaDeSvg('0 0 120 80', '100%', null)).toEqual([120, 80]);
+    expect(medidaDeSvg('0,0,120,80', null, null)).toEqual([120, 80]);
+    expect(medidaDeSvg(null, '40mm', '20mm')).toEqual([40, 20]);
+    expect(medidaDeSvg('0 0 0 80', '100%', '100%')).toBeNull();
+  });
+
+  it('el texto sólo lleva signos que traen todas las letras del catálogo', () => {
+    expect(limpiarTexto('Iván «Peña»\n🥊 №1 日本')).toBe('Iván «Peña»  1 ');
+    expect(limpiarTexto('n\u0303andu\u0301')).toBe('ñandú');
+    expect(limpiarTexto('x'.repeat(99))).toHaveLength(LARGO_MAXIMO);
+  });
+});

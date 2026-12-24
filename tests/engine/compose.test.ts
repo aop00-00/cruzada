@@ -6,10 +6,10 @@ import { RenderizadorVista } from '../../src/engine/compose';
 import { cargarMolde, crearRenderizador } from '../../src/engine/loadMolde';
 import type { EstilosZonas, ParametrosAcabado, Superficie } from '../../src/engine/types';
 import { construirMapaZonas } from '../../src/engine/zoneMasks';
-import { ColoresSchema, MaterialesSchema } from '../../src/model/catalogo';
 import { crearDiseno } from '../../src/model/diseno';
 import { resolverEstilos } from '../../src/model/estilos';
 import type { Molde } from '../../src/model/molde';
+import { catalogo } from '../helpers/datos';
 import { fetchLocal, plataformaNode, RAIZ } from '../helpers/plataformaNode';
 
 const MATE0: ParametrosAcabado = { brillo: 0, contrasteSombra: 0, tinteBrillo: 0, gradiente: 0 };
@@ -106,10 +106,6 @@ describe('composición del molde de agujeta', () => {
 
   beforeAll(async () => {
     molde = await cargarMolde('/moldes/agujeta', fetchLocal);
-    const catalogo = {
-      colores: ColoresSchema.parse(JSON.parse(readFileSync(join(RAIZ, 'public/catalogo/colores.json'), 'utf8'))),
-      materiales: MaterialesSchema.parse(JSON.parse(readFileSync(join(RAIZ, 'public/catalogo/materiales.json'), 'utf8'))),
-    };
     const d = crearDiseno(molde, catalogo);
     d.zonas['dorso']!.colorId = 'rojo-ferrari';
     d.zonas['muneca']!.colorId = 'azul-marino';

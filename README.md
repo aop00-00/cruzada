@@ -27,12 +27,14 @@ Agrega `?debug` a la URL para tener el visor en `window.visor` desde la consola.
 ```
 src/engine3d/  visor 3D (sin React): modelo, materiales, luces, cámara, logos movibles
 src/engine/    motor 2D por capas (respaldo sin WebGL 2)
+src/arte/      convierte una imagen o un texto en logo: fondo, relieve y bordado (en un Web Worker)
 src/model/     tipos, esquemas zod, diseños y migraciones
-src/store/     Zustand (diseño con historial; estado de la interfaz)
+src/storage/   IndexedDB, guardado automático y respaldos .cruzada.json
+src/store/     Zustand (diseño con historial, biblioteca de diseños, dibujos listos; estado de la interfaz)
 src/ui/        pantallas y componentes
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
-public/catalogo/ colores y materiales del proveedor
+public/catalogo/ colores y materiales del proveedor; letras para los textos
 modelado/      genera el guante 3D a partir de las referencias (Python + Blender)
 docs/          plan del guante 3D
 scripts/       herramientas de taller (molde provisional, íconos)
@@ -75,6 +77,23 @@ La lista (impreso, vinil, metálico, bordado, hule 3D, grabado) está en
 (`plano`, `bordado`, `hule` o `grabado`) y sus valores de brillo. Para quitar,
 renombrar o agregar una basta con editar ese archivo. No borres el `id` de una que
 ya se usó: los diseños guardados regresarían a la aplicación original.
+
+## Logos y textos propios
+
+`modelo3d.propios` de `molde.json` dice con qué aplicación llegan, su tamaño inicial
+(`tamano` es la raíz del área y `largo` lo más largo que pueden ser), sus límites de
+`escala` y cuántos caben en un diseño (`maximo`). Sin ese bloque la app no los ofrece.
+
+Para agregar una letra: pon su `.woff2` en `public/catalogo/letras/`, agrégala a
+`public/catalogo/tipografias.json` y su licencia a `LICENCIAS.txt`. No borres el `id` de
+una que ya se usó.
+
+## Dónde quedan los diseños
+
+En IndexedDB, en el navegador de cada equipo: no hay servidor. Para pasarlos de un
+equipo a otro, o tener una copia, está «Exportar» (un archivo `.cruzada.json` con los
+diseños y las imágenes originales de sus logos). Borrar los datos del navegador borra
+los diseños.
 
 ## Despliegue (Cloudflare Pages)
 

@@ -1,0 +1,86 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { bordar, type Bordado } from '../../src/arte/bordado';
+import { ALCANCE, relieve } from '../../src/arte/relieve';
+import type { Dibujo } from '../../src/engine3d/tipos';
+import { pinta, pixel, type RGBA } from '../helpers/dibujos';
+
+const NADA: RGBA = [0, 0, 0, 0], ROJO: RGBA = [200, 20, 30, 255], BLANCO: RGBA = [250, 250, 250, 255], AZUL: RGBA = [20, 40, 140, 255];
+
+describe('relieve', () => {
+  const d = pinta(200, 100, (x, y) => (x >= 50 && x < 150 && y >= 25 && y < 75 ? (x < 100 ? AZUL : BLANCO) : NADA));
+  const r = relieve(d, [2, 1]), en = (x: number, y: number) => pixel(r, Math.round((x / 2) * r.ancho), Math.round(y * r.alto));
+
+  it('mide la distancia al borde: media escala justo en él', () => {
+    expect(en(0.5, 0.5)[0]).toBeGreaterThan(118);
+    expect(en(0.5, 0.5)[0]).toBeLessThan(138);
+    const adentro = en(0.6, 0.5)[0], afuera = en(0.4, 0.5)[0];
+    expect((adentro / 255 - 0.5) * 2 * ALCANCE).toBeCloseTo(0.1, 1);
+    expect((0.5 - afuera / 255) * 2 * ALCANCE).toBeCloseTo(0.1, 1);
+  });
+
+  it('lo claro sobresale de lo oscuro; de un solo color queda parejo', () => {
+    expect(en(1.25, 0.5)[1]).toBeGreaterThan(245);
+    expect(en(0.75, 0.5)[1]).toBeLessThan(10);
+    const liso = relieve(pinta(80, 80, () => ROJO), [1, 1]);
+    expect(pixel(liso, liso.ancho >> 1, liso.alto >> 1)[1]).toBe(255);
+  });
+});
+
+/** Hacia dónde se inclinan los hilos en una franja: x (hilos parados) contra y (hilos acostados). */
+function inclinacion({ puntadas: p }: Bordado, x0: number, y0: number, x1: number, y1: number) {
+  let x = 0, y = 0;
+  for (let j = Math.round(y0 * p.alto); j < y1 * p.alto; j++)
+    for (let i = Math.round(x0 * p.ancho); i < x1 * p.ancho; i++) {
+      const [r, g] = pixel(p, i, j);
+      x += (r / 255 - 0.5) ** 2;
+      y += (g / 255 - 0.5) ** 2;
+    }
+  return { x, y };
+}
+
+describe('bordado', () => {
+  // Placa azul con un círculo rojo pegado a la orilla de abajo y una raya blanca más fina que un hilo.
+  const placa: Dibujo = pinta(400, 300, (x, y) => (Math.hypot(x - 200, y - 235) < 42 ? ROJO : y >= 60 && y < 64 && x > 80 && x < 320 ? BLANCO : AZUL));
+  let b: Bordado;
+  beforeAll(() => { b = bordar(placa, [2, 1.5]); });
+  const color = (x: number, y: number) => pixel(b.color, Math.round(x * b.color.ancho), Math.round(y * b.color.alto));
+
+  it('cubre todo el dibujo con hilo de su color', () => {
+    let cubiertos = 0, total = 0;
+    for (let y = 0; y < b.color.alto; y++)
+      for (let x = 0; x < b.color.ancho; x++) {
+        total++;
+        if (pixel(b.puntadas, x, y)[2] > 40) cubiertos++;
+      }
+    expect(cubiertos / total).toBeGreaterThan(0.9);
+    const [r, g, z] = color(0.2, 0.6);
+    expect(z).toBeGreaterThan(2 * Math.max(r, g));
+    expect(color(0.5, 235 / 300)[0]).toBeGreaterThan(150);
+  });
+
+  it('una raya más fina que el hilo no se pierde', () => {
+    let blancos = 0;
+    for (let x = 0.25; x < 0.75; x += 0.02) if (color(x, 62 / 300)[0] > 150) blancos++;
+    expect(blancos).toBeGreaterThan(20);
+  });
+
+  it('el fondo se cose de corrido alrededor de las figuras que lleva encima', () => {
+    const lejos = inclinacion(b, 0.1, 0.4, 0.3, 0.6), pegado = inclinacion(b, 0.45, 0.94, 0.55, 0.985);
+    expect(lejos.y).toBeGreaterThan(3 * lejos.x);
+    expect(pegado.y).toBeGreaterThan(2 * pegado.x);
+  });
+
+  it('un marco angosto va satinado, de orilla a orilla', () => {
+    const marco = bordar(pinta(400, 300, (x, y) => (x < 40 || x >= 360 || y < 40 || y >= 260 ? ROJO : AZUL)), [2, 1.5]);
+    const arriba = inclinacion(marco, 0.3, 0.02, 0.7, 0.11), lado = inclinacion(marco, 0.02, 0.3, 0.08, 0.7);
+    expect(arriba.x).toBeGreaterThan(2 * arriba.y);
+    expect(lado.y).toBeGreaterThan(2 * lado.x);
+  });
+
+  it('el mismo logo da siempre los mismos hilos', () => {
+    const chica = pinta(60, 40, (x) => (x > 10 && x < 50 ? ROJO : NADA)), una = bordar(chica, [0.6, 0.4]), otra = bordar(chica, [0.6, 0.4]);
+    expect(Buffer.compare(una.puntadas.datos, otra.puntadas.datos)).toBe(0);
+    expect(Buffer.compare(una.color.datos, otra.color.datos)).toBe(0);
+    expect(pixel(una.color, 1, 1)[3]).toBe(0); // afuera sigue transparente
+  });
+});

@@ -26,6 +26,8 @@ interface Props {
   onTraerLogo(id: string, pose: PoseLogo): void;
   /** El guante giró solo a esta vista. */
   onVista(id: string): void;
+  /** El visor ya cargó, o dejó de existir (null). */
+  onVisor(v: Visor3D | null): void;
   etiqueta: string;
 }
 
@@ -93,12 +95,14 @@ export default function Guante3D(props: Props) {
         if (!vivo) return;
         medir();
         setEstado('listo');
+        ultimo.current.onVisor(v);
         if (new URLSearchParams(location.search).has('debug')) (window as unknown as { visor?: Visor3D }).visor = v;
       },
       (e: unknown) => vivo && setEstado({ error: e instanceof Error ? e.message : String(e) }),
     );
     return () => {
       vivo = false;
+      ultimo.current.onVisor(null);
       g.terminar();
       gestos.current = null;
       c.removeEventListener('wheel', rueda);

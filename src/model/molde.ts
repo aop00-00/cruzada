@@ -31,6 +31,15 @@ export const ZonaSchema = z.object({
 });
 export type Zona = z.infer<typeof ZonaSchema>;
 
+const SuperficieSchema = z.object({
+  rugosidad: z.number().min(0).max(1),
+  metal: z.number().min(0).max(1),
+  barniz: z.number().min(0).max(1),
+  rugosidadBarniz: z.number().min(0).max(1),
+  lustre: z.number().min(0).max(1),
+  relieve: z.number().min(0).max(2),
+});
+
 /** Parámetros de simulación de un acabado (ver engine/finishes.ts). */
 export const AcabadoSchema = z.object({
   id: z.string().min(1),
@@ -44,16 +53,7 @@ export const AcabadoSchema = z.object({
   /** Intensidad de un degradado sutil sobre la zona (0-1). */
   gradiente: z.number().min(0).max(1).default(0),
   /** Propiedades físicas para el modelo 3D. */
-  superficie: z
-    .object({
-      rugosidad: z.number().min(0).max(1),
-      metal: z.number().min(0).max(1),
-      barniz: z.number().min(0).max(1),
-      rugosidadBarniz: z.number().min(0).max(1),
-      lustre: z.number().min(0).max(1),
-      relieve: z.number().min(0).max(2),
-    })
-    .optional(),
+  superficie: SuperficieSchema.optional(),
 });
 export type Acabado = z.infer<typeof AcabadoSchema>;
 
@@ -66,6 +66,32 @@ export type AreaLogo = z.infer<typeof AreaLogoSchema>;
 
 const ruta = z.string().min(1);
 const grados = z.number().min(-360).max(360);
+const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+
+/** Aplicación de un logo: impreso, bordado, hule… */
+export const AplicacionSchema = z.object({
+  id: z.string().min(1),
+  nombre: z.string().min(1),
+  detalle: z.string().min(1),
+  tecnica: z.enum(['plano', 'bordado', 'hule', 'grabado']),
+  superficie: SuperficieSchema,
+});
+export type Aplicacion = z.infer<typeof AplicacionSchema>;
+
+export const LogoSchema = z.object({
+  nombre: z.string().min(1),
+  /** El visor mezcla hasta dos imágenes por logo. */
+  capas: z.array(z.object({ textura: ruta, zona: z.string().min(1).optional() })).min(1).max(2),
+  relieve: ruta,
+  puntadas: ruta,
+  centro: vec3,
+  eje: vec3,
+  medida: z.tuple([z.number().positive(), z.number().positive()]),
+  aplicacion: z.string().min(1),
+  malla: z.string().min(1).optional(),
+  escala: z.tuple([z.number().positive(), z.number().positive()]),
+});
+
 export const Modelo3DSchema = z.object({
   glb: ruta,
   ventana: z.tuple([z.number(), z.number(), z.number(), z.number()]),
@@ -78,11 +104,14 @@ export const Modelo3DSchema = z.object({
     z.string(),
     z.object({
       zona: z.string().min(1).optional(),
-      tipo: z.enum(['piel', 'vivo', 'satin', 'agujeta', 'calcomania', 'hule', 'hilo', 'orificio']),
+      tipo: z.enum(['piel', 'vivo', 'satin', 'agujeta', 'hule', 'hilo', 'orificio']),
       color: hex.optional(),
       textura: ruta.optional(),
     }),
   ),
+  /** Logos que se pueden mover por la piel. */
+  logos: z.record(z.string(), LogoSchema).default({}),
+  aplicaciones: z.array(AplicacionSchema).default([]),
   vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
 });
 
@@ -118,7 +147,19 @@ export const MoldeSchema = z
         if (!zonas.has(p.zona)) ctx.addIssue({ code: 'custom', message: `La pieza 3D ${nombre} apunta a una zona que no existe: ${p.zona}` });
         conPieza.add(p.zona);
       }
-      for (const z of zonas) if (!conPieza.has(z)) ctx.addIssue({ code: 'custom', message: `La zona ${z} no tiene pieza en el modelo 3D` });
+      unicos(m.modelo3d.aplicaciones.map((a) => a.id), 'aplicación');
+      const aplicaciones = new Set(m.modelo3d.aplicaciones.map((a) => a.id));
+      for (const [id, l] of Object.entries(m.modelo3d.logos)) {
+        for (const { zona } of l.capas) {
+          if (!zona) continue;
+          if (!zonas.has(zona)) ctx.addIssue({ code: 'custom', message: `El logo ${id} apunta a una zona que no existe: ${zona}` });
+          conPieza.add(zona);
+        }
+        if (!aplicaciones.has(l.aplicacion)) ctx.addIssue({ code: 'custom', message: `El logo ${id} usa una aplicación que no existe: ${l.aplicacion}` });
+        if (l.malla && !(l.malla in m.modelo3d.piezas)) ctx.addIssue({ code: 'custom', message: `El logo ${id} usa una pieza que no existe: ${l.malla}` });
+        if (l.escala[0] > 1 || l.escala[1] < 1) ctx.addIssue({ code: 'custom', message: `La escala del logo ${id} debe incluir su tamaño original (1)` });
+      }
+      for (const z of zonas) if (!conPieza.has(z)) ctx.addIssue({ code: 'custom', message: `La zona ${z} no tiene pieza ni logo en el modelo 3D` });
     }
     const acabados = new Set(m.acabados.map((a) => a.id));
     for (const z of m.zonas) {

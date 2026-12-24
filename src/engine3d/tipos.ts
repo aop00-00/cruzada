@@ -1,6 +1,6 @@
 /** Tipos del motor 3D. No depende de React ni del store: se puede llevar tal cual al sitio público. */
 
-export type TipoPieza = 'piel' | 'vivo' | 'satin' | 'agujeta' | 'calcomania' | 'hule' | 'hilo' | 'orificio';
+export type TipoPieza = 'piel' | 'vivo' | 'satin' | 'agujeta' | 'hule' | 'hilo' | 'orificio';
 
 export interface Pieza3D {
   /** Zona a la que pertenece. Sin zona = pieza fija (hilo, óvalo, orificios). */
@@ -8,9 +8,64 @@ export interface Pieza3D {
   tipo: TipoPieza;
   /** Color de las piezas fijas. */
   color?: string;
-  /** Textura con transparencia (calcomanías) o de relieve (óvalo). */
+  /** Textura propia de la pieza (óvalo de hule). */
   textura?: string;
 }
+
+export type Vec3 = [number, number, number];
+
+/** Cómo se construye un logo sobre la piel. */
+export type Tecnica = 'plano' | 'bordado' | 'hule' | 'grabado';
+
+/** Aplicación elegible para un logo (impreso, bordado, hule…). */
+export interface Aplicacion3D {
+  id: string;
+  nombre: string;
+  detalle: string;
+  tecnica: Tecnica;
+  superficie: Superficie;
+}
+
+export interface CapaLogo3D {
+  /** RGBA. Con zona, el alfa es la máscara y el color lo pone la zona; sin zona, los colores son los de la imagen. */
+  textura: string;
+  zona?: string;
+}
+
+/** Logo que se puede mover por la piel del guante. Medidas en unidades del modelo, guante derecho. */
+export interface Logo3D {
+  nombre: string;
+  capas: CapaLogo3D[];
+  /** R: distancia al borde exterior (0.5 = borde). G: altura interior, para dar volumen. */
+  relieve: string;
+  /** Hilos del bordado. RG: normal. B: altura del hilo. */
+  puntadas: string;
+  /** Lugar original: punto sobre la piel, hacia dónde mira y ancho × alto a escala 1. */
+  centro: Vec3;
+  eje: Vec3;
+  medida: [number, number];
+  aplicacion: string;
+  /** Pieza con volumen real que se usa con la técnica «hule». */
+  malla?: string;
+  /** Escala mínima y máxima. */
+  escala: [number, number];
+}
+
+/** Lugar de un logo: punto sobre la piel, dirección de la que se proyecta, escala y giro en grados (horario visto de frente). */
+export interface PoseLogo {
+  centro: Vec3;
+  eje: Vec3;
+  escala: number;
+  giro: number;
+}
+
+export interface EstiloLogo3D {
+  pose: PoseLogo;
+  aplicacion: Aplicacion3D;
+  /** Color de cada capa; null = los colores de su imagen. */
+  colores: (string | null)[];
+}
+export type EstilosLogos3D = Record<string, EstiloLogo3D>;
 
 export interface Vista3D {
   id: string;
@@ -31,6 +86,8 @@ export interface Modelo3D {
   grano: string;
   trenza: string;
   piezas: Record<string, Pieza3D>;
+  logos: Record<string, Logo3D>;
+  aplicaciones: Aplicacion3D[];
   vistas: Vista3D[];
 }
 

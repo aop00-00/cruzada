@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ColoresSchema, MaterialesSchema, colorPersonalizado, hexDeColor, nombreDeColor } from '../../src/model/catalogo';
-import { completarConMolde, crearDiseno, migrarDiseno } from '../../src/model/diseno';
-import { resolverEstilos, resolverEstilos3D } from '../../src/model/estilos';
+import { completarConMolde, crearDiseno, logoOriginal, migrarDiseno } from '../../src/model/diseno';
+import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../src/model/estilos';
 import { MoldeSchema } from '../../src/model/molde';
 import { RAIZ } from '../helpers/plataformaNode';
 
@@ -82,6 +82,74 @@ describe('diseños', () => {
   });
 });
 
+describe('logos', () => {
+  const m = molde.modelo3d!;
+
+  it('un diseño nuevo trae todos en su lugar original', () => {
+    const d = crearDiseno(molde, catalogo);
+    expect(Object.keys(d.logos).sort()).toEqual(['arco', 'caballero', 'espada', 'ovalo']);
+    expect(d.logos['espada']).toEqual({ centro: m.logos['espada']!.centro, eje: m.logos['espada']!.eje, escala: 1, giro: 0, aplicacionId: m.logos['espada']!.aplicacion });
+    expect(logoOriginal(molde, 'no-existe')).toBeNull();
+  });
+
+  it('un diseño anterior sin logos se importa y usa los originales', () => {
+    const viejo = JSON.parse(JSON.stringify(crearDiseno(molde, catalogo)));
+    delete viejo.logos;
+    const r = migrarDiseno(viejo);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.diseno.logos).toEqual({});
+    expect(completarConMolde(r.diseno, molde, catalogo).logos).toEqual(crearDiseno(molde, catalogo).logos);
+    // Aun sin completar se dibujan todos.
+    expect(Object.keys(resolverLogos3D(r.diseno, molde, catalogo))).toHaveLength(4);
+  });
+
+  it('completar conserva los movidos y descarta los que el molde no tiene', () => {
+    const d = crearDiseno(molde, catalogo);
+    const movido = { ...d.logos['espada']!, escala: 0.5, giro: 90 };
+    d.logos = { espada: movido, fantasma: movido };
+    const c = completarConMolde(d, molde, catalogo);
+    expect(c.logos['espada']).toEqual(movido);
+    expect(c.logos['fantasma']).toBeUndefined();
+    expect(c.logos['arco']).toEqual(logoOriginal(molde, 'arco'));
+  });
+
+  it('rechaza logos inválidos diciendo cuál', () => {
+    for (const malo of [{ escala: 0 }, { escala: -1 }, { giro: 'x' }, { centro: [1, 2] }, { aplicacionId: '' }]) {
+      const d = JSON.parse(JSON.stringify(crearDiseno(molde, catalogo)));
+      Object.assign(d.logos.espada, malo);
+      expect(migrarDiseno(d), JSON.stringify(malo)).toMatchObject({ ok: false, error: expect.stringMatching(/logos\.espada/) });
+    }
+  });
+
+  it('resolverLogos3D limita la escala a lo que permite el molde', () => {
+    const d = crearDiseno(molde, catalogo);
+    const [min, max] = m.logos['espada']!.escala;
+    d.logos['espada']!.escala = 50;
+    expect(resolverLogos3D(d, molde, catalogo)['espada']!.pose.escala).toBe(max);
+    d.logos['espada']!.escala = 0.001;
+    expect(resolverLogos3D(d, molde, catalogo)['espada']!.pose.escala).toBe(min);
+  });
+
+  it('una aplicación que ya no existe regresa a la del molde', () => {
+    const d = crearDiseno(molde, catalogo);
+    d.logos['espada']!.aplicacionId = 'lentejuela';
+    d.logos['ovalo']!.aplicacionId = 'grabado';
+    const e = resolverLogos3D(d, molde, catalogo);
+    expect(e['espada']!.aplicacion.id).toBe(m.logos['espada']!.aplicacion);
+    expect(e['ovalo']!.aplicacion.tecnica).toBe('grabado');
+  });
+
+  it('las capas con zona llevan su color y las demás el de su imagen', () => {
+    const d = crearDiseno(molde, catalogo);
+    d.zonas['espada']!.colorId = 'oro';
+    d.zonas['cruz-logo-dorso']!.colorId = colorPersonalizado('#a1b2c3');
+    const e = resolverLogos3D(d, molde, catalogo);
+    expect(e['espada']!.colores).toEqual([hexDeColor(catalogo, 'oro')]);
+    expect(e['caballero']!.colores).toEqual([null, '#A1B2C3']);
+    expect(e['ovalo']!.colores).toEqual([null]);
+  });
+});
+
 describe('colores', () => {
   it('resuelve colores personalizados y del catálogo', () => {
     expect(hexDeColor(catalogo, 'rojo-ferrari')).toBe('#C8102E');
@@ -105,5 +173,25 @@ describe('colores', () => {
     expect(e['dorso']!.superficie.barniz).toBe(1);
     expect(e['palma-izquierda']!.superficie.metal).toBeGreaterThan(0.8);
     expect(e['agujetas']!.superficie.metal).toBe(0);
+  });
+});
+
+describe('reglas de los logos en el molde', () => {
+  const crudo = () => JSON.parse(readFileSync(join(RAIZ, 'public/moldes/agujeta/molde.json'), 'utf8'));
+  const falla = (cambiar: (m: ReturnType<typeof crudo>) => void) => {
+    const m = crudo();
+    cambiar(m);
+    const r = MoldeSchema.safeParse(m);
+    return r.success ? '' : r.error.issues.map((i) => i.message).join(' | ');
+  };
+  it('el molde real es válido', () => expect(falla(() => undefined)).toBe(''));
+  it('rechaza una zona, una aplicación o una malla que no existe', () => {
+    expect(falla((m) => { m.modelo3d.logos.espada.capas[0].zona = 'no-existe'; })).toMatch(/no-existe/);
+    expect(falla((m) => { m.modelo3d.logos.espada.aplicacion = 'neon'; })).toMatch(/neon/);
+    expect(falla((m) => { m.modelo3d.logos.ovalo.malla = 'perdida'; })).toMatch(/perdida/);
+  });
+  it('rechaza tres capas y límites de tamaño que dejan fuera el original', () => {
+    expect(falla((m) => { m.modelo3d.logos.espada.capas = Array(3).fill(m.modelo3d.logos.espada.capas[0]); })).not.toBe('');
+    expect(falla((m) => { m.modelo3d.logos.espada.escala = [1.2, 2]; })).not.toBe('');
   });
 });

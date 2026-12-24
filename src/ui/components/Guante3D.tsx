@@ -1,30 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
-import { Visor3D, type EstilosZonas3D, type Modelo3D } from '../../engine3d';
+import { Visor3D, type EstilosLogos3D, type EstilosZonas3D, type Modelo3D, type PoseLogo } from '../../engine3d';
+import { Gestos } from '../gestos';
 
 interface Props {
   modelo: Modelo3D;
   urlBase: string;
   estilos: EstilosZonas3D;
+  logos: EstilosLogos3D;
   vista: string;
+  /** Sólo un cambio de este número mueve la cámara a `vista`. */
   pulsoVista: number;
   zonaSeleccionada: string | null;
   pulso: number;
-  onTocarZona(zona: string | null): void;
+  logoSeleccionado: string | null;
+  /** Un cambio de este número gira el guante hasta mostrar el logo elegido. */
+  pulsoEnfocar: number;
+  /** Muestra la indicación de que el logo se arrastra. */
+  pista: boolean;
+  onTocar(que: { zona: string | null; logo: string | null }): void;
+  /** Se dejó el dedo sobre un logo: queda elegido y ya se está moviendo. */
+  onLevantarLogo(id: string): void;
+  /** Termina un gesto que movió, escaló o giró un logo. */
+  onMoverLogo(id: string, pose: PoseLogo): void;
+  /** «Traer aquí» puso el logo en lo que se está viendo. */
+  onTraerLogo(id: string, pose: PoseLogo): void;
+  /** El guante giró solo a esta vista. */
+  onVista(id: string): void;
   etiqueta: string;
 }
 
-/** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige la zona. */
-export default function Guante3D({ modelo, urlBase, estilos, vista, pulsoVista, zonaSeleccionada, pulso, onTocarZona, etiqueta }: Props) {
+/** Lo que tarda en ofrecerse «Traer aquí»: más que la animación de cambio de vista. */
+const ESPERA_TRAER = 700;
+
+/** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige zona o logo; el logo elegido se mueve con el dedo. */
+export default function Guante3D(props: Props) {
+  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, pista, etiqueta } = props;
   const lienzo = useRef<HTMLCanvasElement>(null);
   const visor = useRef<Visor3D | null>(null);
+  const gestos = useRef<Gestos | null>(null);
+  const ultimo = useRef(props);
+  ultimo.current = props;
   const [estado, setEstado] = useState<'cargando' | 'listo' | { error: string }>('cargando');
-  const dedos = useRef(new Map<number, { x: number; y: number }>());
-  const gesto = useRef({ x: 0, y: 0, t: 0, movio: false, distancia: 0 });
+  const [moviendo, setMoviendo] = useState(false);
+  const [oculto, setOculto] = useState(false);
+  const colocada = useRef(false);
+  const enfocado = useRef(0);
 
   useEffect(() => {
     const c = lienzo.current!;
     let vivo = true;
     let v: Visor3D;
+    colocada.current = false;
+    setEstado('cargando');
     try {
       v = new Visor3D(c, modelo, urlBase);
     } catch (e) {
@@ -32,9 +59,35 @@ export default function Guante3D({ modelo, urlBase, estilos, vista, pulsoVista, 
       return;
     }
     visor.current = v;
+    const g = new Gestos(v, {
+      logoSeleccionado: () => ultimo.current.logoSeleccionado,
+      tocar: (que) => ultimo.current.onTocar(que),
+      levantar: (id) => {
+        v.seleccionarLogo(id);
+        ultimo.current.onLevantarLogo(id);
+      },
+      moviendo: setMoviendo,
+      soltar: (id, pose) => pose && ultimo.current.onMoverLogo(id, pose),
+    });
+    gestos.current = g;
+
+    // Se revisa en cada cuadro, pero React sólo se entera cuando cambia.
+    let antes = false;
+    v.alDibujar = () => {
+      const id = ultimo.current.logoSeleccionado;
+      const ahora = !!id && !v.logoALaVista(id);
+      if (ahora !== antes) setOculto((antes = ahora));
+    };
+
     const medir = () => v.redimensionar(c.clientWidth, c.clientHeight);
     const ro = new ResizeObserver(medir);
     ro.observe(c);
+    // React registra la rueda como pasiva y no deja evitar el zoom de la página.
+    const rueda = (e: WheelEvent) => {
+      e.preventDefault();
+      g.rueda(enLienzo(c, e), e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+    };
+    c.addEventListener('wheel', rueda, { passive: false });
     v.cargar().then(
       () => {
         if (!vivo) return;
@@ -46,7 +99,11 @@ export default function Guante3D({ modelo, urlBase, estilos, vista, pulsoVista, 
     );
     return () => {
       vivo = false;
+      g.terminar();
+      gestos.current = null;
+      c.removeEventListener('wheel', rueda);
       ro.disconnect();
+      v.alDibujar = null;
       v.liberar();
       visor.current = null;
     };
@@ -54,60 +111,86 @@ export default function Guante3D({ modelo, urlBase, estilos, vista, pulsoVista, 
 
   const listo = estado === 'listo';
   useEffect(() => { if (listo) visor.current?.aplicar(estilos); }, [estilos, listo]);
+  useEffect(() => { if (listo) visor.current?.aplicarLogos(logos); }, [logos, listo]);
+  useEffect(() => { if (listo) visor.current?.seleccionarLogo(logoSeleccionado); }, [logoSeleccionado, listo]);
+  // La vista puede cambiar sin petición (el guante ya giró solo hacia un logo): eso no vuelve a mover la cámara.
   useEffect(() => {
     if (!listo) return;
-    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    visor.current?.irAVista(vista, pulsoVista === 0 || quieto ? 0 : 650);
-  }, [vista, pulsoVista, listo]);
-  useEffect(() => { if (listo && pulso > 0 && zonaSeleccionada) visor.current?.resaltar(zonaSeleccionada); }, [pulso, zonaSeleccionada, listo]);
+    visor.current?.irAVista(ultimo.current.vista, colocada.current ? duracion() : 0);
+    colocada.current = true;
+  }, [pulsoVista, listo]);
+  useEffect(() => {
+    if (!listo || pulsoEnfocar === enfocado.current) return;
+    enfocado.current = pulsoEnfocar;
+    const id = ultimo.current.logoSeleccionado;
+    const ida = id && visor.current?.enfocarLogo(id, duracion());
+    if (ida) ultimo.current.onVista(ida);
+  }, [pulsoEnfocar, listo]);
+  useEffect(() => {
+    const zona = ultimo.current.zonaSeleccionada;
+    if (listo && pulso > 0 && zona) visor.current?.resaltar(zona);
+  }, [pulso, listo]);
 
-  const abajo = (e: React.PointerEvent) => {
-    lienzo.current?.setPointerCapture(e.pointerId);
-    dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const g = gesto.current;
-    if (dedos.current.size === 1) Object.assign(g, { x: e.clientX, y: e.clientY, t: performance.now(), movio: false });
-    else {
-      g.movio = true;
-      g.distancia = separacion(dedos.current);
-    }
-  };
-  const mueve = (e: React.PointerEvent) => {
-    const antes = dedos.current.get(e.pointerId);
-    if (!antes) return;
-    dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const g = gesto.current;
-    if (dedos.current.size >= 2) {
-      const d = separacion(dedos.current);
-      if (g.distancia > 0) visor.current?.acercar(d / g.distancia);
-      g.distancia = d;
-      return;
-    }
-    // Umbral para no girar al tocar.
-    if (!g.movio && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 8) return;
-    g.movio = true;
-    visor.current?.girar(e.clientX - antes.x, e.clientY - antes.y);
-  };
-  const arriba = (e: React.PointerEvent) => {
-    const estaba = dedos.current.delete(e.pointerId);
-    const g = gesto.current;
-    if (!estaba || g.movio || performance.now() - g.t > 600) return;
-    const r = lienzo.current!.getBoundingClientRect();
-    onTocarZona(visor.current?.zonaEn(e.clientX - r.left, e.clientY - r.top) ?? null);
+  const fuera = oculto && !!logoSeleccionado && !moviendo;
+  const [ofrecerTraer, setOfrecerTraer] = useState(false);
+  useEffect(() => {
+    if (!fuera) return setOfrecerTraer(false);
+    const t = setTimeout(() => setOfrecerTraer(true), ESPERA_TRAER);
+    return () => clearTimeout(t);
+  }, [fuera, vista, logoSeleccionado]);
+
+  const traer = () => {
+    const pose = logoSeleccionado && visor.current?.traerLogo(logoSeleccionado);
+    if (!pose) return;
+    props.onTraerLogo(logoSeleccionado, pose);
+    lienzo.current?.focus({ preventScroll: true }); // el botón desaparece: con teclado se sigue moviendo desde aquí
   };
 
   return (
     <div className="relative h-full w-full select-none">
       <canvas
         ref={lienzo}
-        className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
-        role="img"
+        className="lienzo absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
+        role="application"
         aria-label={etiqueta}
-        onPointerDown={abajo}
-        onPointerMove={mueve}
-        onPointerUp={arriba}
-        onPointerCancel={(e) => dedos.current.delete(e.pointerId)}
-        onWheel={(e) => visor.current?.acercar(Math.exp(-e.deltaY * 0.0012))}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const paso = FLECHAS[e.key];
+          if (!paso || e.ctrlKey || e.metaKey || e.altKey) return;
+          e.preventDefault();
+          const k = e.shiftKey ? 3 : 1;
+          gestos.current?.empujar(paso[0] * k, paso[1] * k);
+        }}
+        onKeyUp={(e) => e.key in FLECHAS && gestos.current?.soltarTeclas()}
+        onBlur={() => gestos.current?.soltarTeclas()}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          gestos.current?.abajo(e.pointerId, enLienzo(e.currentTarget, e), e.pointerType === 'mouse');
+        }}
+        onPointerMove={(e) => gestos.current?.mover(e.pointerId, enLienzo(e.currentTarget, e))}
+        onPointerUp={(e) => gestos.current?.arriba(e.pointerId, enLienzo(e.currentTarget, e))}
+        onPointerCancel={(e) => gestos.current?.cancelar(e.pointerId)}
+        onLostPointerCapture={(e) => gestos.current?.cancelar(e.pointerId)}
+        // El toque ya se atendió. Si al elegir un logo crece el panel, el clic que manda después
+        // el navegador caería en lo que quedó debajo del dedo (las pestañas de vista).
+        onTouchEnd={(e) => e.cancelable && e.preventDefault()}
+        onContextMenu={(e) => e.preventDefault()}
       />
+      {listo && logoSeleccionado && pista && !moviendo && !oculto && (
+        <p className="aparece pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[13px] font-medium text-white" role="status">
+          Arrástralo a donde quieras
+        </p>
+      )}
+      {fuera && ofrecerTraer && (
+        <button onClick={traer} className="aparece absolute bottom-2 left-1/2 flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg">
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3" />
+            <circle cx="10" cy="10" r="4.5" />
+          </svg>
+          Traer aquí
+        </button>
+      )}
       {!listo && (
         <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-neutral-300" aria-live="polite">
           {estado === 'cargando' ? 'Cargando guante…' : `No se pudo mostrar el guante 3D: ${(estado as { error: string }).error}`}
@@ -117,7 +200,13 @@ export default function Guante3D({ modelo, urlBase, estilos, vista, pulsoVista, 
   );
 }
 
-function separacion(m: Map<number, { x: number; y: number }>): number {
-  const [a, b] = [...m.values()];
-  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+/** Px que avanza cada flecha del teclado. */
+const FLECHAS: Record<string, [number, number]> = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
+
+/** Milisegundos de las animaciones de cámara, según lo que pidió la persona en su equipo. */
+const duracion = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650);
+
+function enLienzo(c: HTMLCanvasElement, e: { clientX: number; clientY: number }) {
+  const r = c.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
 }

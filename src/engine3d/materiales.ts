@@ -23,7 +23,6 @@ const FIJAS: Partial<Record<TipoPieza, Partial<Superficie>>> = {
   hilo: { rugosidad: 0.7, metal: 0, barniz: 0, lustre: 0.3, relieve: 0 },
   hule: { rugosidad: 0.42, metal: 0, barniz: 0.15, lustre: 0, relieve: 0 },
   orificio: { rugosidad: 0.95, metal: 0, barniz: 0, lustre: 0, relieve: 0 },
-  calcomania: { rugosidad: 0.46, metal: 0, barniz: 0, lustre: 0, relieve: 0.8 },
 };
 
 const VERT_DECL = /* glsl */ `
@@ -56,12 +55,14 @@ float altoGrano = 0.0;
  * Normal de la piel en el espacio del guante: arrugas reales tomadas de la referencia
  * (proyección frente/atrás, exacta porque el modelo calca su silueta) + grano repetible.
  */
-const FRAG_PIEL = /* glsl */ `
+/** `relieve` puede inclinar más la normal `nO` (los logos con volumen) y `arrugas` atenuar las de la piel de abajo. */
+export function fragPiel(relieve = '', arrugas = '1.0') {
+  return /* glsl */ `
 {
   vec3 nO = normalize(vObjN);
   vec2 uvP = vec2((vObjP.x - uVentana.x) / (uVentana.y - uVentana.x), (vObjP.y - uVentana.z) / (uVentana.w - uVentana.z));
   vec3 arruga = nO.z > 0.0 ? texture2D(uFrente, uvP).xyz : texture2D(uAtras, uvP).xyz;
-  float cara = smoothstep(0.10, 0.50, abs(nO.z));
+  float cara = smoothstep(0.10, 0.50, abs(nO.z)) * ${arrugas};
   vec2 dA = (arruga.xy - 0.5) * 2.0 * cara;
   vec3 w = pow(abs(nO), vec3(4.0)); w /= (w.x + w.y + w.z);
   vec3 gX = texture2D(uGrano, vObjP.zy * 0.62).xyz - vec3(0.5);
@@ -70,10 +71,12 @@ const FRAG_PIEL = /* glsl */ `
   vec3 dG = vec3(0.0, gX.y, gX.x) * w.x + vec3(gY.x, 0.0, gY.y) * w.y + vec3(gZ.x, gZ.y, 0.0) * w.z;
   altoGrano = (gX.z * w.x + gY.z * w.y + gZ.z * w.z);
   nO = normalize(nO + vec3(dA, 0.0) * 0.62 + dG * 0.13 * uRelieve);
-  normal = normalize(normalMatrix * nO) * faceDirection;
   cavidad = clamp(1.0 + (arruga.z - 0.5) * 1.5 * cara + altoGrano * 0.10 * uRelieve, 0.35, 1.2);
+  ${relieve}
+  normal = normalize(normalMatrix * nO) * faceDirection;
 }
 `;
+}
 
 /** Trenza de la agujeta sobre su propio mapeo (u a lo largo, v alrededor). */
 const FRAG_TRENZA = /* glsl */ `
@@ -101,7 +104,7 @@ const FRAG_HULE = /* glsl */ `
 }
 `;
 
-const FRAG_OCLUSION = /* glsl */ `
+export const FRAG_OCLUSION = /* glsl */ `
 {
   // Oclusión horneada con rebote de color (Jimenez et al. 2016): la piel clara no se ensucia de gris.
   float ao = clamp(vAO, 0.0, 1.0);
@@ -145,18 +148,10 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
     material.polygonOffsetFactor = 4;
     material.polygonOffsetUnits = 4;
   }
-  if (tipo === 'calcomania') {
-    material.map = textura ?? null;
-    material.transparent = true;
-    material.depthWrite = false;
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = -2;
-    material.polygonOffsetUnits = -4;
-  }
   if (tipo === 'hule') material.map = textura ?? null;
   const v = tex.ventana;
-  const esPiel = tipo === 'piel' || tipo === 'calcomania' || tipo === 'vivo';
-  const detalle = esPiel ? FRAG_PIEL : tipo === 'agujeta' ? FRAG_TRENZA : tipo === 'hule' ? FRAG_HULE : '';
+  const esPiel = tipo === 'piel' || tipo === 'vivo';
+  const detalle = esPiel ? fragPiel() : tipo === 'agujeta' ? FRAG_TRENZA : tipo === 'hule' ? FRAG_HULE : '';
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       uPieza: { value: matriz },

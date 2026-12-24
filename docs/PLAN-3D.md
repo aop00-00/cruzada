@@ -29,8 +29,9 @@ logos ni las costuras. Sin mensualidades y sin IA dentro de la app.
 | 9 | **Validar la forma de perfil con fotos reales** | Falta Iván | Mismo criterio que la etapa 2 |
 | 10 | **Medir en celulares reales** | Pendiente | ≥ 30 cuadros por segundo |
 | 11 | Lista de zonas, comparar, panel de 3 alturas (H3) | Pendiente | |
-| 12 | Logos y texto del cliente sobre el 3D (H4) | Pendiente | |
-| 13 | Ficha A4 con renders del 3D y envío por WhatsApp (H5) | Pendiente | |
+| 12 | Mover los logos de Cruzada, con tamaño, giro y 6 aplicaciones | Hecho | Arrastrar con el dedo a cualquier parte de la piel |
+| 13 | Logos y texto del cliente sobre el 3D (H4) | Pendiente | |
+| 14 | Ficha A4 con renders del 3D y envío por WhatsApp (H5) | Pendiente | |
 
 ## Cómo está hecho
 
@@ -48,6 +49,9 @@ logos ni las costuras. Sin mensualidades y sin IA dentro de la app.
    se guarda en el modelo.
 6. **Visor** (`src/engine3d`): Three.js con materiales físicos y luces de
    estudio calculadas. Sólo dibuja cuando algo cambia, para cuidar la batería.
+7. **Logos** (`src/engine3d/logos.ts`): se proyectan sobre los mismos triángulos de
+   la piel, midiendo sobre la superficie. Por eso siguen la curva del pulgar sin
+   flotar ni estirarse, y se mueven con el dedo sin recalcular el modelo.
 
 ## Fidelidad medida
 
@@ -93,6 +97,8 @@ vecinas o son muy delgadas. Se revisaron a ojo sobre la superposición.
 4. Una foto de cada acabado en piel real, sobre todo satinado y metálico.
 5. Lista de colores del proveedor con código.
 6. Modelo de su celular.
+7. Qué aplicaciones de logo hace el proveedor (impreso, vinil, metálico, bordado,
+   hule, grabado), en qué zonas y si un logo puede cruzar una costura.
 
 Con 1 a 3 se ajustan los perfiles de profundidad en `forma.py` y se vuelve a
 generar el modelo. Las zonas, los logos y los diseños guardados no cambian.

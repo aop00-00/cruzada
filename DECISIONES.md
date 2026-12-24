@@ -124,7 +124,8 @@ El pellizco para zoom queda para H3.
   en la zona usa el acabado por defecto.
 - **Un guante y su espejo.** El dorso de la referencia es el guante izquierdo y
   la palma el derecho. Un diseño aplica igual a los dos.
-- **Etiqueta ovalada, caballero e hilo son fijos**, como en la guía.
+- **El hilo y los orificios son fijos**, como en la guía. El óvalo y el caballero
+  conservan sus colores, pero ya se pueden mover (ver «Logos movibles»).
 - **Perfil inferido.** Ver `docs/PLAN-3D.md`.
 - **El 2D queda de respaldo** para equipos sin WebGL 2. Su mapa de zonas viene
   del molde provisional y no se rehízo.
@@ -133,3 +134,43 @@ El pellizco para zoom queda para H3.
 - **Escenario oscuro**, como la guía de Iván: el guante blanco se perdía sobre gris claro.
 - Las imágenes de prueba del 2D se regeneraron por los colores y acabados
   nuevos. Con el molde anterior las pruebas pasan sin cambios en el motor.
+
+## Logos movibles (diciembre)
+
+- **Cuatro logos:** caballero, óvalo, arco y espada. La espada incluye «HECHO EN
+  MÉXICO» porque el texto es la hoja de la espada en el archivo original.
+- **Un cambio aplica a los dos guantes.** El izquierdo es el espejo y el dibujo se
+  voltea para que se lea derecho. Se guardan las coordenadas del guante derecho.
+- **Se proyectan sobre los triángulos de la piel**, en vez de pegar una lámina
+  encima: siguen la curva sin flotar y moverlos sólo cambia unos números. En su
+  lugar original la proyección es plana, idéntica a la foto. Al moverlos pasa poco
+  a poco a medir sobre la superficie, como una calcomanía real.
+- **El óvalo de hule es una pieza con grosor** que se vuelve a doblar sobre la piel
+  donde quede. Con otra aplicación se dibuja plano, como los demás.
+- **Seis aplicaciones provisionales:** impreso, vinil, metálico, bordado, hule 3D y
+  grabado. Viven en `molde.json` (`aplicaciones`): agregar, quitar o renombrar una
+  con la lista del proveedor no toca el código si usa una técnica existente.
+- **Grabado no lleva color:** es la misma piel de la zona, hundida.
+- **Sólo sobre piel.** Un logo no se queda en agujetas, forro ni abertura: si el dedo
+  pasa por ahí, el logo se acomoda en el lado más cercano. Sí puede cruzar una
+  costura; hay que confirmar con el proveedor si eso se puede fabricar.
+- **En un pliegue hondo el logo se corta.** El dibujo avanza por la piel desde el centro
+  del logo y se detiene en las paredes escondidas (`src/engine3d/capa.ts`). Sin esto,
+  un logo grande también se imprimía en la piel que queda detrás. Donde el cojín y el
+  pulgar se tocan sí sigue de uno al otro.
+- **Un toque elige, arrastrar un logo elegido lo mueve, y arrastrar lo demás gira el
+  guante.** Dejar el dedo quieto 450 ms también levanta un logo sin elegirlo antes; con
+  menos tiempo, quien quería girar el guante movía el logo sin querer.
+- **Dos dedos sobre el logo elegido** cambian su tamaño y giro; fuera de él acercan la
+  vista hacia donde están los dedos.
+- **«Traer aquí» puede achicar el logo** para que quepa completo en la parte que se ve.
+- **Encimar logos se permite.** Manda el orden del molde, salvo la pieza de hule, que
+  siempre queda arriba. Si un logo queda escondido debajo, la app ofrece «Traer aquí».
+- **Un logo no baja de la orilla del puño:** el hule colgaría en el aire.
+- **Los nombres de las zonas 11 y 12** ya no dicen «palma» ni «dorso», porque esos
+  logos se pueden mover.
+- **El metálico lleva lámparas propias** en el material: el estudio deja el frente a
+  oscuras para dar contraste a la piel y un metal plano se veía negro. El negro
+  metálico se aclara un poco, porque un negro puro no refleja nada.
+- **La sombra bajo el óvalo ya no está horneada en la piel**; se dibuja con el logo.
+- **Diseños anteriores** sin este dato abren con los logos en su lugar original.

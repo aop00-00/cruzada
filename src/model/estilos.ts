@@ -1,8 +1,8 @@
-import type { EstilosZonas3D, Superficie } from '../engine3d/tipos';
+import type { EstilosLogos3D, EstilosZonas3D, Superficie } from '../engine3d/tipos';
 import type { EstiloZona, EstilosZonas } from '../engine/types';
 import type { Catalogo } from './catalogo';
 import { hexDeColor } from './catalogo';
-import type { Diseno } from './diseno';
+import { logoOriginal, type Diseno } from './diseno';
 import type { Molde } from './molde';
 
 const BLANCO = '#FFFFFF';
@@ -32,6 +32,25 @@ export function resolverEstilos3D(diseno: Diseno, molde: Molde, catalogo: Catalo
     // resolverEstilos entrega el mismo objeto del molde: basta buscarlo por referencia.
     const acabado = molde.acabados.find((a) => a === z.acabado);
     e[id] = { color: z.color, superficie: acabado?.superficie ?? SUPERFICIE_BASE };
+  }
+  return e;
+}
+
+/** Lugar, aplicación y colores de cada logo para el modelo 3D. */
+export function resolverLogos3D(diseno: Diseno, molde: Molde, catalogo: Catalogo): EstilosLogos3D {
+  const m = molde.modelo3d;
+  const e: EstilosLogos3D = {};
+  if (!m) return e;
+  const zonas = resolverEstilos(diseno, molde, catalogo);
+  const app = new Map(m.aplicaciones.map((a) => [a.id, a]));
+  for (const [id, l] of Object.entries(m.logos)) {
+    const { aplicacionId, ...pose } = diseno.logos[id] ?? logoOriginal(molde, id)!;
+    const [min, max] = l.escala;
+    e[id] = {
+      pose: { ...pose, escala: Math.min(max, Math.max(min, pose.escala)) },
+      aplicacion: app.get(aplicacionId) ?? app.get(l.aplicacion)!,
+      colores: l.capas.map((c) => (c.zona ? (zonas[c.zona]?.color ?? BLANCO) : null)),
+    };
   }
   return e;
 }

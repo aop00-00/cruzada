@@ -300,10 +300,5 @@ gv = np.concatenate([gv, gv[:, :1]], 1); N = np.cross(np.gradient(gv, axis=0), n
 fo = rejilla(*gv.shape[:2]); fo = fo[np.linalg.norm(np.cross(vv[fo[:, 1]] - vv[fo[:, 0]], vv[fo[:, 2]] - vv[fo[:, 0]]), axis=1) > 1e-7]
 piezas['ovalo'] = dict(v=vv, f=orienta(vv, fo, nn), n=nn, uv=np.stack([.5 - (vv[:, 0] - ce[0]) / (2 * ax), .5 + (vv[:, 1] - ce[1]) / (2 * bx)], 1))
 
-# calcomanias: parches que siguen la piel; el recorte lo da la mascara
-def parche(v, x0, y0, x1, y1, M, sig, sube=.014, paso=.15):
-    (a, d), (b, c) = px(v, [(x0, y0), (x1, y1)]); nx, ny = int((b - a) / paso) + 2, int((d - c) / paso) + 2; GX, GY = np.meshgrid(np.linspace(a, b, nx), np.linspace(c, d, ny), indexing='ij')
-    vv = np.c_[GX.ravel(), GY.ravel(), alt(gaussian_filter(M, 1), GX, GY).ravel()]; nn = normal(vv); vv = vv + nn * sube; u = (GX.ravel() - a) / (b - a); return dict(v=vv, f=orienta(vv, rejilla(nx, ny), nn), n=nn, uv=np.stack([u if sig > 0 else 1 - u, (GY.ravel() - c) / (d - c)], 1))
-CAJAS = dict(z11=('palma', 1010, 478, 1290, 622), z10=('palma', 1282, 1168, 1394, 1664), caballero=('dorso', 176, 516, 624, 980), z12=('dorso', 176, 516, 624, 980))
-for k, c in CAJAS.items(): piezas[k] = parche(*c, ZF if c[0] == 'palma' else ZB, 1 if c[0] == 'palma' else -1, sube=.014 if k != 'z12' else .017)
+# Los logos no son mallas: el visor los proyecta sobre la piel (logos en molde.json, texturas en texturas.py).
 pickle.dump(piezas, open(SAL + '/piezas.pkl', 'wb')); log('total triangulos', sum(len(p['f']) for p in piezas.values()), {k: len(p['f']) for k, p in piezas.items()})

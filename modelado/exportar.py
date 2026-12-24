@@ -3,12 +3,19 @@ import sys, pickle, json, struct, numpy as np, bpy, time
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); R = __file__.rsplit('/', 2)[0]; SAL = sys.argv[1]; t0 = time.time()
 from vista_rapida import escena, malla
 P = pickle.load(open(SAL + '/piezas.pkl', 'rb'))
-CALCO = {'z10', 'z11', 'z12', 'caballero'}
+MOVIBLES = {'ovalo'}   # piezas que el usuario cambia de lugar
 s = escena(samples=128); s.cycles.use_denoising = False; w = s.world; w.light_settings.distance = 4.5
-obs = {k: malla(s, k, p['v'], p['f'], (.8, .8, .8)) for k, p in P.items() if k not in CALCO}
-for k, o in obs.items():
-    a = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; o.select_set(True)
-bpy.context.view_layer.objects.active = obs['z01']; s.render.bake.target = 'VERTEX_COLORS'; bpy.ops.object.bake(type='AO'); print('AO', round(time.time() - t0, 1), 's')
+obs = {k: malla(s, k, p['v'], p['f'], (.8, .8, .8)) for k, p in P.items()}
+for o in obs.values(): o.data.color_attributes.active_color = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT')
+def hornea(ks):
+    for k, o in obs.items(): o.select_set(k in ks)
+    bpy.context.view_layer.objects.active = obs[min(ks)]; bpy.ops.object.bake(type='AO')
+s.render.bake.target = 'VERTEX_COLORS'
+# La piel se hornea sin las piezas movibles: al moverlas no debe quedar su sombra en el lugar viejo. Ellas si reciben la del guante.
+for k in MOVIBLES: obs[k].hide_render = True
+hornea(obs.keys() - MOVIBLES)
+for k in MOVIBLES: obs[k].hide_render = False
+hornea(MOVIBLES); print('AO', round(time.time() - t0, 1), 's')
 AO = {}
 from scipy.sparse import coo_matrix
 for k, o in obs.items():
@@ -26,7 +33,7 @@ def agrega(a, tipo, comp, target, norm=False, mm=False):
 for k, p in sorted(P.items()):
     at = dict(POSITION=agrega(p['v'].astype('<f4'), 'VEC3', 5126, 34962, mm=True), NORMAL=agrega((p['n'] / (np.linalg.norm(p['n'], axis=1, keepdims=True) + 1e-9)).astype('<f4'), 'VEC3', 5126, 34962))
     if p.get('uv') is not None: at['TEXCOORD_0'] = agrega(p['uv'].astype('<f4'), 'VEC2', 5126, 34962)
-    if k in AO: c = np.repeat((AO[k] * 255 + .5).astype(np.uint8)[:, None], 4, 1); c[:, 3] = 255; at['COLOR_0'] = agrega(c, 'VEC4', 5121, 34962, norm=True)
+    c = np.repeat((AO[k] * 255 + .5).astype(np.uint8)[:, None], 4, 1); c[:, 3] = 255; at['COLOR_0'] = agrega(c, 'VEC4', 5121, 34962, norm=True)
     meshes.append(dict(name=k, primitives=[dict(attributes=at, indices=agrega(p['f'].astype('<u4').ravel(), 'SCALAR', 5125, 34963))])); nodes.append(dict(name=k, mesh=len(meshes) - 1))
 g = dict(asset=dict(version='2.0', generator='modelado/exportar.py'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))])
 j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); buf.extend(b'\0' * (-len(buf) % 4))

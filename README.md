@@ -25,7 +25,7 @@ Agrega `?debug` a la URL para tener el visor en `window.visor` desde la consola.
 ## Estructura
 
 ```
-src/engine3d/  visor 3D (sin React): modelo, materiales, luces, cámara, tocar zonas
+src/engine3d/  visor 3D (sin React): modelo, materiales, luces, cámara, logos movibles
 src/engine/    motor 2D por capas (respaldo sin WebGL 2)
 src/model/     tipos, esquemas zod, diseños y migraciones
 src/store/     Zustand (diseño con historial; estado de la interfaz)
@@ -60,9 +60,21 @@ medidas y lo que falta están en [docs/PLAN-3D.md](docs/PLAN-3D.md).
    las mismas en `<vista>/1024/` y `<vista>/logo-areas.json`.
 3. Para 3D: el `.glb` con una malla por pieza y la sección `modelo3d` de
    `molde.json`, que dice a qué zona pertenece cada pieza.
-4. Agrégalo a `public/moldes/index.json`.
+4. Los logos van en `modelo3d.logos`: `medida`, `centro` y `eje` originales,
+   `aplicacion` original, límites de `escala` y una o dos `capas`. Una capa con
+   `zona` toma el color de esa zona. `relieve` y `puntadas` son dos mapas que genera
+   `modelado/texturas.py` a partir del dibujo.
+5. Agrégalo a `public/moldes/index.json`.
 
 No hay que tocar código.
+
+## Cambiar las aplicaciones de los logos
+
+La lista (impreso, vinil, metálico, bordado, hule 3D, grabado) está en
+`modelo3d.aplicaciones` de `molde.json`. Cada una usa una `tecnica` del visor
+(`plano`, `bordado`, `hule` o `grabado`) y sus valores de brillo. Para quitar,
+renombrar o agregar una basta con editar ese archivo. No borres el `id` de una que
+ya se usó: los diseños guardados regresarían a la aplicación original.
 
 ## Despliegue (Cloudflare Pages)
 

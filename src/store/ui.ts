@@ -1,33 +1,89 @@
 import { create } from 'zustand';
+import type { Diseno, LogoDiseno } from '../model/diseno';
 import type { VistaId } from '../model/molde';
+import { useDiseno } from './diseno';
 
 export type Pestana = 'color' | 'acabado' | 'logos';
+export type PestanaLogo = 'aplicacion' | 'color' | 'tamano';
+
+/** Cambio de un logo que se ve en el guante pero todavía no se guarda (dedo sobre un control). */
+export interface LogoEnVivo {
+  id: string;
+  cambios: Partial<LogoDiseno>;
+}
 
 interface EstadoUI {
   vista: VistaId;
   /** Vista del modelo 3D (ids en molde.modelo3d.vistas). */
   vista3d: string;
-  /** Sube en cada petición de vista, para regresar aunque sea la misma. */
+  /** Sube en cada petición de vista, para regresar aunque sea la misma. Sólo esto mueve la cámara. */
   pulsoVista: number;
   zonaSeleccionada: string | null;
   /** Se incrementa en cada selección para reiniciar la animación del contorno. */
   pulsoSeleccion: number;
+  logoSeleccionado: string | null;
+  /** Sube al elegir un logo de la lista: el guante gira hasta mostrarlo. */
+  pulsoEnfocar: number;
+  logoEnVivo: LogoEnVivo | null;
+  /** Ya movió un logo con el dedo: sobra la indicación de arrastrar. */
+  yaArrastro: boolean;
   pestana: Pestana;
+  pestanaLogo: PestanaLogo;
   setVista(v: VistaId): void;
   setVista3d(v: string): void;
+  /** La cámara ya está en esa vista: sólo cambia la pestaña activa. */
+  marcarVista3d(v: string): void;
+  /** Elige una zona y suelta el logo. */
   seleccionarZona(id: string | null): void;
+  /** Elige un logo, o ninguno con null. `zonaId`: zona que queda elegida (la que da color al logo). */
+  seleccionarLogo(id: string | null, zonaId: string | null): void;
+  enfocarLogo(): void;
+  /** Muestra un cambio sin guardarlo. */
+  previsualizarLogo(id: string, cambios: Partial<LogoDiseno>): void;
+  /** Guarda lo que se estaba mostrando, en un solo paso de deshacer. */
+  confirmarLogo(): void;
+  marcarArrastre(): void;
   setPestana(p: Pestana): void;
+  setPestanaLogo(p: PestanaLogo): void;
 }
 
-export const useUI = create<EstadoUI>()((set) => ({
+export const useUI = create<EstadoUI>()((set, get) => ({
   vista: 'dorso',
   vista3d: 'dorso',
   pulsoVista: 0,
   zonaSeleccionada: 'dorso',
   pulsoSeleccion: 0,
+  logoSeleccionado: null,
+  pulsoEnfocar: 0,
+  logoEnVivo: null,
+  yaArrastro: false,
   pestana: 'color',
+  pestanaLogo: 'aplicacion',
   setVista: (vista) => set({ vista }),
   setVista3d: (vista3d) => set((s) => ({ vista3d, pulsoVista: s.pulsoVista + 1 })),
-  seleccionarZona: (zonaSeleccionada) => set((s) => ({ zonaSeleccionada, pulsoSeleccion: s.pulsoSeleccion + 1 })),
+  marcarVista3d: (vista3d) => set({ vista3d }),
+  seleccionarZona: (zonaSeleccionada) => set((s) => ({ zonaSeleccionada, logoSeleccionado: null, logoEnVivo: null, pulsoSeleccion: s.pulsoSeleccion + 1 })),
+  seleccionarLogo: (logoSeleccionado, zonaSeleccionada) => set({ logoSeleccionado, zonaSeleccionada, logoEnVivo: null }),
+  enfocarLogo: () => set((s) => ({ pulsoEnfocar: s.pulsoEnfocar + 1 })),
+  previsualizarLogo: (id, cambios) => set({ logoEnVivo: { id, cambios } }),
+  confirmarLogo: () => {
+    const v = get().logoEnVivo;
+    if (!v) return;
+    set({ logoEnVivo: null });
+    useDiseno.getState().cambiarLogo(v.id, v.cambios);
+  },
+  marcarArrastre: () => set({ yaArrastro: true }),
   setPestana: (pestana) => set({ pestana }),
+  setPestanaLogo: (pestanaLogo) => set({ pestanaLogo }),
 }));
+
+// Deshacer, rehacer o cargar otro diseño descarta lo que no se había guardado.
+useDiseno.subscribe((s, antes) => {
+  if (s.diseno !== antes.diseno && useUI.getState().logoEnVivo) useUI.setState({ logoEnVivo: null });
+});
+
+/** El diseño con el cambio en vivo encima. */
+export function conLogoEnVivo(diseno: Diseno, vivo: LogoEnVivo | null): Diseno {
+  const l = vivo && diseno.logos[vivo.id];
+  return l ? { ...diseno, logos: { ...diseno.logos, [vivo.id]: { ...l, ...vivo.cambios } } } : diseno;
+}

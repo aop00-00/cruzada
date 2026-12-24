@@ -1,2 +1,4 @@
 export { Visor3D } from './visor';
-export type { EstilosZonas3D, EstiloZona3D, Modelo3D, Pieza3D, Superficie, TipoPieza, Vista3D } from './tipos';
+export type {
+  Aplicacion3D, EstiloLogo3D, EstilosLogos3D, EstilosZonas3D, EstiloZona3D, Logo3D, Modelo3D, Pieza3D, PoseLogo, Superficie, Tecnica, TipoPieza, Vec3, Vista3D,
+} from './tipos';

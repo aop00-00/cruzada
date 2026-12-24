@@ -222,7 +222,7 @@
     {
       "id": "logo-curvatura",
       "numero": 11,
-      "nombre": "Arco y borde de cruz (palma)",
+      "nombre": "Arco y borde de cruz",
       "colorId": "#800080",
       "vistas": [
         "palma"
@@ -237,7 +237,7 @@
     {
       "id": "cruz-logo-dorso",
       "numero": 12,
-      "nombre": "Interior de la cruz (dorso)",
+      "nombre": "Interior de la cruz del caballero",
       "colorId": "#008080",
       "vistas": [
         "dorso"
@@ -397,28 +397,9 @@
         "zona": "agujetas",
         "tipo": "agujeta"
       },
-      "z10": {
-        "zona": "espada",
-        "tipo": "calcomania",
-        "textura": "3d/logo-espada.webp"
-      },
-      "z11": {
-        "zona": "logo-curvatura",
-        "tipo": "calcomania",
-        "textura": "3d/logo-arco.webp"
-      },
-      "z12": {
-        "zona": "cruz-logo-dorso",
-        "tipo": "calcomania",
-        "textura": "3d/logo-cruz.webp"
-      },
       "z13": {
         "zona": "forro",
         "tipo": "satin"
-      },
-      "caballero": {
-        "tipo": "calcomania",
-        "textura": "3d/logo-caballero.webp"
       },
       "ovalo": {
         "tipo": "hule",
@@ -437,6 +418,217 @@
         "color": "#1B1B1B"
       }
     },
+    "logos": {
+      "caballero": {
+        "nombre": "Caballero",
+        "capas": [
+          {
+            "textura": "3d/logo-caballero.webp"
+          },
+          {
+            "textura": "3d/logo-cruz.webp",
+            "zona": "cruz-logo-dorso"
+          }
+        ],
+        "relieve": "3d/logo-caballero-relieve.webp",
+        "puntadas": "3d/logo-caballero-puntadas.webp",
+        "centro": [
+          0.025,
+          9.87,
+          -2.876
+        ],
+        "eje": [
+          0,
+          0,
+          -1
+        ],
+        "medida": [
+          4.48,
+          4.64
+        ],
+        "aplicacion": "impreso",
+        "escala": [
+          0.3,
+          1.3
+        ]
+      },
+      "ovalo": {
+        "nombre": "Óvalo Cruzada",
+        "capas": [
+          {
+            "textura": "3d/logo-ovalo.webp"
+          }
+        ],
+        "relieve": "3d/logo-ovalo-relieve.webp",
+        "puntadas": "3d/logo-ovalo-puntadas.webp",
+        "centro": [
+          -0.025,
+          2.6,
+          -2.006
+        ],
+        "eje": [
+          0,
+          0,
+          -1
+        ],
+        "medida": [
+          4.3,
+          2.07
+        ],
+        "aplicacion": "hule",
+        "escala": [
+          0.3,
+          1.3
+        ],
+        "malla": "ovalo"
+      },
+      "arco": {
+        "nombre": "Arco Cruzada",
+        "capas": [
+          {
+            "textura": "3d/logo-arco.webp",
+            "zona": "logo-curvatura"
+          }
+        ],
+        "relieve": "3d/logo-arco-relieve.webp",
+        "puntadas": "3d/logo-arco-puntadas.webp",
+        "centro": [
+          -0.175,
+          11.85,
+          3.382
+        ],
+        "eje": [
+          0,
+          0,
+          1
+        ],
+        "medida": [
+          2.8,
+          1.44
+        ],
+        "aplicacion": "impreso",
+        "escala": [
+          0.4,
+          2
+        ]
+      },
+      "espada": {
+        "nombre": "Espada «Hecho en México»",
+        "capas": [
+          {
+            "textura": "3d/logo-espada.webp",
+            "zona": "espada"
+          }
+        ],
+        "relieve": "3d/logo-espada-relieve.webp",
+        "puntadas": "3d/logo-espada-puntadas.webp",
+        "centro": [
+          1.705,
+          3.19,
+          1.645
+        ],
+        "eje": [
+          0,
+          0,
+          1
+        ],
+        "medida": [
+          1.12,
+          4.96
+        ],
+        "aplicacion": "impreso",
+        "escala": [
+          0.35,
+          1.5
+        ]
+      }
+    },
+    "aplicaciones": [
+      {
+        "id": "impreso",
+        "nombre": "Impreso",
+        "detalle": "Tinta sobre la piel",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.46,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0,
+          "relieve": 0.8
+        }
+      },
+      {
+        "id": "vinil",
+        "nombre": "Vinil",
+        "detalle": "Película lisa y brillante",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.35,
+          "metal": 0,
+          "barniz": 0.9,
+          "rugosidadBarniz": 0.08,
+          "lustre": 0,
+          "relieve": 0.15
+        }
+      },
+      {
+        "id": "foil",
+        "nombre": "Metálico",
+        "detalle": "Estampado con brillo de metal",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.24,
+          "metal": 1,
+          "barniz": 0,
+          "rugosidadBarniz": 0.2,
+          "lustre": 0,
+          "relieve": 0.35
+        }
+      },
+      {
+        "id": "bordado",
+        "nombre": "Bordado",
+        "detalle": "Hilo cosido sobre la piel",
+        "tecnica": "bordado",
+        "superficie": {
+          "rugosidad": 0.55,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0.7,
+          "relieve": 0
+        }
+      },
+      {
+        "id": "hule",
+        "nombre": "Hule 3D",
+        "detalle": "Pieza de goma con volumen",
+        "tecnica": "hule",
+        "superficie": {
+          "rugosidad": 0.42,
+          "metal": 0,
+          "barniz": 0.15,
+          "rugosidadBarniz": 0.3,
+          "lustre": 0,
+          "relieve": 0
+        }
+      },
+      {
+        "id": "grabado",
+        "nombre": "Grabado",
+        "detalle": "Marcado en la piel, sin color",
+        "tecnica": "grabado",
+        "superficie": {
+          "rugosidad": 0.46,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0,
+          "relieve": 1
+        }
+      }
+    ],
     "vistas": [
       {
         "id": "dorso",

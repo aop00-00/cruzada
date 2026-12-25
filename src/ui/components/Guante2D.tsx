@@ -14,7 +14,7 @@ export default function Guante2D({ molde, urlMolde, estilos, onTocar }: { molde:
     <>
       <div className="min-h-0 flex-1">
         {error ? (
-          <div className="grid h-full place-items-center p-6 text-center text-sm text-red-300">{error}</div>
+          <div className="grid h-full place-items-center p-6 text-center text-sm text-neutral-200">{error}</div>
         ) : (
           <GuanteCanvas
             renderizador={renderizador}

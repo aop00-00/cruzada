@@ -99,8 +99,11 @@ fuera = (k < .5).astype(np.uint8); n, lab, st, ce = cv2.connectedComponentsWithS
 cruz = max((i for i in range(1, n) if i != lab[0, 0] and ce[i][1] > .72 * k.shape[0]), key=lambda i: st[i, 4]); print('cruz', st[cruz])
 relleno = G((~fondo_).astype(np.float32), .8); borde = cv2.dilate((~fondo_).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))).astype(np.float32)
 cz = cv2.dilate((lab == cruz).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32); a = np.clip(G(borde, 1.0), 0, 1); hueco = G((lab == cruz).astype(np.float32), .8); guarda('logo-caballero.webp', .93 * (1 - k) + .012, a * (1 - np.clip(hueco * 1.0, 0, 1))); a_cruz = G(cz, .8) * np.clip(1 - (k - .5) * 2, 0, 1); guarda('logo-cruz.webp', np.ones_like(k), a_cruz); caballero = np.maximum(a * (1 - np.clip(hueco, 0, 1)), a_cruz); tinta = k
-s_ = L('logo-ovalo.png'); bl = s_ > .5; bl[:, 1250:] = False; n, lab, st, _ = cv2.connectedComponentsWithStats(bl.astype(np.uint8)); b_ = max(range(1, n), key=lambda i: st[i, 2] * st[i, 3]); x, y, w, h = st[b_][:4]; q = s_[y:y + h, x:x + w]; q = cv2.resize(q, (1290, 621), interpolation=cv2.INTER_CUBIC)
-yy, xx = np.mgrid[0:621, 0:1290]; f_ = ((xx - 645) / 645) ** 2 + ((yy - 310) / 310) ** 2 > .955; q[f_] = 1; q = nitido(q, 2); alt_ = G(q, 2.2); Image.fromarray(np.dstack([u8(.95 * q + .012), u8(alt_), u8(q * 0)])).save(OUT + 'ovalo.webp', quality=93, method=6)
+s_ = L('logo-ovalo.png'); bl = s_ > .5; bl[:, 1250:] = False; n, lab, st, _ = cv2.connectedComponentsWithStats(bl.astype(np.uint8)); b_ = max(range(1, n), key=lambda i: st[i, 2] * st[i, 3]); x, y, w, h = st[b_][:4]; q = s_[y:y + h, x:x + w]
+# El dibujo conserva su proporcion (el manual prohibe deformarlo). La pieza de hule es mas alta: en la foto lo que sobra es un filo blanco.
+ow = 1272; oh = round(ow * h / w); q = cv2.resize(q, (ow, oh), interpolation=cv2.INTER_CUBIC); yy, xx = np.mgrid[0:oh, 0:ow]; q[((xx + .5) / ow * 2 - 1) ** 2 + ((yy + .5) / oh * 2 - 1) ** 2 > .955] = 1
+lx, ly = (1290 - ow) // 2, (621 - oh) // 2; q = cv2.copyMakeBorder(q, ly, 621 - oh - ly, lx, 1290 - ow - lx, cv2.BORDER_CONSTANT, value=1)
+yy, xx = np.mgrid[0:621, 0:1290]; q = nitido(q, 2); alt_ = G(q, 2.2); Image.fromarray(np.dstack([u8(.95 * q + .012), u8(alt_), u8(q * 0)])).save(OUT + 'ovalo.webp', quality=93, method=6)
 # El mismo ovalo como logo plano. La elipse termina un pixel antes del borde para que la orilla no se embarre al repetir el ultimo pixel.
 ovalo = np.clip((1 - np.hypot((xx + .5 - 645) / 644, (yy + .5 - 310.5) / 309.5)) * 310, 0, 1); guarda('logo-ovalo.webp', .95 * q + .012, ovalo)
 

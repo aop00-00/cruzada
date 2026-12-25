@@ -41,7 +41,7 @@ export function PanelZona({ molde, catalogo, diseno, logos }: Props) {
         <EncabezadoPanel titulo="Logos" detalle={logos && 'Elige un logo o tócalo en el guante'} />
       ) : zona && zd ? (
         <EncabezadoPanel
-          titulo={<><span className="mr-1.5 font-mono text-neutral-400">{String(zona.numero).padStart(2, '0')}</span>{zona.nombre}</>}
+          titulo={<><span className="mr-1.5 text-neutral-400">{String(zona.numero).padStart(2, '0')}</span>{zona.nombre}</>}
           detalle={`${nombreDeColor(catalogo, zd.colorId)} · ${soloColor ? 'Solo color' : (molde.acabados.find((a) => a.id === zd.acabadoId)?.nombre ?? '')}`}
         />
       ) : (

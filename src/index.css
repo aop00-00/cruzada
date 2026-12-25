@@ -1,13 +1,30 @@
 @import "tailwindcss";
 
+/* Libres (OFL) y parecidas a las del manual, Exposure -20 y Apercu, que piden licencia web. Ver DECISIONES.md. */
+@font-face {
+  font-family: "Fraunces Suave";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
 @theme {
-  --color-tinta: #0b0b0c;
+  /* Marca: Pantone Black 6 C y Pantone 7421 C. El rojo sólo va de fondo con texto blanco: sobre negro no se lee. */
+  --color-tinta: #000002;
+  --color-marca: #901226;
+  /* Neutros de la interfaz. */
   --color-panel: #151517;
   --color-panel-2: #1f1f22;
   --color-borde: #2c2c30;
   --color-texto-2: #a1a1a8;
-  --color-escenario: #e7e7ea;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-titulo: "Fraunces Suave", Georgia, "Times New Roman", serif;
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html,
@@ -24,6 +41,22 @@ body,
 
 body {
   font-family: var(--font-sans);
+}
+
+.titulo {
+  font-family: var(--font-titulo);
+  font-weight: 600;
+  font-variation-settings: "SOFT" 100;
+}
+
+.logotipo {
+  display: block;
+  flex-shrink: 0;
+}
+.logotipo svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .pt-seguro {

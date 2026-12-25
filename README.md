@@ -20,7 +20,7 @@ Agrega `?debug` a la URL para tener el visor en `window.visor` desde la consola.
 
 - `npm run molde:provisional`: regenera `public/moldes/agujeta/` a partir de
   `referencia/mapa-zonas.webp`.
-- `npm run iconos`: regenera los íconos de la app desde `referencia/logos/logo-ovalo.png`.
+- `npm run iconos`: regenera los íconos de la app desde `src/marca/ovalo.svg`.
 
 ## Estructura
 
@@ -30,6 +30,7 @@ src/engine/    motor 2D por capas (respaldo sin WebGL 2)
 src/model/     tipos, esquemas zod, diseños y migraciones
 src/store/     Zustand (diseño con historial; estado de la interfaz)
 src/ui/        pantallas y componentes
+src/marca/     logotipos oficiales en vector (un color, sin fondo)
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
 public/catalogo/ colores y materiales del proveedor

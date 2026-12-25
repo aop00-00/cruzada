@@ -49,7 +49,7 @@ export function PanelLogo({ molde, modelo, catalogo, diseno, logoId, estilo, gua
   return (
     <>
       <EncabezadoPanel titulo={nombreCorto(logo.nombre)} detalle={detalle}>
-        <button onClick={() => seleccionarLogo(null, zonaId)} className="h-11 shrink-0 rounded-full bg-white px-4 text-sm font-semibold text-neutral-900">
+        <button onClick={() => seleccionarLogo(null, zonaId)} className="h-11 shrink-0 rounded-full bg-marca px-4 text-sm font-semibold text-white">
           Listo
         </button>
       </EncabezadoPanel>

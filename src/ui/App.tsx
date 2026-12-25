@@ -6,6 +6,7 @@ import { crearDiseno } from '../model/diseno';
 import type { Molde } from '../model/molde';
 import { registrarPWA } from '../pwa/registro';
 import { useDiseno } from '../store/diseno';
+import { Logotipo } from './components/Logotipo';
 import { AvisoActualizacion } from './components/AvisoActualizacion';
 import { Editor } from './screens/Editor';
 
@@ -43,12 +44,13 @@ export function App() {
       ) : carga.estado === 'error' ? (
         <div className="grid h-full place-items-center p-8 text-center">
           <div>
-            <p className="mb-2 text-lg font-semibold">No se pudo abrir el configurador</p>
+            <div className="mb-8 flex justify-center"><Logotipo ancho={160} /></div>
+            <p className="titulo mb-2 text-xl">No se pudo abrir el configurador</p>
             <p className="text-sm text-neutral-400">{carga.mensaje}</p>
           </div>
         </div>
       ) : (
-        <div className="grid h-full place-items-center text-sm tracking-[0.3em] text-neutral-500">CRUZADA</div>
+        <div className="grid h-full place-items-center"><Logotipo ancho={200} /></div>
       )}
     </>
   );

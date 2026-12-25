@@ -6,6 +6,7 @@ import type { Molde } from '../../model/molde';
 import { useDiseno } from '../../store/diseno';
 import { conLogoEnVivo, useUI } from '../../store/ui';
 import { IndicadorVistas } from '../components/IndicadorVistas';
+import { Logotipo } from '../components/Logotipo';
 import { ListaLogos } from '../components/ListaLogos';
 import { PanelLogo } from '../components/PanelLogo';
 import { PanelZona } from '../components/PanelZona';
@@ -77,10 +78,11 @@ export function Editor({ molde, urlMolde, catalogo }: Props) {
   return (
     <div className="editor flex h-full flex-col">
       {/* Barra superior */}
-      <header className="pt-seguro flex items-center gap-2 bg-tinta px-3">
-        <div className="flex min-h-12 flex-1 items-center gap-2 overflow-hidden">
-          <span className="text-xs font-bold tracking-[0.2em] text-neutral-400">CRUZADA</span>
-          <h1 className="truncate text-base font-semibold">{guardado.nombre}</h1>
+      <header className="pt-seguro bg-tinta px-[13px]">
+        {/* El margen de 13 px es el área de seguridad del manual para 120 px de ancho. */}
+        <div className="flex items-center justify-between gap-4 py-[13px]">
+          <Logotipo />
+          <h1 className="titulo min-w-0 truncate text-lg">{guardado.nombre}</h1>
         </div>
       </header>
 

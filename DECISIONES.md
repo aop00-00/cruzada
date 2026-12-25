@@ -174,3 +174,24 @@ El pellizco para zoom queda para H3.
   metálico se aclara un poco, porque un negro puro no refleja nada.
 - **La sombra bajo el óvalo ya no está horneada en la piel**; se dibuja con el logo.
 - **Diseños anteriores** sin este dato abren con los logos en su lugar original.
+
+## Marca (diciembre)
+
+- **Fuente:** manual de marca de Cruzada. Los cuatro logotipos en vector están en
+  `src/marca/` (principal, óvalo, arco y caballero), en un solo color y sin fondo.
+- **Logotipo principal** en el encabezado, la carga y el error general, a 120 px o más
+  y con su área de seguridad. Por eso el encabezado subió de 48 a 74 px de alto.
+- **Colores:** negro `#000002`, blanco y rojo `#901226`. El rojo sobre los fondos oscuros
+  da un contraste de 2:1, así que sólo se usa de fondo con texto blanco («Listo» y
+  «Actualizar»). Los grises de los paneles son neutros de interfaz.
+- **Tipografías libres.** El manual pide Exposure -20 y Apercu, que son comerciales y no
+  hay licencia web comprobada. El repositorio es público: no deben subirse aquí. En su
+  lugar van Fraunces (títulos) y Hanken Grotesk (textos), ambas OFL. Para cambiarlas
+  basta editar los `@font-face` y `--font-titulo` / `--font-sans` en `src/index.css`.
+- **Texto en peso normal y no Light:** casi todo mide de 11 a 14 px sobre fondo oscuro.
+- **El óvalo ya no está deformado.** La pieza de hule conserva su tamaño y el dibujo su
+  proporción oficial; lo que sobra es el filo blanco que se ve en la foto real.
+- **El arco se queda como está:** el arco suelto del manual y el que lleva el caballero
+  no son iguales. La app usa el segundo, que es también el de la foto del guante.
+- **Favicon:** el óvalo no llega a 120 px en la pestaña del navegador. No se recortó la
+  cruz ni la C, porque el manual prohíbe separar los elementos.

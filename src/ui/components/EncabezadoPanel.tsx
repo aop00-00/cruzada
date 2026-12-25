@@ -20,7 +20,7 @@ export function EncabezadoPanel({ titulo, detalle, children }: { titulo: ReactNo
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-24">
-        <p className="truncate text-base font-semibold">{titulo}</p>
+        <p className="titulo line-clamp-2 text-base leading-5 tracking-tight">{titulo}</p>
         {detalle && <p className="truncate text-xs text-texto-2">{detalle}</p>}
       </div>
       <button aria-label="Deshacer" disabled={!puedeDeshacer} onClick={() => conLogoALaVista(undo)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel-2 text-xl disabled:opacity-30">

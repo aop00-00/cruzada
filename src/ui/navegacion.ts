@@ -6,7 +6,13 @@ interface Paso {
   desdeLista?: boolean;
 }
 
-const poner = (pantalla: Pantalla) => useUI.getState().setPantalla(pantalla);
+/** El último toque que contó. */
+let toque: { hora: number; x: number; y: number; en: Element } | null = null;
+
+function poner(pantalla: Pantalla) {
+  useUI.getState().setPantalla(pantalla);
+  if (toque) toque.hora = performance.now(); // la pantalla pudo tardar en cambiar
+}
 
 /** Hace que el botón «atrás» del teléfono regrese del editor a la lista, en vez de cerrar la app. */
 export function iniciarNavegacion(pantalla: Pantalla): () => void {
@@ -21,24 +27,34 @@ export function iniciarNavegacion(pantalla: Pantalla): () => void {
     poner((e.state as Paso | null)?.pantalla ?? 'disenos');
   };
   addEventListener('popstate', alVolver);
-  return () => removeEventListener('popstate', alVolver);
+  for (const t of TOQUES) addEventListener(t, ignorarSegundo, true);
+  return () => {
+    removeEventListener('popstate', alVolver);
+    for (const t of TOQUES) removeEventListener(t, ignorarSegundo, true);
+  };
 }
 
 export function irAlEditor() {
   history.pushState({ pantalla: 'editor', desdeLista: true } satisfies Paso, '');
   poner('editor');
-  ignorarSegundoToque();
 }
 
-/** Quien toca dos veces en la lista pintaría lo que quedó debajo del dedo en el editor: ese segundo toque no cuenta. */
-function ignorarSegundoToque() {
-  const hasta = performance.now() + 350, tipos = ['pointerdown', 'pointerup', 'click'];
-  const filtro = (e: Event) => {
-    // La hora del toque, no la de cuando se atiende: en un equipo lento el aviso llega tarde.
-    if (e.timeStamp < hasta) e.stopPropagation();
-    else for (const t of tipos) removeEventListener(t, filtro, true);
-  };
-  for (const t of tipos) addEventListener(t, filtro, true);
+const TOQUES = ['pointerdown', 'pointerup', 'click'] as const;
+let ignorando = false;
+
+/**
+ * Quien toca dos veces seguidas le daría a lo que quedó debajo del dedo: pintaría una zona al abrir un diseño, o confirmaría «Eliminar».
+ * Ese segundo toque no cuenta, salvo que siga ahí lo mismo (deshacer varias veces).
+ */
+function ignorarSegundo(e: MouseEvent) {
+  if (e.type === 'click' && !e.detail) return; // del teclado o de un lector de pantalla
+  const t = e.target as Element, en = t.closest('button') ?? t;
+  // `timeStamp` es la hora del toque, no la de cuando se atiende: en un equipo lento el aviso llega tarde.
+  if (e.type === 'pointerdown') ignorando = !!toque && en !== toque.en && e.timeStamp - toque.hora < 350 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 24;
+  if (ignorando) {
+    e.stopPropagation();
+    e.preventDefault();
+  } else if (e.type === 'click') toque = { hora: e.timeStamp, x: e.clientX, y: e.clientY, en };
 }
 
 export function irAMisDisenos() {

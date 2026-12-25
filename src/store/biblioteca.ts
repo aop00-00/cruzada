@@ -205,7 +205,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
           continue;
         }
         const elementos = d.elementos.map((e) => (e.tipo === 'imagen' ? { ...e, archivoId: ids.get(e.archivoId) ?? e.archivoId } : e));
-        const nombre = nombreLibre(nombres(), (i) => (i > 1 ? `${d.nombre} (${i})` : d.nombre));
+        const nombre = nombreLibre(nombres(), (i) => (i > 1 ? `(${i}) ${d.nombre}` : d.nombre)); // al principio, como «Copia»
         const n = completarConMolde({ ...d, id: buscar(d.id) ? nuevoId() : d.id, nombre, elementos }, molde, catalogo);
         await guardar(n);
         enLista(n);

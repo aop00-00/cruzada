@@ -68,6 +68,7 @@ body {
   .editor > header { grid-area: cabeza; }
   .editor > main { grid-area: guante; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
   .editor > section { grid-area: panel; border-radius: 0; box-shadow: none; }
+  .sobre-guante { right: 23.75rem; }
 }
 
 /* Avisos sobre el guante: aparecen sin llamar de más la atención. */
@@ -105,6 +106,8 @@ dialog::backdrop {
   background: linear-gradient(#74747c 0 0) center 1.75rem / calc(100% - 1.25rem) 0.25rem no-repeat;
   cursor: pointer;
   touch-action: none;
+  /* El renglón del texto sólo responde junto al botón (`--x`): un dedo que le falla al control de arriba movería éste. */
+  clip-path: polygon(0 1rem, calc(var(--x) - 1.375rem) 1rem, calc(var(--x) - 1.375rem) 0, calc(var(--x) + 1.375rem) 0, calc(var(--x) + 1.375rem) 1rem, 100% 1rem, 100% 100%, 0 100%);
 }
 .deslizador::-webkit-slider-runnable-track {
   height: 100%;

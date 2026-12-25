@@ -189,7 +189,8 @@ El pellizco para zoom queda para H3.
   SHA-256 del contenido). Se borran un día después de que ningún diseño los usa: en otra
   ventana todavía se puede deshacer.
 - **La fecha `editado` distingue versiones.** Al importar, el mismo diseño con la misma
-  fecha se salta; con otra fecha entra como diseño aparte. Importar nunca encima ni borra.
+  fecha se salta; con otra fecha entra como diseño aparte, «(2) …» si el nombre ya existe.
+  Importar nunca encima ni borra.
 - **Lo que no se puede leer no se borra:** se avisa que hay diseños de una versión más
   nueva.
 - **Sin espacio o sin permiso para guardar,** la app avisa, lo intenta otra vez cada 5
@@ -208,6 +209,8 @@ El pellizco para zoom queda para H3.
 - **Android no comparte archivos `.json`** desde la web: ahí el respaldo se descarga.
 - **Un duplicado se llama «Copia de …».** Con «(copia)» al final, un nombre largo se cortaba
   y los dos se veían iguales.
+- **Un segundo toque seguido no cuenta si debajo del dedo ya hay otra cosa.** Abría o cerraba
+  lo que acababa de aparecer. Repetir el mismo botón, como deshacer, sí cuenta.
 - **La app abre en el último diseño, pero «atrás» lleva primero a la lista** y después sale.
 - **La app funciona sin internet desde la primera visita** (`clientsClaim`). Una versión nueva
   se ofrece con un aviso; con «Después» entra sola la próxima vez que se abra.

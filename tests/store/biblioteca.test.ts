@@ -260,7 +260,7 @@ describe('importar y exportar', () => {
     const r = await b.importar(texto);
     expect(r.nuevos).toHaveLength(1);
     expect(r.nuevos[0]!.id).not.toBe(abierto().id);
-    expect(nombres()).toEqual(['Diseño 1', 'Diseño 1 (2)']);
+    expect(nombres()).toEqual(['Diseño 1', '(2) Diseño 1']);
     expect(b.estado.getState().disenos.find((d) => d.id === abierto().id)!.zonas['dorso']!.colorId).toBe('oro');
     // Otra vez el mismo respaldo: esa versión ya está.
     const otra = await b.importar(texto);

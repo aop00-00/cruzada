@@ -70,7 +70,7 @@ export function App() {
       ) : (
         <div className="grid h-full place-items-center text-sm tracking-[0.3em] text-neutral-500">CRUZADA</div>
       )}
-      <Avisos>
+      <Avisos donde={pantalla === 'editor' ? 'sobre-guante top-14' : undefined}>
         <AvisoActualizacion />
         <AvisoBreve />
       </Avisos>

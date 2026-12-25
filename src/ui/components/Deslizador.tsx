@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 
 interface Props {
   etiqueta: string;
@@ -38,6 +38,7 @@ export function Deslizador({ etiqueta, unidad, min, max, origen, valor, ajustar,
     };
   }, []);
 
+  const parte = (v: number) => (v - min) / (max - min);
   const soltarTecla = () => {
     if (con.current !== 'teclado') return;
     con.current = null;
@@ -50,11 +51,12 @@ export function Deslizador({ etiqueta, unidad, min, max, origen, valor, ajustar,
         <span className="font-medium">{etiqueta}</span>
         <span className="tabular-nums text-texto-2">{valor}{unidad}</span>
       </div>
-      <span className="pointer-events-none absolute bottom-[0.4rem] h-3 w-0.5 -translate-x-1/2 rounded bg-neutral-400" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${(origen - min) / (max - min)})` }} aria-hidden />
+      <span className="pointer-events-none absolute bottom-[0.4rem] h-3 w-0.5 -translate-x-1/2 rounded bg-neutral-400" style={{ left: `calc(0.75rem + (100% - 1.5rem) * ${parte(origen)})` }} aria-hidden />
       <input
         ref={control}
         type="range"
         className="deslizador absolute inset-0"
+        style={{ '--x': `calc(1.375rem + (100% - 2.75rem) * ${parte(valor)})` } as CSSProperties}
         aria-label={etiqueta}
         aria-valuetext={`${valor}${unidad}`}
         min={min}

@@ -81,7 +81,7 @@ export function EditorTexto({ actual, onListo, onCerrar }: Props) {
           })}
         </div>
       </form>
-      <Avisos><AvisoBreve /></Avisos>
+      <Avisos donde="top-31"><AvisoBreve /></Avisos> {/* debajo del campo */}
     </dialog>
   );
 }

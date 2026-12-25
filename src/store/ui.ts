@@ -85,7 +85,7 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   setPantalla: (pantalla) => set((s) => (s.pantalla === pantalla ? {} : { pantalla, aviso: null })), // el aviso hablaba de la otra pantalla
   avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
   quitarAviso: () => set({ aviso: null }),
-  setEscribiendo: (escribiendo) => set({ escribiendo }),
+  setEscribiendo: (escribiendo) => set({ escribiendo, aviso: null }),
   setPreparando: (preparando) => set({ preparando }),
   setVista: (vista) => set({ vista }),
   setVista3d: (vista3d) => set((s) => ({ vista3d, pulsoVista: s.pulsoVista + 1 })),

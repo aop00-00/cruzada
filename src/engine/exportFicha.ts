@@ -109,8 +109,10 @@ function encabezado(x: Ctx2D, { datos, marca, fecha }: Ficha, t: Tipo): number {
   const px = ajustar(x, datos.nombre, cabe, 92, 60, (p) => t('titulo', p));
   let nombre = [datos.nombre];
   if (x.measureText(datos.nombre).width > cabe) { // muy largo: en dos renglones
-    t('titulo', 52);
-    nombre = enRenglones(x, datos.nombre, cabe);
+    for (let p = 52; p >= 44 && (p === 52 || nombre.length > 2); p -= 2) { // si no cabe, primero baja un poco la letra
+      t('titulo', p);
+      nombre = enRenglones(x, datos.nombre, cabe);
+    }
     if (nombre.length > 2) nombre = [nombre[0]!, cortar(x, nombre.slice(1).join(' '), cabe)];
   }
   x.fillStyle = '#fff';

@@ -71,8 +71,7 @@ medidas y lo que falta están en [docs/PLAN-3D.md](docs/PLAN-3D.md).
    `aplicacion` original, límites de `escala` y una o dos `capas`. Una capa con
    `zona` toma el color de esa zona. `relieve` y `puntadas` son dos mapas que genera
    `modelado/texturas.py` a partir del dibujo.
-5. `modelo3d.ficha` dice qué vistas lleva siempre la ficha y el logo de su encabezado. Los números se
-   acomodan solos.
+5. `modelo3d.ficha` dice qué vistas lleva siempre la ficha. Los números se acomodan solos.
 6. Agrégalo a `public/moldes/index.json`.
 
 No hay que tocar código.

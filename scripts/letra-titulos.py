@@ -15,7 +15,8 @@ A = RAIZ / 'src/marca/letras/fraunces-titulos.woff2'
 letra = instancer.instantiateVariableFont(TTFont(DE), {'SOFT': 100, 'wght': 600})
 opciones = subset.Options(layout_features=['kern', 'liga', 'ccmp', 'locl'])
 recorte = subset.Subsetter(opciones)
-recorte.populate(unicodes=letra.getBestCmap())
+# Sin los acentos sueltos: una letra que no viene (ń, ź) sale entonces completa de la letra de respaldo, y no con el acento corrido.
+recorte.populate(unicodes=[u for u in letra.getBestCmap() if not 0x300 <= u <= 0x36F])
 recorte.subset(letra)
 letra.flavor = 'woff2'
 A.parent.mkdir(parents=True, exist_ok=True)

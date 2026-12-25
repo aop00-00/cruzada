@@ -20,7 +20,8 @@ donde hubo que elegir entre opciones. La más reciente va al final.
 | tsx | 4.23.15 | Ejecuta los scripts en TypeScript. |
 | motion | 15.0.3 | Resortes del cajón y de la guía. Sólo se carga lo que se usa (`LazyMotion`). |
 | lucide-react | 1.96.0 | Íconos. Entran sólo los que se usan. |
-| @fontsource-variable/saira | 5.3.1 | La letra de la app, incluida en ella: 33 KB para todos los gruesos. |
+| @fontsource-variable/hanken-grotesk | 6.0.0 | La letra de los textos, incluida en la app: 33 KB para todos los gruesos. |
+| @fontsource-variable/fraunces | 6.0.0 | De aquí se saca la letra de los títulos con `scripts/letra-titulos.py`. A la app sólo va `src/marca/letras/fraunces-titulos.woff2` (17 KB). |
 
 Sin librería de gestos: tocar y deslizar se manejan con Pointer Events.
 El pellizco para zoom queda para H3.
@@ -336,7 +337,8 @@ apartan.
 - **Las fotos de la ficha salen del mismo guante 3D que se ve en pantalla,** tomadas aparte a su
   tamaño final: la hoja se arma a 2480 × 3508 px y no se agranda nada. Lleva dorso, palma y 3/4; si un
   logo o una parte no se alcanza a ver en esas tres, se agrega sola la vista donde sí se ve.
-- **Qué vistas lleva y qué logo va en el encabezado** se dice en `molde.json` (`modelo3d.ficha`).
+- **Qué vistas lleva** se dice en `molde.json` (`modelo3d.ficha`). El logotipo del encabezado es siempre el oficial,
+  `src/marca/cruzada-boxing.svg`.
 - **Los números se acomodan solos.** Se mide en cada foto qué parte del guante está en cada punto. Si la
   parte tiene lugar, su número va encima; si es angosta, va afuera con una línea. No hay coordenadas
   escritas, así que sirve para otro molde y no tapa los logos que la persona movió.
@@ -392,10 +394,12 @@ apartan.
   `LETRA` y `TITULOS` en `src/engine/exportFicha.ts` y `LETRAS` en `src/ui/ficha.ts`.
 - **De Fraunces sólo va la variante que se usa** (seminegrita y suave), sacada con `scripts/letra-titulos.py`: pesa
   17 KB en vez de 59, y en el lienzo de la ficha no se puede pedir el eje «suave».
+- **Las comillas « »** de los textos también son de Fraunces: las de Hanken Grotesk se enciman con la última letra.
 - **Texto en peso normal y no Light:** casi todo mide de 13 a 16 px sobre fondo oscuro.
 - **El óvalo ya no está deformado.** La pieza de hule conserva su tamaño y el dibujo su proporción oficial; lo que
   sobra es el filo blanco que se ve en la foto real. La foto de la portada se volvió a tomar, y las miniaturas ya
-  guardadas se vuelven a sacar solas (`ASPECTO` en `src/store/biblioteca.ts`).
+  guardadas se vuelven a sacar solas (`ASPECTO` en `src/store/biblioteca.ts`). En el guante plano de respaldo (sin
+  3D) sigue el óvalo de la imagen de referencia.
 - **El arco se queda como está:** el arco suelto del manual y el que lleva el caballero no son iguales. La app usa el
   segundo, que es también el de la foto del guante.
 - **Favicon:** el óvalo no llega a 120 px en la pestaña del navegador. No se recortó la cruz ni la C, porque el manual

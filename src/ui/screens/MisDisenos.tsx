@@ -86,7 +86,7 @@ function Banda({ d, hex, onAbrir, onMenu }: { d: Diseno; hex: string; onAbrir():
     <div className="banda relative overflow-hidden rounded-[24px]" style={{ background: pinturaChica(hex) }}>
       <button type="button" onClick={onAbrir} aria-label={`Abrir ${d.nombre}. ${paso}, ${detalle}`} className="flex h-[136px] w-full text-left active:bg-white/5">
         <span className="flex w-[46%] min-w-0 flex-col pb-4 pl-4 pt-4">
-          <span className="titulo line-clamp-2 text-[19px] leading-[23px] wrap-anywhere">{d.nombre}</span>
+          <span className="titulo line-clamp-2 text-[19px] leading-[23px] wrap-anywhere max-[374px]:text-[17px]">{d.nombre}</span>
           <span className="mt-auto block text-[15px] font-medium leading-5">{paso}</span>
           <span className="block text-sm leading-5 text-white/80">{detalle}</span>
           <span className="mt-2 flex h-1 w-[104px] gap-1" aria-hidden>

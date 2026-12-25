@@ -16,6 +16,15 @@
   src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+@font-face { /* Las comillas « » de Hanken Grotesk se enciman con la letra de al lado: se toman de la otra. */
+  font-family: "Hanken Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./marca/letras/fraunces-titulos.woff2") format("woff2");
+  unicode-range: U+AB, U+BB;
+}
+
 @theme {
   /* Marca: Pantone Black 6 C y Pantone 7421 C. El rojo sólo va de fondo con texto blanco: sobre negro no se lee. */
   --color-tinta: #000002;
@@ -219,8 +228,8 @@ dialog::backdrop {
 .grano { opacity: 0.5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); }
 
 /* ---------- Bienvenida ---------- */
-/* El guante se desvanece justo donde empieza el logotipo, mida lo que mida la pantalla. */
-.portada { --frase: calc(290px + min(22vw, 100px)); height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
+/* El guante se desvanece justo donde empieza el logotipo, mida lo que mida la pantalla y la letra. */
+.portada { --frase: calc(74px + 13.5rem + min(22vw, 100px)); height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
 .portada img { position: absolute; top: 1dvh; left: 52%; height: calc((100dvh - var(--frase)) * 1.28); max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes llega { from { transform: translateX(-50%) translateY(2.5%) scale(1.035); } }
 .titular { font-size: clamp(2rem, 10.6vw, 3rem); line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
@@ -234,9 +243,9 @@ dialog::backdrop {
 }
 @media (orientation: landscape) and (max-height: 500px) { .titular { font-size: clamp(1.75rem, 9dvh, 2.4rem); } }
 /* Donde no caben el logotipo y el guante, basta con el guante: también trae la marca. */
-@media (max-height: 359px), (orientation: portrait) and (max-height: 540px) {
+@media (orientation: portrait) and (max-height: 33.75em), (orientation: landscape) and (max-height: 24em), (orientation: landscape) and (max-height: 500px) and (max-width: 47em) {
   .firma { display: none; }
-  .portada { --frase: calc(229px + min(22vw, 100px)); }
+  .portada { --frase: calc(13px + 13.5rem + min(22vw, 100px)); }
 }
 
 /* ---------- Cajón y barra de abajo ---------- */

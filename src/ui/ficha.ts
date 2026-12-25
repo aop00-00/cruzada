@@ -170,7 +170,7 @@ const enFoto = (imagen: HTMLCanvasElement): Foto => ({ imagen, ancho: imagen.wid
 const soltar = (c: Foto['imagen']) => { if (c instanceof HTMLCanvasElement) c.width = c.height = 0; };
 const soltarFotos = (f: Pick<Fotos, 'vistas' | 'logos'> | null) => { f?.vistas.forEach((v) => soltar(v.foto.imagen)); f?.logos.forEach((l) => l.foto && soltar(l.foto.imagen)); };
 
-/** Las que usa la ficha: en un lienzo no se cargan solas. */
+/** Las que usa la ficha: en un lienzo no se cargan solas. Las comillas « » vienen en otro archivo, por eso se piden aparte. */
 const LETRAS = [...[500, 600, 700, 800].map((g) => `${g} 40px "Hanken Grotesk Variable"`), '600 40px "Fraunces Suave"'];
 
 /** El logotipo, en blanco y del tamaño al que se dibuja. Sin él la ficha lleva el nombre escrito: no vale la pena dejar de hacerla por eso. */
@@ -250,7 +250,7 @@ export function useFicha(servicios: Servicios, diseno: Diseno, cual: string) {
       if (!vivo) return;
       primera.current = false;
       olvidar(COMPLETA);
-      const [{ componerFicha }, { plataformaNavegador }] = await Promise.all([import('../engine/exportFicha'), import('../engine'), ...LETRAS.map((l) => document.fonts.load(l).catch(() => null))]);
+      const [{ componerFicha }, { plataformaNavegador }] = await Promise.all([import('../engine/exportFicha'), import('../engine'), ...LETRAS.map((l) => document.fonts.load(l, 'a«»').catch(() => null))]);
       if (!vivo) return;
       const d = actual.current, { vistas, logos, marca } = fotos, hoja = componerFicha(plataformaNavegador, { datos: datosDeFicha(d, servicios.molde, servicios.catalogo), vistas, logos, marca, sinDibujo: fotos.sinDibujo.map((l) => l.id), fecha: new Date() });
       const lista = await aPng(hoja as HTMLCanvasElement, `${enLimpio(d.nombre)}-ficha`);

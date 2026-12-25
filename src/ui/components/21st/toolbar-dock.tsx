@@ -22,7 +22,7 @@ export interface ToolbarDockItem {
 const SPRING_CLIP = { type: 'spring' as const, stiffness: 720, damping: 52, mass: 0.7 };
 
 /* Los botones y el riel se reparten igual, para que coincidan. En lo más angosto, según su nombre: por igual, los largos no caben. */
-const LUGAR = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 max-[359px]:min-w-11 max-[359px]:flex-auto';
+const LUGAR = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 max-[359px]:min-w-[min(44px,25%)] max-[359px]:flex-auto';
 
 interface ToolbarDockProps {
   items: ToolbarDockItem[];

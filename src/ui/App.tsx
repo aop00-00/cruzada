@@ -52,7 +52,7 @@ export function App() {
       {carga.estado === 'listo' ? (
         <ContextoServicios.Provider value={carga.servicios}><Escena /></ContextoServicios.Provider>
       ) : carga.estado === 'error' ? (
-        <NoSePudo titulo="No se pudo abrir el configurador" error={carga.error} />
+        <NoSePudo marca titulo="No se pudo abrir el configurador" error={carga.error} />
       ) : (
         <div className="grid h-full place-items-center"><Logotipo ancho={200} /></div>
       )}

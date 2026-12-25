@@ -178,27 +178,52 @@ describe('logos de quien diseña', () => {
     expect([a.relieve.mock.calls.length, a.bordado.mock.calls.length]).toEqual([1, 1]);
   });
 
-  it('con una sola tinta usa el dibujo recortado, sólo en lo plano', async () => {
-    const a = arte('A'), pintar = (app: string, color: string | null) => {
+  it('de un solo color se hace del dibujo calado, con todo y su volumen', async () => {
+    const a = arte('C'), poner = (app: string, color: string | null) => {
       const e = con([['a', a, app]]);
       logos.aplicar({ ...e, a: { ...e['a']!, colores: [color] } }, null);
     };
-    const tinta = () => dibujo('a').u.uColor0!.value.toArray()[3], capa = () => dibujo('a').u.uCapa0!.value;
-    pintar('impreso', null);
-    const original = capa();
-    pintar('impreso', '#D4AF37');
-    expect([tinta(), capa()]).toEqual([0, original]); // mientras se recorta conserva sus colores
+    const tinta = () => dibujo('a').u.uColor0!.value.toArray()[3], capa = () => dibujo('a').u.uCapa0!.value, rel = () => dibujo('a').u.uRel!.value;
+    const borde = () => dibujo('a').u.uBorde!.value.toArray()[1];
+    poner('impreso', null);
+    const original = capa(), vacio = rel();
+    poner('impreso', '#D4AF37');
+    expect([tinta(), capa()]).toEqual([0, original]); // mientras se cala conserva sus colores
     await llegue();
     await llegue();
     expect(tinta()).toBe(1);
-    expect(capa()).not.toBe(original);
-    pintar('hule', '#D4AF37');
-    expect([tinta(), capa()]).toEqual([1, original]);
-    pintar('vinil', '#C8102E');
-    expect(tinta()).toBe(1); // ya estaba: el color cambia al momento
-    pintar('impreso', null);
+    const calado = capa();
+    expect(calado).not.toBe(original);
+    poner('hule', '#D4AF37');
+    expect([tinta(), capa(), rel(), borde()]).toEqual([0, original, vacio, 0]); // el calado ya está, pero falta su volumen: van juntos
+    await llegue();
+    await llegue();
+    expect([tinta(), capa()]).toEqual([1, calado]);
+    expect(borde()).toBeGreaterThan(0);
+    poner('bordado', '#D4AF37');
+    await llegue();
+    await llegue();
+    expect(tinta()).toBe(1);
+    expect([original, calado]).not.toContain(capa()); // sus hilos
+    poner('vinil', '#C8102E');
+    expect([tinta(), capa()]).toEqual([1, calado]); // ya estaba: el color cambia al momento
+    poner('impreso', null);
     expect([tinta(), capa()]).toEqual([0, original]);
-    expect(a.unTono.mock.calls.length).toBe(1);
+    expect([a.unTono.mock.calls.length, a.relieve.mock.calls, a.bordado.mock.calls]).toEqual([1, [[true]], [[true]]]);
+    // El grabado no lleva color: se marca completo aunque antes haya sido de uno solo.
+    poner('grabado', '#D4AF37');
+    await llegue();
+    expect(a.relieve.mock.calls.at(-1)).toEqual([false]);
+  });
+
+  it('si no se puede calcular el volumen no se queda intentando: lo pide en el siguiente cambio', async () => {
+    const a = { ...arte('F'), relieve: vi.fn(async (): Promise<Dibujo> => { throw new Error('sin memoria'); }) };
+    logos.aplicar(con([['a', a, 'hule']]), null);
+    for (let i = 0; i < 6; i++) await llegue();
+    expect(a.relieve).toHaveBeenCalledTimes(1);
+    expect(dibujo('a').u.uBorde!.value.toArray()[1]).toBe(0);
+    logos.aplicar(con([['a', a, 'hule']]), null);
+    expect(a.relieve).toHaveBeenCalledTimes(2);
   });
 
   it('cambiar el dibujo conserva el lugar; el que lleva el dedo no se mueve', () => {

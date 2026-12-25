@@ -1,9 +1,13 @@
+import type { Dibujo } from '../engine3d/tipos';
 import { bordar } from './bordado';
 import { ErrorDeImagen, preparar } from './preparar';
 import { relieve } from './relieve';
-import { pintarTono } from './tono';
+import { pintarTono, type Tono } from './tono';
 
-export const OPERACIONES = { preparar, relieve, bordar, pintarTono };
+/** La misma operación, que con `tono` se hace sobre el dibujo calado. */
+const calable = <R>(f: (d: Dibujo, medida: [number, number]) => R) => (d: Dibujo, medida: [number, number], tono?: Tono | null) => f(tono ? pintarTono(d, tono) : d, medida);
+
+export const OPERACIONES = { preparar, pintarTono, relieve: calable(relieve), bordar: calable(bordar) };
 export type Operaciones = typeof OPERACIONES;
 
 export interface Pedido { n: number; op: keyof Operaciones; datos: unknown[] }

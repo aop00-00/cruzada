@@ -38,6 +38,27 @@ function inclinacion({ puntadas: p }: Bordado, x0: number, y0: number, x1: numbe
   return { x, y };
 }
 
+/** Qué parte de una franja tiene los hilos en diagonal, ni parados ni acostados. */
+function diagonales({ puntadas: p }: Bordado, x0: number, y0: number, x1: number, y1: number) {
+  const lado = Math.round(p.ancho / 44);
+  let malos = 0, todos = 0;
+  for (let y = Math.round(y0 * p.alto); y + lado < y1 * p.alto; y += 3)
+    for (let x = Math.round(x0 * p.ancho); x + lado < x1 * p.ancho; x += 3) {
+      let xx = 0, yy = 0, xy = 0;
+      for (let j = 0; j < lado; j++)
+        for (let i = 0; i < lado; i++) {
+          const [r, g] = pixel(p, x + i, y + j), a = r / 255 - 0.5, b = g / 255 - 0.5;
+          xx += a * a;
+          yy += b * b;
+          xy += a * b;
+        }
+      const grados = (Math.abs(Math.atan2(2 * xy, xx - yy)) * 90) / Math.PI, parejo = Math.hypot(2 * xy, xx - yy) / (xx + yy + 1e-9);
+      todos++;
+      if (parejo > 0.35 && grados > 25 && grados < 65) malos++;
+    }
+  return malos / todos;
+}
+
 describe('bordado', () => {
   // Placa azul con un círculo rojo pegado a la orilla de abajo y una raya blanca más fina que un hilo.
   const placa: Dibujo = pinta(400, 300, (x, y) => (Math.hypot(x - 200, y - 235) < 42 ? ROJO : y >= 60 && y < 64 && x > 80 && x < 320 ? BLANCO : AZUL));
@@ -91,6 +112,12 @@ describe('bordado', () => {
     const arriba = inclinacion(marco, 0.3, 0.02, 0.7, 0.11), lado = inclinacion(marco, 0.02, 0.3, 0.08, 0.7);
     expect(arriba.x).toBeGreaterThan(2 * arriba.y);
     expect(lado.y).toBeGreaterThan(2 * lado.x);
+  });
+
+  it('donde un trazo se junta con otro, los hilos no quedan atravesados', () => {
+    const te = bordar(pinta(400, 400, (x, y) => (y < 60 || Math.abs(x - 200) < 30 ? ROJO : NADA)), [2, 2]);
+    expect(diagonales(te, 0.425, 0.01, 0.575, 0.2)).toBeLessThan(0.04);
+    expect(diagonales(te, 0.44, 0.25, 0.56, 0.95)).toBeLessThan(0.01);
   });
 
   it('el mismo logo da siempre los mismos hilos', () => {

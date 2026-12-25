@@ -220,13 +220,16 @@ interface Uniformes {
 
 /** Texturas que se piden hasta que una aplicación las usa. */
 interface Extra { promesa: Promise<Texture[]>; listas: Texture[] | null }
-/** `tono`: el dibujo recortado para pintarlo con una sola tinta. */
-type TipoExtra = 'relieve' | 'bordado' | 'tono';
+/** `tono`: el dibujo calado, para hacerlo de un solo color. Los otros se sacan del dibujo completo o de ése. */
+const TIPOS_DE_EXTRA = ['tono', 'relieve', 'bordado', 'relieve calado', 'bordado calado'] as const;
+type TipoExtra = (typeof TIPOS_DE_EXTRA)[number];
 
 /** Lo que hay que bajar o calcular para que un logo se vea completo. */
 function extrasDe({ aplicacion: { tecnica }, colores, arte }: EstiloLogo3D): TipoExtra[] {
-  if (tecnica === 'plano') return arte?.unTono && colores[0] ? ['tono'] : [];
-  return tecnica === 'bordado' ? ['relieve', 'bordado'] : ['relieve'];
+  const calado = !!arte?.unTono && !!colores[0];
+  if (tecnica === 'plano') return calado ? ['tono'] : [];
+  if (!calado || tecnica === 'grabado') return tecnica === 'bordado' ? ['relieve', 'bordado'] : ['relieve'];
+  return tecnica === 'bordado' ? ['relieve calado', 'bordado calado'] : ['relieve calado', 'tono'];
 }
 
 interface LogoVivo {
@@ -410,7 +413,7 @@ export class Logos {
     for (const c of libres.slice(0, Math.max(0, libres.length - DIBUJOS_DE_MAS))) {
       this.dibujos.get(c)!.textura.dispose();
       this.dibujos.delete(c);
-      for (const tipo of ['relieve', 'bordado', 'tono'] as const) {
+      for (const tipo of TIPOS_DE_EXTRA) {
         const x = this.extras.get(`${c}|${tipo}`);
         this.extras.delete(`${c}|${tipo}`);
         x?.promesa.then((ts) => ts.forEach((t) => t.dispose()), () => undefined);
@@ -586,12 +589,7 @@ export class Logos {
       l.malla.visible = conMalla;
       if (conMalla) l.malla.doblar(l, this.superficie, esOriginal(l.pose, l.def));
     }
-    u.uCapa0.value = l.capa;
-    const extras = extrasDe(s);
-    if (extras.includes('tono')) u.uColor0.value.w = 0; // con sus colores mientras se recorta: pintado entero sería una mancha
-    for (const t of extras) this.traer(l, t);
-    // Mientras baja el mapa no hay volumen: con la textura vacía el borde saldría cuadrado.
-    this.ajustarFaltantes(l);
+    this.completar(l);
   }
 
   private zonaBajo(l: LogoVivo): string | null { return this.zonaEn(l.marco.c, l.marco.n); }
@@ -607,6 +605,7 @@ export class Logos {
     return this.piel.zonas[this.piel.ao[this.piel.idx[tri * 3]! * 4 + 1]!] ?? null;
   }
 
+  /** Sin su mapa no hay volumen: con la textura vacía el borde saldría cuadrado. */
   private ajustarFaltantes(l: LogoVivo) {
     const { u } = l;
     const v = l.estilo ? VOLUMEN[l.estilo.aplicacion.tecnica] : VOLUMEN.plano;
@@ -620,15 +619,15 @@ export class Logos {
   private extra(id: string, arte: ArteLogo | null, tipo: TipoExtra): Extra | null {
     const def = this.modelo.logos[id];
     if (!arte && !def) return null;
-    const clave = arte ? `${arte.clave}|${tipo}` : tipo === 'relieve' ? def!.relieve : def!.puntadas;
+    const clave = arte ? `${arte.clave}|${tipo}` : tipo === 'relieve' ? def!.relieve : def!.puntadas, calado = tipo.endsWith('calado');
     const ya = this.extras.get(clave);
     if (ya) return ya;
     const pedir = async (): Promise<Texture[]> => {
       if (!arte) return [await this.pedirTextura(clave)];
       // Nadie más usa estos arreglos: se voltean ahí mismo, sin copiarlos.
-      if (tipo === 'relieve') return [aTextura(voltear(await arte.relieve()), false, this.aniso)];
       if (tipo === 'tono') return [aTextura(voltear(await arte.unTono!()), true, this.aniso)];
-      const { puntadas, color } = await arte.bordado();
+      if (tipo.startsWith('relieve')) return [aTextura(voltear(await arte.relieve(calado)), false, this.aniso)];
+      const { puntadas, color } = await arte.bordado(calado);
       return [aTextura(voltear(puntadas), false, this.aniso), aTextura(voltear(color), true, this.aniso)];
     };
     const x: Extra = { listas: null, promesa: pedir() };
@@ -637,30 +636,41 @@ export class Logos {
     return x;
   }
 
-  private traer(l: LogoVivo, tipo: TipoExtra) {
-    const x = this.extra(l.id, l.arte, tipo);
-    if (!x) return;
-    const poner = ([t, hilos]: Texture[]) => {
-      if (tipo === 'relieve') l.u.uRel.value = t!;
-      else if (tipo === 'bordado') {
-        l.u.uPuntadas.value = t!;
-        if (hilos) l.u.uCapa0.value = hilos;
-      } else {
-        l.u.uCapa0.value = t!;
-        l.u.uColor0.value.w = 1;
-      }
+  /** Le pone las texturas que ya estén, y las demás conforme lleguen. */
+  private completar(l: LogoVivo) {
+    const { u } = l, estilo = l.estilo!, tipos = extrasDe(estilo), extras = tipos.map((t) => this.extra(l.id, l.arte, t));
+    const calado = tipos.some((t) => t === 'tono' || t.endsWith('calado'));
+    const poner = () => {
+      // Calado va todo junto. Mientras, plano y con sus colores: entero y de un solo color sería una mancha.
+      const espera = calado && extras.some((x) => !x?.listas);
+      u.uCapa0.value = l.capa;
+      u.uRel.value = u.uPuntadas.value = this.vacia;
+      if (calado) u.uColor0.value.w = espera ? 0 : 1;
+      if (!espera)
+        extras.forEach((x, i) => {
+          const [t, hilos] = x?.listas ?? [];
+          if (!t) return;
+          if (tipos[i] === 'tono') u.uCapa0.value = t;
+          else if (tipos[i]!.startsWith('relieve')) u.uRel.value = t;
+          else {
+            u.uPuntadas.value = t;
+            if (hilos) u.uCapa0.value = hilos;
+          }
+        });
+      this.ajustarFaltantes(l);
     };
-    if (x.listas) return poner(x.listas);
-    x.promesa.then(
-      (t) => {
-        // Mientras llegaban pudieron quitarlo o ponerle otra aplicación.
-        if (!this.vivo || this.vivos.get(l.id) !== l || !l.estilo || !extrasDe(l.estilo).includes(tipo)) return;
-        poner(t);
-        this.ajustarFaltantes(l);
-        this.pedirCuadro();
-      },
-      () => undefined,
-    );
+    poner();
+    for (const x of extras)
+      if (x && !x.listas)
+        x.promesa.then(
+          () => {
+            // Mientras llegaban pudieron quitarlo o cambiarlo.
+            if (!this.vivo || this.vivos.get(l.id) !== l || l.estilo !== estilo) return;
+            poner();
+            this.pedirCuadro();
+          },
+          () => undefined,
+        );
   }
 }
 

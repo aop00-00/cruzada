@@ -27,7 +27,7 @@ export async function crearArte(clave: string, d: Dibujo, reglas: ReglasDeTamano
   return {
     clave, medida, color, escala: reglas.escala, vista, vistaTono: p.chicoTono ? aUrl(p.chicoTono) : vista, fondo: p.fondo, detalle: color.ancho / medida[0],
     unTono: tono && (() => enTaller('pintarTono', color, tono)),
-    relieve: () => enTaller('relieve', color, medida),
-    bordado: () => enTaller('bordar', color, medida),
+    relieve: (calado) => enTaller('relieve', color, medida, calado ? tono : null),
+    bordado: (calado) => enTaller('bordar', color, medida, calado ? tono : null),
   };
 }

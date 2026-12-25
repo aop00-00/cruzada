@@ -66,11 +66,11 @@ export interface ArteLogo {
   medida: [number, number];
   escala: [number, number];
   color: Dibujo;
-  /** Para pintarlo con una sola tinta: transparente donde debe verse la piel. Null si ya es de un solo color. */
+  /** Calado, para hacerlo de un solo color: transparente donde debe verse la piel. Null si ya es de uno solo. */
   unTono: (() => Promise<Dibujo>) | null;
-  /** Se calculan hasta que una aplicación los necesita. */
-  relieve(): Promise<Dibujo>;
-  bordado(): Promise<{ puntadas: Dibujo; color: Dibujo }>;
+  /** Se calculan hasta que una aplicación los necesita: del dibujo completo, o del calado. */
+  relieve(calado: boolean): Promise<Dibujo>;
+  bordado(calado: boolean): Promise<{ puntadas: Dibujo; color: Dibujo }>;
 }
 
 /** Lugar de un logo: punto sobre la piel, dirección de la que se proyecta, escala y giro en grados (horario visto de frente). */

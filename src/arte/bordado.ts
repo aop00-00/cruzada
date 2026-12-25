@@ -10,6 +10,8 @@ const HILO = 0.037, SEPARACION = 0.031, LARGO = 0.3;
 const FINITO = 0.022;
 /** Un trazo más ancho que esto va de relleno; los angostos van satinados, de orilla a orilla. */
 const ANCHO_SATIN = 0.45;
+/** Qué tan de acuerdo deben estar las orillas (0 a 1) para saber hacia dónde cruza el hilo; si no, cuánto puede girar respecto al anterior. */
+const CLARO = 0.5, GIRO = Math.sin((8 * Math.PI) / 180);
 /** Detalle: píxeles por unidad, tope de píxeles y de lado. */
 const PX_UNIDAD = 290, AREA = 620_000, LADO = 1400;
 /** Los hilos se trazan al doble de tamaño y luego se promedian. */
@@ -263,7 +265,7 @@ class Bordadora {
         sn[p] = k * Math.sin(a);
       }
     const suave = 0.07 * u, C = desenfocar(cs, w, h, suave), S = desenfocar(sn, w, h, suave), G = desenfocar(g, w, h, suave);
-    const angulo = (p: number) => 0.5 * Math.atan2(S[p]!, C[p]!);
+    const angulo = (p: number) => 0.5 * Math.atan2(S[p]!, C[p]!), claro = (p: number) => Math.hypot(C[p]!, S[p]!) / (G[p]! + 1e-6);
     const hecho = new Uint8Array(n);
     for (let p = 0; p < n; p++) hecho[p] = M[p] ? 0 : 1;
     const alcance = 0.55 * u, grueso = Math.max(1, Math.round(sep * 0.72)) / 2;
@@ -272,9 +274,13 @@ class Bordadora {
       return X < 0 || Y < 0 || X >= w || Y >= h ? -1 : Y * w + X;
     };
 
-    /** Cose un hilo que pasa por (x, y) sin salir de K. Devuelve por dónde sigue la columna. */
-    const cose = (x: number, y: number, K: Mascara, tapa: boolean): [number, number, number, number] | null => {
-      const a = angulo(en(x, y)), ex = Math.cos(a), ey = Math.sin(a);
+    /** Un punto por el que pasa el hilo, y el ángulo del hilo de junto (NaN si es el primero). */
+    type Paso = [x: number, y: number, antes: number];
+    /** Cose un hilo que pasa por ahí sin salir de K. Devuelve por dónde sigue la columna, de los dos lados. */
+    const cose = ([x, y, antes]: Paso, K: Mascara, tapa: boolean): [Paso, Paso] | null => {
+      const aqui = en(x, y), a = angulo(aqui), ex = Math.cos(a), ey = Math.sin(a);
+      // Donde se junta con otro trazo, éste termina: el hilo quedaría atravesado, a medio girar. En una punta no gira, y sigue hasta el final.
+      if (!tapa && claro(aqui) < CLARO && !(Math.abs(Math.sin(a - antes)) < GIRO)) return null;
       const largo = (s: number) => {
         let r = 0;
         for (; r < alcance; r += 0.5) {
@@ -312,41 +318,46 @@ class Bordadora {
         (ax - ex * z0 + ox + 0.5) * FINO, (ay - ey * z0 + oy + 0.5) * FINO, (bx + ex * z1 + ox + 0.5) * FINO, (by + ey * z1 + oy + 0.5) * FINO,
         base - (tapa ? 0.007 : 0), Math.min((0.16 * (l0 + l1)) / u, 0.03), this.azar(),
       );
-      return [(ax + bx) / 2, (ay + by) / 2, -ey * sep, ex * sep];
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      return [[mx - ey * sep, my + ex * sep, a], [mx + ey * sep, my - ex * sep, a]];
     };
-    const seguir = (cola: [number, number][], K: Mascara, tapa: boolean) => {
-      for (let i = 0; i < cola.length; i++) {
-        const [x, y] = cola[i]!, p = en(x, y);
+    const seguir = (desde: number, K: Mascara, tapa: boolean) => {
+      const cola: Paso[] = [[desde % w, Math.floor(desde / w), NaN]];
+      for (const paso of cola) {
+        const p = en(paso[0], paso[1]);
         if (p < 0 || hecho[p]) continue;
-        const s = cose(x, y, K, tapa);
-        if (s) cola.push([s[0] + s[2], s[1] + s[3]], [s[0] - s[2], s[1] - s[3]]);
+        const s = cose(paso, K, tapa);
+        if (s) cola.push(...s);
         else hecho[p] = 1;
       }
     };
 
-    // Se empieza donde la dirección es más clara y se avanza hilo junto a hilo.
-    let inicio = -1, nota = -1;
+    // Cada trazo empieza donde su dirección es más clara y avanza hilo junto a hilo. El siguiente, lejos de lo ya cosido.
+    const nota = new Float32Array(n), inicios: number[] = [], R = Math.ceil(1.6 * sep);
     for (let p = 0; p < n; p++) {
-      if (!M[p]) continue;
-      const v = (Math.hypot(C[p]!, S[p]!) / (G[p]! + 1e-6)) * Math.min(D[p]!, 0.1 * u);
-      if (v > nota && esCresta(D, p, w, h)) {
-        nota = v;
-        inicio = p;
-      }
+      if (!M[p] || !esCresta(D, p, w, h)) continue;
+      nota[p] = claro(p) * Math.min(D[p]!, 0.1 * u);
+      inicios.push(p);
     }
-    if (inicio < 0) return;
-    seguir([[inicio % w, Math.floor(inicio / w)]], M, false);
+    inicios.sort((a, b) => nota[b]! - nota[a]!);
+    const libre = (p: number) => {
+      const x = p % w, y = (p - x) / w;
+      for (let Y = Math.max(0, y - R); Y <= Math.min(h - 1, y + R); Y++)
+        for (let X = Math.max(0, x - R); X <= Math.min(w - 1, x + R); X++) if (M[Y * w + X] && hecho[Y * w + X]) return false;
+      return true;
+    };
+    for (const p of inicios) if (libre(p)) seguir(p, M, false);
     // Luego, por debajo, lo que quedó sin cubrir en esquinas y cruces.
     for (let vuelta = 0; vuelta < 14; vuelta++) {
-      const libre = new Uint8Array(n);
-      for (let p = 0; p < n; p++) libre[p] = hecho[p] ? 0 : 1;
+      const falta = new Uint8Array(n);
+      for (let p = 0; p < n; p++) falta[p] = hecho[p] ? 0 : 1;
       const f = cercania(hecho, w, h).d, huecos: number[] = [];
-      for (let p = 0; p < n; p++) if (f[p]! >= 0.3 * sep && libre[p] && esCresta(f, p, w, h)) huecos.push(p);
+      for (let p = 0; p < n; p++) if (f[p]! >= 0.3 * sep && falta[p] && esCresta(f, p, w, h)) huecos.push(p);
       if (!huecos.length) break;
       huecos.sort((a, b) => f[b]! - f[a]!);
-      const K = crecer(libre, w, h, 2.5);
+      const K = crecer(falta, w, h, 2.5);
       for (let p = 0; p < n; p++) K[p] = K[p]! & M[p]!;
-      for (const p of huecos) if (!hecho[p]) seguir([[p % w, Math.floor(p / w)]], K, true);
+      for (const p of huecos) if (!hecho[p]) seguir(p, K, true);
     }
   }
 

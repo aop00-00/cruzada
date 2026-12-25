@@ -27,7 +27,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
 
   const { caja: c, discreta = false, enGuante } = s, alLado = useCajon((x) => x.alLado), revisa = useUI((x) => x.pantalla === 'revisar'), W = innerWidth, H = innerHeight, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
   const barra = caja('[data-barra]'), cajon = caja('[data-cajon]'), lienzo = caja('[data-guante]'), pasos = caja('[data-pasos]');
-  const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enBarra = !enGuante && !pasos && !!barra && cy > barra.top && cy < barra.bottom, enColumna = deColumna && !enLaLista && !enBarra, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
+  const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enBarra = !enGuante && !pasos && !!barra && cy > barra.top && cy < barra.bottom && cx > barra.left, enColumna = deColumna && !enLaLista && !enBarra, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
 
   // Donde cae la frase hay un renglón que dice algo menos urgente: mientras ella ocupa su lugar, se aparta.
   const cede = enColumna || (s.fuera && !enGuante) ? null : enLinea ? 'linea' : enBarra && !SOLO_ARO(s) ? 'barra' : null;
@@ -91,10 +91,10 @@ export function Reflector({ s }: { s: SenalPuesta }) {
     a = { x: cx, y: c.y + c.h + 5 }; de = { x: cx, y: a.y + 13 }; arriba = de.y - 1;
   } else if (enLinea) { // un botón de la lista: la frase cae en el renglón de arriba
     a = { x: cx, y: c.y - 5 }; de = { x: cx, y: a.y - 13 }; arriba = de.y - t.h + 1;
+  } else if (enBarra) { // un botón del dock: la frase toma el lugar del renglón, también en la columna, donde el dock está arriba
+    a = { x: cx, y: c.y - 5 }; de = { x: cx, y: a.y - 14 }; arriba = de.y - t.h + 1;
   } else if (cy < H * 0.3) { // lo de arriba
     a = { x: cx, y: c.y + c.h + 9 }; de = { x: cx, y: a.y + 28 }; arriba = de.y - 1;
-  } else if (enBarra) { // un botón del dock: la frase toma el lugar del renglón
-    a = { x: cx, y: c.y - 5 }; de = { x: cx, y: a.y - 14 }; arriba = de.y - t.h + 1;
   } else { // algo del cajón: la frase va arriba de él, sobre el escenario
     const techo = cajon && cy > cajon.top ? Math.min(cajon.top - 6, c.y - 40) : c.y - 48;
     a = { x: cx, y: c.y - 8 }; de = { x: cx, y: techo }; arriba = techo - t.h + 1;

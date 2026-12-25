@@ -115,7 +115,8 @@ export class Almacen {
     const antes = (await get<Record<string, number>>('sinUso', this.ajustes)) ?? {}, sinUso: Record<string, number> = {};
     for (const id of await keys<string>(this.archivos)) {
       if (enUso.has(id)) continue;
-      const desde = antes[id] ?? ahora;
+      let desde = antes[id] ?? ahora;
+      if (ahora - desde >= GRACIA) desde = Math.max(desde, Date.parse((await this.leerArchivo(id))?.creado ?? '') || 0); // pudo volverse a subir
       if (ahora - desde < GRACIA) sinUso[id] = desde;
       else await quitar(this.archivos, id);
     }

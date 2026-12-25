@@ -35,6 +35,7 @@ export function iniciarNavegacion(pantalla: Pantalla): () => void {
 }
 
 export function irAlEditor() {
+  if (useUI.getState().pantalla === 'editor') return; // dos toques a la misma tarjeta
   history.pushState({ pantalla: 'editor', desdeLista: true } satisfies Paso, '');
   poner('editor');
 }

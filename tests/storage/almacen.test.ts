@@ -53,6 +53,17 @@ describe('almacén del equipo', () => {
     expect(await almacen.leerArchivo(vuelve)).toBeNull();
   });
 
+  it('si un archivo sin uso se vuelve a subir, su día empieza de nuevo', async () => {
+    const dia = (n: number) => new Date(Date.UTC(2027, 0, n)), subir = (n: number) => almacen.guardarArchivo({ tipo: 'image/png', nombre: 'logo', datos: PNG }, dia(n));
+    const id = await subir(1);
+    await almacen.limpiarArchivos(new Set(), +dia(2));
+    await subir(5); // se subió y se quitó sin que nadie revisara en medio
+    await almacen.limpiarArchivos(new Set(), +dia(5) + 60_000);
+    expect(await almacen.leerArchivo(id)).not.toBeNull();
+    await almacen.limpiarArchivos(new Set(), +dia(6));
+    expect(await almacen.leerArchivo(id)).toBeNull();
+  });
+
   it('dice por qué no se pudo guardar, aunque el navegador lo diga sólo en lo que se pidió', async () => {
     const d = crearDiseno(molde, catalogo);
     await almacen.guardarDiseno(d);

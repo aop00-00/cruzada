@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { hexDeColor } from '../../model/catalogo';
 import type { Diseno } from '../../model/diseno';
 import { useUI } from '../../store/ui';
+import { AvisoActualizacion } from '../components/AvisoActualizacion';
 import { Accion, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { MenuDiseno } from '../components/MenuDiseno';
@@ -51,6 +52,7 @@ export function MisDisenos() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-4 pb-3 empty:hidden"><AvisoActualizacion /></div>
         {guardado === 'error' && (
           <p className="mx-auto max-w-md px-6 pb-4 text-center text-sm font-medium text-amber-400">Este equipo no está dejando guardar. Exporta tus diseños para no perderlos al cerrar la app.</p>
         )}

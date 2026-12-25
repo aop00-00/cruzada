@@ -214,6 +214,8 @@ El pellizco para zoom queda para H3.
 - **La app abre en el último diseño, pero «atrás» lleva primero a la lista** y después sale.
 - **La app funciona sin internet desde la primera visita** (`clientsClaim`). Una versión nueva
   se ofrece con un aviso; con «Después» entra sola la próxima vez que se abra.
+- **Si algo no se descarga, hay un botón para volver a intentar** en lugar de la pantalla en
+  blanco: instalada, la app no tiene otra forma de recargarse.
 
 ## Logos y textos propios (diciembre)
 

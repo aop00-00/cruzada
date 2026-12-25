@@ -6,6 +6,7 @@ import { useUI } from '../store/ui';
 import { AvisoActualizacion } from './components/AvisoActualizacion';
 import { AvisoBreve } from './components/AvisoBreve';
 import { Avisos } from './components/Avisos';
+import { NoSePudo, Respaldo } from './components/NoSePudo';
 import { iniciarNavegacion } from './navegacion';
 import { Editor } from './screens/Editor';
 import { MisDisenos } from './screens/MisDisenos';
@@ -14,14 +15,14 @@ import { ContextoServicios, crearServicios, type Servicios } from './servicios';
 const BASE = import.meta.env.BASE_URL;
 const MOLDE_INICIAL = 'agujeta';
 
-type Carga = { estado: 'cargando' } | { estado: 'error'; mensaje: string } | { estado: 'listo'; servicios: Servicios };
+type Carga = { estado: 'cargando' } | { estado: 'error'; error: unknown } | { estado: 'listo'; servicios: Servicios };
 
 export function App() {
   const [carga, setCarga] = useState<Carga>({ estado: 'cargando' });
   const pantalla = useUI((s) => s.pantalla);
 
   useEffect(() => {
-    registrarPWA();
+    registrarPWA((actualizar) => useUI.setState({ actualizar }));
     const alTerminar: (() => void)[] = [];
     let vivo = true;
     (async () => {
@@ -43,7 +44,7 @@ export function App() {
         removeEventListener('pagehide', alCerrar);
       });
       setCarga({ estado: 'listo', servicios });
-    })().catch((e: unknown) => vivo && setCarga({ estado: 'error', mensaje: e instanceof Error ? e.message : String(e) }));
+    })().catch((e: unknown) => vivo && setCarga({ estado: 'error', error: e }));
     return () => {
       vivo = false;
       for (const f of alTerminar) f();
@@ -51,7 +52,7 @@ export function App() {
   }, []);
 
   return (
-    <>
+    <Respaldo>
       {carga.estado === 'listo' ? (
         <ContextoServicios.Provider value={carga.servicios}>
           {/* El editor sigue montado debajo de la lista: así regresar es inmediato y él saca las miniaturas. */}
@@ -61,19 +62,14 @@ export function App() {
           {pantalla === 'disenos' && <MisDisenos />}
         </ContextoServicios.Provider>
       ) : carga.estado === 'error' ? (
-        <div className="grid h-full place-items-center p-8 text-center">
-          <div>
-            <p className="mb-2 text-lg font-semibold">No se pudo abrir el configurador</p>
-            <p className="text-sm text-neutral-400">{carga.mensaje}</p>
-          </div>
-        </div>
+        <NoSePudo titulo="No se pudo abrir el configurador" error={carga.error} />
       ) : (
         <div className="grid h-full place-items-center text-sm tracking-[0.3em] text-neutral-500">CRUZADA</div>
       )}
       <Avisos donde={pantalla === 'editor' ? 'sobre-guante top-14' : undefined}>
-        <AvisoActualizacion />
+        {pantalla === 'editor' && <AvisoActualizacion />}
         <AvisoBreve />
       </Avisos>
-    </>
+    </Respaldo>
   );
 }

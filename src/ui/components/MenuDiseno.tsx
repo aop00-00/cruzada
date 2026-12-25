@@ -51,9 +51,10 @@ export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor =
   if (paso === 'eliminar') {
     return (
       <Hoja titulo={`¿Eliminar «${nombre}»?`} onCerrar={onCerrar}>
-        <p className="mb-4 text-center text-sm text-texto-2">Se borra de este equipo y no se puede recuperar.</p>
+        <p role="alert" className="mb-4 text-center text-sm text-texto-2">Se borra de este equipo y no se puede recuperar.</p>
         <button onClick={hacer(() => biblioteca.eliminar(id).then(() => avisar(`Se eliminó «${nombre}».`)))} className="h-13 w-full rounded-xl bg-red-600 font-semibold text-white">Eliminar</button>
-        <button onClick={onCerrar} className="mt-2 h-13 w-full rounded-xl bg-panel-2 font-semibold">Cancelar</button>
+        {/* El renglón que se tocó ya no está: con teclado o lector de pantalla se sigue desde aquí. */}
+        <button autoFocus onClick={onCerrar} className="mt-2 h-13 w-full rounded-xl bg-panel-2 font-semibold">Cancelar</button>
       </Hoja>
     );
   }

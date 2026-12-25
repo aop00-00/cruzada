@@ -23,6 +23,8 @@ export interface LogoEnVivo {
 interface EstadoUI {
   pantalla: Pantalla;
   aviso: Aviso | null;
+  /** Hay una versión nueva de la app: esto la instala. */
+  actualizar: (() => void) | null;
   /** Se está escribiendo un texto: el elemento que se cambia, o null si es nuevo. */
   escribiendo: { id: string | null } | null;
   /** Se está preparando un logo propio. */
@@ -69,6 +71,7 @@ interface EstadoUI {
 export const useUI = create<EstadoUI>()((set, get) => ({
   pantalla: 'editor',
   aviso: null,
+  actualizar: null,
   escribiendo: null,
   preparando: false,
   vista: 'dorso',

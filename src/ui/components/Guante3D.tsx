@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Visor3D, type EstilosLogos3D, type EstilosZonas3D, type Modelo3D, type PoseLogo } from '../../engine3d';
 import { Gestos } from '../gestos';
+import { NoSePudo } from './NoSePudo';
 
 interface Props {
   modelo: Modelo3D;
@@ -44,7 +45,7 @@ export default function Guante3D(props: Props) {
   const gestos = useRef<Gestos | null>(null);
   const ultimo = useRef(props);
   ultimo.current = props;
-  const [estado, setEstado] = useState<'cargando' | 'listo' | { error: string }>('cargando');
+  const [estado, setEstado] = useState<'cargando' | 'listo' | { error: unknown }>('cargando');
   const [moviendo, setMoviendo] = useState(false);
   const [donde, setDonde] = useState<'libre' | 'arriba' | 'oculto'>('libre');
   const colocada = useRef(false);
@@ -55,7 +56,7 @@ export default function Guante3D(props: Props) {
     let vivo = true;
     let v: Visor3D;
     const alFallar = (e: unknown) => {
-      setEstado({ error: e instanceof Error ? e.message : String(e) });
+      setEstado({ error: e });
       ultimo.current.onVisor(null);
     };
     colocada.current = false;
@@ -203,8 +204,8 @@ export default function Guante3D(props: Props) {
         </button>
       )}
       {!listo && (
-        <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-neutral-300" aria-live="polite">
-          {estado === 'cargando' ? 'Cargando guante…' : `No se pudo mostrar el guante 3D: ${(estado as { error: string }).error}`}
+        <div className="absolute inset-0" aria-live="polite">
+          {typeof estado === 'object' ? <NoSePudo titulo="No se pudo mostrar el guante" error={estado.error} /> : <p className="grid h-full place-items-center text-sm text-neutral-300">Cargando guante…</p>}
         </div>
       )}
     </div>

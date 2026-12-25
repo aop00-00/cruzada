@@ -20,8 +20,8 @@ export interface Ficha {
   datos: DatosFicha;
   /** De izquierda a derecha. */
   vistas: VistaDeFicha[];
-  /** Cada logo visto de cerca, y cuánto mide y dónde está. */
-  logos: Map<string, { foto: Foto | null; ancho: number; alto: number; zona: string | null }>;
+  /** Cada logo visto de cerca, y cuánto mide y dónde está. `espejo`: la foto es del guante izquierdo. */
+  logos: Map<string, { foto: Foto | null; ancho: number; alto: number; zona: string | null; espejo: boolean }>;
   /** Los que no salen en las vistas tal como van. La hoja lo dice. */
   sinDibujo?: string[];
   /** Logo blanco del encabezado. */
@@ -32,7 +32,9 @@ export interface Ficha {
 
 const M = 100, HUECO = 40;
 /** Alto del nombre de cada vista, y de los títulos de la tabla. */
-const TITULO = 96, CABEZA = 122;
+const TITULO = 96, CABEZA = 122, CABEZA_LOGOS = 70;
+/** Lo más alto de un renglón de la tabla de partes, y la letra más chica que se lee sin esfuerzo. */
+const FILA_MAXIMA = 100, LEGIBLE = 26;
 const TINTA = '#101114', GRIS = '#50535a', RAYA = '#d5d7dc', FONDO = '#e3e5e9', TENUE = '#f3f4f6';
 const LETRA = '"Saira Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
@@ -49,12 +51,17 @@ export function componerFicha(plataforma: Plataforma, f: Ficha): Superficie {
 
   const techo = encabezado(x, f, t);
   // De abajo hacia arriba: lo que sobra es para el guante.
-  const pie = notaAlPie(x, datos, t), notas = lasNotas(x, datos.notas, pie, t);
+  const pie = notaAlPie(x, f, t), notas = lasNotas(x, datos.notas, pie, t);
   // Las vistas no crecen más que su ancho: el alto que les sobraría es para que la tabla se lea mejor.
   const n = Math.max(1, f.vistas.length), alGuante = TITULO + 90 + Math.max(...f.vistas.map((v) => (v.foto.alto / v.foto.ancho) * (w / n - 48))), libre = notas - techo - 3 * HUECO - alGuante - CABEZA;
-  const FILA = Math.max(78, Math.min(100, Math.floor(libre / datos.zonas.length))), tabla = CABEZA + datos.zonas.length * FILA, yTabla = notas - HUECO - tabla;
+  let FILA = Math.max(78, Math.min(FILA_MAXIMA, Math.floor(libre / datos.zonas.length)));
+  const altoTabla = () => CABEZA + datos.zonas.length * FILA, wLogos = w - 1480 - HUECO, lista = (minimo: number) => acomodarLogos(x, f, wLogos, altoTabla() - CABEZA_LOGOS, minimo, t);
+  // Con muchos logos la tabla crece, aunque el guante salga un poco más chico: esos renglones se tienen que poder leer.
+  let logos = lista(LEGIBLE);
+  while (!logos && FILA < FILA_MAXIMA) { FILA = Math.min(FILA_MAXIMA, FILA + 5); logos = lista(LEGIBLE); }
+  const tabla = altoTabla(), yTabla = notas - HUECO - tabla;
   lasZonas(x, datos, { x: M, y: yTabla, w: 1480, h: tabla }, FILA, t);
-  losLogos(x, f, { x: M + 1480 + HUECO, y: yTabla, w: w - 1480 - HUECO, h: tabla }, t);
+  losLogos(x, f, { x: M + 1480 + HUECO, y: yTabla, w: wLogos, h: tabla }, logos ?? lista(0)!, t);
   lasVistas(x, f, { x: M, y: techo + HUECO, w, h: yTabla - 2 * HUECO - techo }, t);
   return hoja;
 }
@@ -114,9 +121,10 @@ function encabezado(x: Ctx2D, { datos, marca, fecha }: Ficha, t: Tipo): number {
 }
 
 /** Devuelve dónde empieza. */
-function notaAlPie(x: Ctx2D, { provisional }: DatosFicha, t: Tipo): number {
+function notaAlPie(x: Ctx2D, { datos, logos }: Ficha, t: Tipo): number {
   t(500, 34);
-  const texto = `Los dos guantes van iguales, en espejo: los logos se leen derechos en los dos, y el que va girado se gira al revés en el otro. Las medidas de los logos son ancho × alto, en % del largo del guante. El tono puede cambiar en cada pantalla: el que manda es el nombre del color.${provisional ? ' Nombres de color por confirmar con la carta del proveedor.' : ''}`;
+  const suyos = datos.logos.filter((l) => logos.has(l.id)), si = (hay: boolean, frase: string) => (hay ? ` ${frase}` : '');
+  const texto = `Los dos guantes van iguales, en espejo: los logos se leen derechos en los dos.${si(suyos.some(estaGirado), 'El giro es como se ve en la foto de cada logo; en el otro guante va al revés.')}${si(suyos.length > 0, 'Las medidas de los logos son ancho × alto, en % del largo del guante.')} El tono puede cambiar en cada pantalla: el que manda es el nombre del color.${si(datos.provisional, 'Nombres de color por confirmar con la carta del proveedor.')}`;
   const lineas = enRenglones(x, texto, FICHA.ancho - 2 * M), y = FICHA.alto - 62 - lineas.length * 46;
   x.fillStyle = GRIS;
   lineas.forEach((l, i) => x.fillText(l, M, y + 23 + i * 46));
@@ -200,7 +208,7 @@ function renglon(x: Ctx2D, texto: string, izq: number, y: number, w: number, px:
 
 /* ---------- Logos ---------- */
 
-type Medida = { ancho: number; alto: number; zona: string | null };
+type Medida = Omit<NonNullable<ReturnType<Ficha['logos']['get']>>, 'foto'>;
 interface Renglon { texto: string; color: string; /** Su muestra, antes del texto. */ hex?: string | null }
 
 /** De más a menos espacio: lo mismo, cada vez en menos renglones. */
@@ -214,55 +222,75 @@ const juntar = (...partes: string[]) => partes.filter(Boolean).join('\u00a0· ')
 /** Que no quede un número en un renglón y su unidad en el otro. */
 const pegado = (t: string) => t.replaceAll(' ', '\u00a0');
 /** Letra y forma más apretada con que se intenta, de la mejor a la última. Todos los logos llevan la misma letra. */
-const INTENTOS = [...[36, 34, 32, 30, 28, 26].map((px) => [px, 3] as const), ...[30, 28, 26, 24, 22].map((px) => [px, 4] as const)];
+const INTENTOS = [...[36, 34, 32, 30, 28, 26].map((px) => [px, 3] as const), ...[30, 28, 26, 24, 22, 20, 18].map((px) => [px, 4] as const)];
+/** Lo que se achica la foto de cada logo para que quepa lo que se dice de él. */
+const FOTOS = [1, 0.8, 0.62];
+const estaGirado = (l: LogoDeFicha) => !l.original && Math.round(l.giro) !== 0;
 /** Alto de un renglón, y del nombre, contra el tamaño de la letra. */
 const INTERLINEA = 1.27, NOMBRE = 4;
 
 /** Todo lo que el proveedor necesita de un logo. El tamaño va contra el largo del guante: la app no sabe cuántos centímetros mide el de verdad. */
 function loQueSeDice(l: LogoDeFicha, e: Medida | undefined, { zonas }: DatosFicha) {
-  const { hex } = l.color, z = zonas.find((q) => q.id === e?.zona), por = (v: number) => Math.max(1, Math.round(v * 100)), giro = l.original ? 0 : Math.round(l.giro), rumbo = pegado(`${Math.abs(giro)}° a la ${giro > 0 ? 'derecha' : 'izquierda'}`);
+  const { hex } = l.color, z = zonas.find((q) => q.id === e?.zona), por = (v: number) => Math.max(1, Math.round(v * 100)), giro = e && estaGirado(l) ? Math.round(e.espejo ? -l.giro : l.giro) : 0, falta = 'Falta su tamaño y su lugar', rumbo = pegado(`${Math.abs(giro)}° a la ${giro > 0 ? 'derecha' : 'izquierda'}`);
   return {
     tecnica: l.tecnica, hex, color: hex ? `${l.insumo}: ${l.color.personalizado ? `personalizado ${hex.toUpperCase()}` : l.color.nombre}` : l.color.nombre,
     medida: e ? pegado(`${por(e.ancho)} × ${por(e.alto)} %`) : '',
-    lugar: l.original ? 'Lugar y tamaño estándar' : z ? `Sobre la parte ${z.numero}` : '', lugarCorto: l.original ? 'estándar' : z ? pegado(`parte ${z.numero}`) : '',
+    lugar: l.original ? 'Lugar y tamaño estándar' : !e ? falta : z ? `Sobre la parte ${z.numero}` : '', lugarCorto: l.original ? 'estándar' : !e ? falta : z ? pegado(`parte ${z.numero}`) : '',
     giro: giro ? `Girado ${rumbo}` : '', giroCorto: giro ? rumbo : '',
   };
 }
 
-function losLogos(x: Ctx2D, { datos, logos }: Ficha, m: Marco, t: Tipo) {
+interface Acomodo {
+  /** Alto de cada fila, lado de la foto y radio de la marca. */
+  filas: number[]; lado: number; r: number;
+  partes: { l: LogoDeFicha; foto: Foto | null; /** Dónde empieza su texto. */ a: number; px: number; nombre: string[]; lineas: (Renglon & { partido: string[] })[]; cabeza: number; alto: number }[];
+}
+
+/**
+ * Cómo se reparte la lista en ese alto, con la letra más grande que se pueda y nunca más chica que `minimo`. Todas las filas miden lo mismo si
+ * así cabe todo; si no, cada una lo que necesita. Nada se corta: lo que no cabe a lo ancho, baja. Null si no cabe.
+ */
+function acomodarLogos(x: Ctx2D, { datos, logos }: Ficha, w: number, alto: number, minimo: number, t: Tipo): Acomodo | null {
+  const n = datos.logos.length, pareja = Math.min(310, alto / Math.max(1, n));
+  let ultimo: Acomodo | null = null;
+  for (const [px, formas] of INTENTOS) {
+    if (px < minimo) break;
+    for (const k of FOTOS) {
+      const lado = Math.min(226, (pareja - 16) * k), r = lado < 134 ? 19 : 26;
+      const opciones = datos.logos.map((l) => {
+        const e = logos.get(l.id), a = e?.foto ? lado + 26 : 6, dice = loQueSeDice(l, e, datos);
+        t(700, px + NOMBRE);
+        const nombre = enRenglones(x, l.nombre, w - a - 2 * r - 18), cabeza = Math.max(nombre.length * (px + NOMBRE) * INTERLINEA, 2 * r + 8); // la letra que lo marca es más alta que un renglón
+        t(500, px);
+        return FORMAS.slice(0, formas).map((forma) => {
+          const lineas = forma(dice).filter((q) => q.texto).map((q) => ({ ...q, partido: enRenglones(x, q.texto, w - a - (q.hex ? px * 1.9 : 0)) }));
+          return { l, foto: e?.foto ?? null, a, px, nombre, lineas, cabeza, alto: cabeza + lineas.reduce((s, q) => s + q.partido.length, 0) * px * INTERLINEA };
+        });
+      });
+      const chica = opciones.map((o) => o.reduce((m, q) => (q.alto < m.alto ? q : m))), holgada = opciones.map((o, i) => o.find((q) => q.alto <= pareja - 6) ?? chica[i]!);
+      if (holgada.every((q) => q.alto <= pareja - 6)) return { partes: holgada, filas: holgada.map(() => pareja), lado, r };
+      for (const partes of [holgada, chica]) {
+        const pide = partes.map((q) => Math.max(q.alto + 12, q.foto ? lado + 12 : 0)), sobra = alto - pide.reduce((s, q) => s + q, 0);
+        if (sobra >= 0) return { partes, filas: pide.map((q) => q + sobra / n), lado, r };
+        ultimo = { partes, filas: pide.map((q) => (q * alto) / (alto - sobra)), lado, r };
+      }
+    }
+  }
+  return minimo ? null : ultimo;
+}
+
+function losLogos(x: Ctx2D, { datos }: Ficha, m: Marco, { partes, filas, lado, r }: Acomodo, t: Tipo) {
   t(700, 44);
   x.fillStyle = TINTA;
   x.fillText('Logos y textos', m.x, m.y + 26);
-  const y0 = m.y + 70, n = datos.logos.length;
-  if (!n) {
+  let y = m.y + CABEZA_LOGOS;
+  if (!partes.length) {
     t(500, 36);
     x.fillStyle = GRIS;
-    return x.fillText('Sin logos.', m.x, y0 + 30);
+    return x.fillText('Sin logos.', m.x, y + 30);
   }
-  const fila = Math.min(310, (m.h - 70) / n), lado = Math.min(fila - 16, 226), r = fila < 150 ? 19 : 26, sangria = 2 * r + 18;
-  const partes = datos.logos.map((l) => {
-    const e = logos.get(l.id), a = e?.foto ? m.x + lado + 26 : m.x + 6;
-    return { l, foto: e?.foto ?? null, a, w: m.x + m.w - a, dice: loQueSeDice(l, e, datos) };
-  });
-  /** Los renglones de un logo con esa forma y esa letra, y cuánto miden. Nada se corta: lo que no cabe a lo ancho, baja. */
-  const armar = ({ l, w, dice }: (typeof partes)[number], forma: (typeof FORMAS)[number], px: number) => {
-    t(700, px + NOMBRE);
-    const nombre = enRenglones(x, l.nombre, w - sangria);
-    t(500, px);
-    const lineas = forma(dice).filter((q) => q.texto).map((q) => ({ ...q, hex: q.hex ?? null, partido: enRenglones(x, q.texto, w - (q.hex ? px * 1.9 : 0)) }));
-    const cabeza = Math.max(nombre.length * (px + NOMBRE) * INTERLINEA, 2 * r + 8); // la letra que lo marca es más alta que un renglón
-    return { px, nombre, lineas, cabeza, alto: cabeza + lineas.reduce((s, q) => s + q.partido.length, 0) * px * INTERLINEA };
-  };
-  /** El más holgado que quepa con esa letra. */
-  const caber = (p: (typeof partes)[number], [px, formas]: readonly [number, number]) => { for (const f of FORMAS.slice(0, formas)) { const q = armar(p, f, px); if (q.alto <= fila - 6) return q; } return null; };
-  let armados: ReturnType<typeof armar>[] | null = null;
-  for (const i of INTENTOS) {
-    const q = partes.map((p) => caber(p, i));
-    if (q.every((a) => a !== null)) { armados = q; break; }
-  }
-  armados ??= partes.map((p) => INTENTOS.reduce<ReturnType<typeof armar> | null>((q, i) => q ?? caber(p, i), null) ?? armar(p, FORMAS.at(-1)!, 22));
-  partes.forEach(({ l, foto, a }, i) => {
-    const y = y0 + i * fila, medio = y + fila / 2, { px, nombre, lineas, cabeza, alto } = armados[i]!, zona = datos.zonas.find((z) => z.numero === l.numero);
+  partes.forEach(({ l, foto, a: izq, px, nombre, lineas, cabeza, alto }, i) => {
+    const a = m.x + izq, medio = y + filas[i]! / 2, zona = datos.zonas.find((z) => z.numero === l.numero);
     x.fillStyle = RAYA;
     x.fillRect(m.x, y - 1, m.w, 2);
     if (foto) {
@@ -279,7 +307,7 @@ function losLogos(x: Ctx2D, { datos, logos }: Ficha, m: Marco, t: Tipo) {
     else numero(x, a + r, cy, r - 4, l.numero!, zona?.color.hex ?? null, t);
     x.fillStyle = TINTA;
     t(700, px + NOMBRE);
-    nombre.forEach((s, k) => x.fillText(s, a + sangria, cy + k * deNombre));
+    nombre.forEach((s, k) => x.fillText(s, a + 2 * r + 18, cy + k * deNombre));
     let en = arriba + cabeza + deLinea / 2;
     for (const q of lineas) {
       if (q.hex) muestra(x, a, en - px * 0.46, px * 1.5, px * 0.92, q.hex);
@@ -287,6 +315,7 @@ function losLogos(x: Ctx2D, { datos, logos }: Ficha, m: Marco, t: Tipo) {
       x.fillStyle = q.color;
       for (const s of q.partido) { x.fillText(s, a + (q.hex ? px * 1.9 : 0), en); en += deLinea; }
     }
+    y += filas[i]!;
   });
 }
 

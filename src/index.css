@@ -135,7 +135,7 @@ body {
   .mandar-caja { grid-template: "vista titulo" auto "vista lado" minmax(min-content, 1fr) / minmax(0, 1fr) minmax(20rem, 0.9fr); }
 }
 /* Con el teclado abierto queda muy poco: sólo la nota. */
-@container (max-height: 300px) {
+@container (max-height: 19rem) {
   .mandar-caja[data-escribe] { grid-template: "lado" auto / minmax(0, 1fr); }
   .mandar-caja[data-escribe] :is(.area-titulo, .area-vista) { display: none; }
 }

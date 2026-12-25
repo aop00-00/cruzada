@@ -10,10 +10,13 @@ export const NoSePudo = ({ titulo, error }: { titulo: string; error: unknown }) 
   </div>
 );
 
-/** Para lo que ayuda pero no hace falta (la guía): si truena, se quita y la app sigue. */
-export class SinEstorbar extends Component<{ children: ReactNode }, { mal: boolean }> {
+/** Para lo que ayuda pero no hace falta (la guía): si truena, se quita y la app sigue. Cuando cambia `intento`, se vuelve a probar. */
+export class SinEstorbar extends Component<{ intento: number; children: ReactNode }, { mal: boolean }> {
   override state = { mal: false };
   static getDerivedStateFromError = () => ({ mal: true });
+  override componentDidUpdate(antes: { intento: number }) {
+    if (this.state.mal && antes.intento !== this.props.intento) this.setState({ mal: false });
+  }
   override render() {
     return this.state.mal ? null : this.props.children;
   }

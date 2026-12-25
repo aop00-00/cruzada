@@ -49,9 +49,11 @@ describe('números sobre el guante', () => {
     }
   });
 
-  it('la línea a un logo se queda en su primer trazo', () => {
+  it('la línea a un logo se queda en la orilla de su primer trazo', () => {
     const l = de('l1'), lejos = (q: { x: number; y: number }) => Math.hypot(q.x - l.x, q.y - l.y), trazos = p.logos[0]!.trazos.map((q) => ({ x: FOTO.x + q.x, y: FOTO.y + q.y }));
-    expect(lejos(l.punta!)).toBe(Math.min(...trazos.map(lejos)));
+    const falta = Math.min(...trazos.map(lejos)) - lejos(l.punta!);
+    expect(falta).toBeGreaterThanOrEqual(0);
+    expect(falta).toBeLessThan(14);
   });
 
   it('sabe cuánto se ve de cada parte', () => {
@@ -82,7 +84,7 @@ describe('la hoja', () => {
   const foto = () => { const c = plataformaNode.crearCanvas(TAM.w, TAM.h), x = c.getContext('2d')!; x.fillStyle = '#c8102e'; x.fillRect(100, 100, 400, 1000); return { imagen: c as unknown as CanvasImageSource, ancho: TAM.w, alto: TAM.h }; };
   const ficha = (d: Diseno, vistas = 3): Ficha => {
     const datos = datosDeFicha(d, molde, catalogo);
-    return { datos, vistas: Array.from({ length: vistas }, () => ({ nombre: 'Dorso', guante: 'guante izquierdo', foto: foto(), plano: plano() })), logos: new Map(datos.logos.map((l) => [l.id, { foto: foto(), ancho: 0.2, alto: 0.1, zona: molde.zonas[0]!.id }])), marca: null, fecha: new Date('2026-12-25T18:00:00Z'), letra: 'sans-serif' };
+    return { datos, vistas: Array.from({ length: vistas }, () => ({ nombre: 'Dorso', guante: 'guante izquierdo', foto: foto(), plano: plano() })), logos: new Map(datos.logos.map((l, i) => [l.id, { foto: foto(), ancho: 0.2, alto: 0.1, zona: molde.zonas[0]!.id, espejo: i % 2 === 0 }])), marca: null, fecha: new Date('2026-12-25T18:00:00Z'), letra: 'sans-serif' };
   };
   const lleno = (): Diseno => ({ ...crearDiseno(molde, catalogo, 'Un nombre larguísimo para ver si cabe completo en el encabez'), notas: 'palabra '.repeat(200).slice(0, NOTAS_MAXIMO), elementos: Array.from({ length: 8 }, (_, i) => (i % 2 ? texto(`e${i}`) : imagen(`e${i}`))) });
 
@@ -129,12 +131,33 @@ describe('la hoja', () => {
   it('lo que escribió el cliente va completo, y cada logo dice su medida, su lugar y su giro', () => {
     const largo = 'GUERREROS DE CUERNAVACA, MORELOS', junto = 'CAMPEONATONACIONALDEPESOCOMPLETO';
     for (const cuantos of [2, 5, 8]) {
-      const elementos = Array.from({ length: cuantos }, (_, i) => texto(`e${i}`, { texto: i % 2 ? junto : largo, giro: 20 + i, eje: [0, 0, i % 2 ? 1 : -1] })), d = { ...lleno(), elementos }, todo = loEscrito(ficha(d));
+      const elementos = Array.from({ length: cuantos }, (_, i) => texto(`e${i}`, { texto: i % 2 ? junto : largo, giro: 20 + i })), d = { ...lleno(), elementos }, todo = loEscrito(ficha(d));
       expect(todo.split(largo).length - 1, `${cuantos}`).toBeGreaterThanOrEqual(Math.ceil(cuantos / 2));
       expect(todo.replaceAll(' ', '').split(junto).length - 1, `${cuantos}`).toBe(Math.floor(cuantos / 2));
       expect(todo).not.toContain('…');
       expect(todo.split('20 × 10 %').length - 1).toBe(datosDeFicha(d, molde, catalogo).logos.length);
       for (const i of elementos.keys()) expect(todo).toContain(`${20 + i}° a la ${i % 2 ? 'derecha' : 'izquierda'}`);
+    }
+  });
+
+  it('con todos los logos que se pueden y sus nombres largos, ningún renglón toca al de arriba', () => {
+    for (const nombre of ['WhatsApp Image 2026-12-25 at 5.30.21 PM (1)', 'corto']) {
+      const elementos = Array.from({ length: 8 }, (_, i) => ({ ...(i % 2 ? texto(`e${i}`, { texto: 'GUERREROS DE CUERNAVACA, MORELOS', colorId: 'custom:#12AB34' }) : imagen(`e${i}`, { nombre: `${nombre} ${i}` })), giro: 10 + i })), f = ficha({ ...lleno(), elementos }, 3);
+      const cuadros: { y: number; r: number }[] = [], renglones: { t: string; y: number; px: number }[] = [];
+      componerFicha({ ...plataformaNode, crearCanvas: (w, h) => {
+        const c = plataformaNode.crearCanvas(w, h), x = c.getContext('2d')!, g = x.fillText.bind(x);
+        x.fillText = (t: string, a: number, y: number) => {
+          const px = Number(/(\d+)px/.exec(x.font)![1]);
+          if (a >= 1620) { if (x.textAlign === 'center') cuadros.push({ y, r: px / 1.32 }); else renglones.push({ t, y, px }); }
+          g(t, a, y);
+        };
+        return c;
+      } }, f);
+      const desde = renglones.find((o) => o.t === 'Logos y textos')!.y + 20, lista = renglones.filter((q) => q.y > desde && q.px < 42);
+      expect(lista.length).toBeGreaterThan(20);
+      for (const [i, q] of lista.entries()) if (i && q.y > lista[i - 1]!.y) expect(q.y - lista[i - 1]!.y, `«${lista[i - 1]!.t}» y «${q.t}»`).toBeGreaterThan(q.px * 1.1);
+      // Tampoco la letra que marca a un logo tapa el último renglón del anterior.
+      for (const c of cuadros.filter((q) => q.y > desde)) for (const q of lista) if (q.y < c.y - c.r) expect(c.y - q.y, q.t).toBeGreaterThan(c.r + q.px * 0.4);
     }
   });
 

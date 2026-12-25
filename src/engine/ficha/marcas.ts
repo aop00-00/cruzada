@@ -20,6 +20,8 @@ export interface Marca {
 const AIRE = 5;
 /** Lo más chico que se numera, como parte de la silueta: menos es una orilla que se ve mejor desde otro lado. */
 const SE_VE = 0.003;
+/** Cuánto antes del primer trazo de un logo se detiene su línea. */
+const ORILLA = 13;
 /** Cada cuántos px se prueba un lugar afuera del guante. */
 const PASO = 13;
 
@@ -49,12 +51,14 @@ export const seNumera = (parte: number) => parte >= SE_VE;
 export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; logos: ReadonlySet<string> }, foto: Marco, tam: { w: number; h: number }, celda: Marco, r: number): Marca[] {
   const { ancho, alto, cuadros, zonas } = plano, cx = foto.w / ancho, cy = foto.h / alto, k = foto.w / tam.w;
   const aHoja = (p: Punto): Punto => ({ x: foto.x + p.x * k, y: foto.y + p.y * k });
-  const cuadro = (x: number, y: number) => { // qué hay en ese punto de la hoja
+  const cuadro = (x: number, y: number, de = cuadros) => { // qué hay en ese punto de la hoja
     const i = Math.floor((x - foto.x) / cx), j = Math.floor((y - foto.y) / cy);
-    return i < 0 || j < 0 || i >= ancho || j >= alto ? 0 : cuadros[j * ancho + i]!;
+    return i < 0 || j < 0 || i >= ancho || j >= alto ? 0 : de[j * ancho + i]!;
   };
-  const cajas = plano.logos.map((l) => ensanchar(l.esquinas.map(aHoja), 8)), enLogo = (x: number, y: number) => cajas.some((c) => dentro(c, x, y));
+  const cajas = plano.logos.map((l) => ensanchar(l.esquinas.map(aHoja), 8)), enLogo = (x: number, y: number) => cajas.some((c) => dentro(c, x, y)) || !!(plano.impreso && cuadro(x, y, plano.impreso));
   const alrededor = (f: number) => Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8) * f, Math.sin((i * Math.PI) / 8) * f] as const);
+  /** Las letras van en un cuadro: su esquina llega más lejos que un círculo. */
+  const orilla = (m: { de: Marca['de'] }) => (m.de === 'logo' ? 1.42 * (r + 4) : r);
   const disco = [[0, 0] as const, ...alrededor(r + AIRE), ...alrededor((r + AIRE) * 0.55)];
 
   /* ---------- A qué apunta cada una ---------- */
@@ -95,15 +99,15 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
       if (o.id === m.id && o.de === m.de) continue;
       const d = Math.hypot(o.x - l.x, o.y - l.y);
       if (d < 2 * r + 12) return Infinity;
-      if (seg(o, l, m.punta) < r + 7) c += 700;
+      if (seg(o, l, m.punta) < orilla(o) + 7) c += 700;
       if (o.punta) {
         if (seg(o.punta, l, m.punta) < 16) c += 300;
-        if (seg(l, o, o.punta) < r + 7) c += 700;
+        if (seg(l, o, o.punta) < orilla(m) + 7) c += 700;
         if (seCruzan(l, m.punta, o, o.punta)) c += 500;
       }
       if (c >= tope) return c;
     }
-    for (const o of faltan) if (o !== m && Math.hypot(o.punta.x - l.x, o.punta.y - l.y) < r + 12) return Infinity;
+    for (const o of faltan) if (o !== m && Math.hypot(o.punta.x - l.x, o.punta.y - l.y) < orilla(m) + 12) return Infinity;
     // Que la línea no pase encima de otro logo.
     const pasos = Math.ceil(largo / 24);
     for (let i = 1; i < pasos; i++) if (cajas.some((q, n) => plano.logos[n]!.id !== m.id && dentro(q, l.x + ((m.punta.x - l.x) * i) / pasos, l.y + ((m.punta.y - l.y) * i) / pasos))) c += 70;
@@ -125,10 +129,14 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
       const l = acomodar(m);
       if (l) fuera.push({ id: m.id, de: m.de, x: l.x, y: l.y, punta: m.punta });
     }
-  // La línea hacia un dibujo no lo cruza: se queda en el primer trazo que encuentra.
+  // La línea hacia un dibujo no lo cruza: se queda en la orilla del primer trazo al que llega sin tocar otra marca. El punto no le tapa ni una letra.
   for (const f of fuera) {
     const suyos = f.de === 'logo' ? plano.logos.find((l) => l.id === f.id) : plano.dibujos.find((d) => d.zona === f.id), trazos = (suyos?.trazos ?? []).map(aHoja).filter((p) => cuadro(p.x, p.y)), lejos = (p: Punto) => Math.hypot(p.x - f.x, p.y - f.y);
-    if (trazos.length) f.punta = trazos.reduce((m, p) => (lejos(p) < lejos(m) ? p : m));
+    const otras = [...puestas, ...fuera].filter((o) => o !== f), libre = (p: Punto) => otras.every((o) => seg(o, f, p) >= orilla(o) + 7 && !(o.punta && seCruzan(f, p, o, o.punta)));
+    trazos.sort((a, b) => lejos(a) - lejos(b));
+    if (!trazos.length) continue;
+    const p = trazos.find(libre) ?? (libre(f.punta!) ? f.punta! : trazos[0]!), antes = Math.max(0, Math.min(ORILLA, lejos(p) - r - 14)) / lejos(p);
+    f.punta = { x: p.x + (f.x - p.x) * antes, y: p.y + (f.y - p.y) * antes };
   }
   return [...puestas, ...fuera];
 }

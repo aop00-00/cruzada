@@ -18,6 +18,7 @@ import { Panel } from '../components/Paneles';
 import { PantallaCompleta } from '../components/PantallaCompleta';
 import { PRINCIPAL } from '../components/Piezas';
 import { useSacarFotos, useSeguirGuante } from '../guante';
+import { useGuia } from '../guia/estado';
 import { Guia } from '../guia/Guia';
 import { ampliar } from '../navegacion';
 import { cambioLienzo, posturaPlana, useMarcarVistas, usePostura } from '../postura';
@@ -34,7 +35,7 @@ const ANCHA = matchMedia('(orientation: landscape) and (max-height: 500px), (min
 /** Toda la app: un solo guante, siempre montado, y los controles de la pantalla en la que se está. */
 export function Escena() {
   const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla, completa, setMandando } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
-  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [toques, setToques] = useState(0);
+  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), encendida = useGuia((s) => s.encendida), [toques, setToques] = useState(0);
   const raiz = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), m = useMedidas(raiz, barra, `${conGuante} ${alLado}`), lienzo = useLienzo(m, alLado, completa);
   useMarcarVistas();
   useSeguirGuante(e);
@@ -123,7 +124,7 @@ export function Escena() {
           {conGuante && !completa && <AvisoActualizacion />}
           {!completa && <AvisoBreve />}
         </Avisos>
-        <SinEstorbar><Guia e={e} /></SinEstorbar>
+        <SinEstorbar intento={encendida}><Guia e={e} /></SinEstorbar>
       </div>
     </LazyMotion>
   );

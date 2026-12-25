@@ -36,10 +36,10 @@ interface PiezaViva extends MaterialPieza {
 }
 
 /**
- * Qué fotografiar: un lado del guante, completo, o un logo de frente. `alto` en px. `suelto`: sólo el guante, sin su sombra en el piso, y además
+ * Qué fotografiar: un lado del guante, completo, o un logo de frente, en el guante que se diga o en el que mejor se ve. `alto` en px. `suelto`: sólo el guante, sin su sombra en el piso, y además
  * dónde quedó cada cosa. `aire`: con espacio alrededor, para que la sombra salga completa.
  */
-export type Toma = { vista: Vista3D; alto: number; suelto?: boolean; aire?: boolean } | { logo: string; alto: number };
+export type Toma = { vista: Vista3D; alto: number; suelto?: boolean; aire?: boolean } | { logo: string; alto: number; guante?: 'derecho' | 'izquierdo' };
 export interface Retrato {
   lienzo: HTMLCanvasElement;
   plano: Plano | null;
@@ -619,7 +619,7 @@ export class Visor3D {
         this.tam = { w: Math.round((alto * (this.anchoVisible() + (toma.aire ? 2.4 : 0))) / ALTO), h: alto };
       } else {
         this.tam = { w: alto, h: alto };
-        this.estado = this.deCerca(toma.logo);
+        this.estado = this.deCerca(toma.logo, toma.guante);
       }
       const suelto = 'suelto' in toma && !!toma.suelto;
       this.conPiso(!suelto && !('logo' in toma));
@@ -666,8 +666,8 @@ export class Visor3D {
   }
 
   /** La cámara de frente a un logo, con algo del guante alrededor para que se vea dónde va. */
-  private deCerca(id: string): Camara3D {
-    const { eje, centro, escala } = this.logos!.pose(id)!, { medida } = this.logos!.def(id)!, { guante, giro, alto } = haciaElLogo(eje);
+  private deCerca(id: string, en?: 'derecho' | 'izquierdo'): Camara3D {
+    const { eje, centro, escala } = this.logos!.pose(id)!, { medida } = this.logos!.def(id)!, { guante, giro, alto } = haciaElLogo(eje, en);
     const grupo = guante === 'derecho' ? this.der : this.izq, cabe = Math.max(CERCANO, (Math.max(...medida) * escala) / 0.7);
     this.estado = { giro, inclinacion: Math.max(-35, Math.min(75, alto)), zoom: ALTO / cabe, mx: 0, my: 0, foco: guante === 'derecho' ? 1 : -1, sep: 13 };
     for (let i = 0; i < 3; i++) { // de cerca la perspectiva pesa: se apunta, se mide y se corrige
@@ -679,7 +679,7 @@ export class Visor3D {
   }
 
   /** Un lado del guante que enseña un logo de frente, para cuando ninguno del molde lo hace. */
-  vistaHacia(id: string, estilos: EstilosLogos3D): Vista3D | null {
+  vistaHacia(id: string, estilos: EstilosLogos3D): (Vista3D & { guante: 'derecho' | 'izquierdo' }) | null {
     const eje = estilos[id]?.pose.eje;
     if (!eje) return null;
     const { guante, giro, alto } = haciaElLogo(eje);
@@ -990,8 +990,8 @@ function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, 
 }
 
 /** Qué guante enseña un logo de frente y cuánto hay que girarlo e inclinarlo, en grados. */
-function haciaElLogo([nx, ny, nz]: Vec3): { guante: 'derecho' | 'izquierdo'; giro: number; alto: number } {
-  const guante = nz >= 0 ? 'derecho' : 'izquierdo';
+function haciaElLogo([nx, ny, nz]: Vec3, en?: 'derecho' | 'izquierdo'): { guante: 'derecho' | 'izquierdo'; giro: number; alto: number } {
+  const guante = en ?? (nz >= 0 ? 'derecho' : 'izquierdo');
   return {
     guante, alto: Math.asin(Math.max(-1, Math.min(1, ny))) / RAD,
     giro: normalizarGiro(guante === 'derecho' ? -Math.atan2(nx, nz) / RAD : -Math.atan2(-nx, nz) / RAD - 180),

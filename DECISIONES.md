@@ -345,9 +345,10 @@ apartan.
 - **El tamaño de cada logo va en % del largo del guante.** La app no sabe cuántos centímetros mide el
   guante real. Con ese dato se puede cambiar a centímetros.
 - **Lo que escribió el cliente nunca se corta:** si no cabe, baja a otro renglón o la letra se hace un poco más
-  chica. Cada logo dice siempre técnica, color, medida, lugar y giro.
-- **El giro se dice como se ve en la foto.** El dorso se enseña en el guante izquierdo, que es un espejo; en el otro
-  guante va al revés, y la hoja lo aclara.
+  chica. Con muchos logos la tabla crece y el guante sale un poco más chico. Cada logo dice técnica, color, medida, lugar
+  y giro; sin 3D la medida y el lugar no se saben, y la hoja dice que faltan.
+- **El giro se dice como se ve en la foto de cerca de cada logo,** que se toma en el mismo guante donde lo señala su
+  letra. Un guante es el espejo del otro: ahí va al revés, y la hoja lo aclara.
 - **La hoja dice que los dos guantes van iguales, en espejo,** con los logos derechos. Es lo que la app
   enseña; falta que Iván lo confirme.
 - **Los nombres de color son provisionales** hasta tener la carta del proveedor, y la hoja lo dice.

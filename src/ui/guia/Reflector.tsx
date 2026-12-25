@@ -18,6 +18,8 @@ type P = { x: number; y: number };
 const SOMBRA: Partial<Record<SenalPuesta['id'], number>> = { zona: 0.22, girar: 0.22, mover: 0.22, logo: 0.26, color: 0.26, acabado: 0.26, aplicacion: 0.26, empezar: 0.22 };
 /** Lugar en el renglón de la barra, en px: con menos de `ANGOSTO` la frase va sin decir de qué habla, y con menos de `MUY_ANGOSTO` queda sólo el aro. */
 const ANGOSTO = 200, MUY_ANGOSTO = 150;
+/** Lo más que mide de alto la frase: dos renglones y de qué habla. */
+const ALTO = 70;
 /** Éstas sólo llevan el aro: lo señalado ya dice qué hace, y no hay dónde poner la frase sin tapar algo. */
 const SOLO_ARO = (s: SenalPuesta) => s.id === 'listo' || (s.id === 'sigue' && !s.enGuante);
 
@@ -27,8 +29,13 @@ const SOLO_ARO = (s: SenalPuesta) => s.id === 'listo' || (s.id === 'sigue' && !s
  * controles en su columna, lo del panel lleva la frase a un lado, sobre el escenario; lo demás, en su mismo renglón de siempre.
  */
 export function Reflector({ s }: { s: SenalPuesta }) {
-  const tarjeta = useRef<HTMLDivElement>(null), [t, setT] = useState({ w: 240, h: 44 });
-  useLayoutEffect(() => { const r = tarjeta.current; if (r && (r.offsetWidth !== t.w || r.offsetHeight !== t.h)) setT({ w: r.offsetWidth, h: r.offsetHeight }); });
+  const tarjeta = useRef<HTMLDivElement>(null), [t, setT] = useState({ w: 240, h: 44 }), medida = useRef({ s, veces: 0 });
+  useLayoutEffect(() => {
+    const r = tarjeta.current;
+    if (medida.current.s !== s) medida.current = { s, veces: 0 };
+    // Con tope: donde cae la frase depende de lo que mide, y lo que mide, de dónde cae.
+    if (r && (r.offsetWidth !== t.w || r.offsetHeight !== t.h) && medida.current.veces++ < 5) setT({ w: r.offsetWidth, h: r.offsetHeight });
+  });
 
   const { caja: c, discreta = false, enGuante } = s, alLado = useCajon((x) => x.alLado), revisa = useUI((x) => x.pantalla === 'revisar'), W = innerWidth, H = innerHeight, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
   const barra = caja('[data-barra]'), cajon = caja('[data-cajon]'), lienzo = caja('[data-guante]'), pasos = caja('[data-pasos]'), ampliar = caja('[data-ampliar]');
@@ -74,8 +81,8 @@ export function Reflector({ s }: { s: SenalPuesta }) {
         </Tour>
       );
     }
-    // La frase va hacia donde haya más lugar, a un lado de lo que se señala.
-    const arrastra = s.gesto === 'arrastrar', aire = arrastra ? 62 : 20, largo = discreta ? 28 : 40, abajo = l.bottom - cy > aire + largo + t.h + 12;
+    // La frase va abajo de lo que se señala si ahí cabe o hay más lugar. Se decide con lo más que puede medir, no con lo que mide: si no, brincaría de un lado al otro.
+    const arrastra = s.gesto === 'arrastrar', aire = arrastra ? 62 : 20, largo = discreta ? 28 : 40, abajo = l.bottom - cy > Math.min(aire + largo + ALTO + 12, l.height / 2);
     const punta = { x: cx, y: cy + (abajo ? aire : -aire) }, cola = { x: entre(cx, 34, orilla - 34), y: punta.y + (abajo ? largo : -largo) }, r = arrastra ? 190 : 170;
     return (
       <Tour luz={{ x: cx, y: cy, rx: r, ry: r }} sombra={sombra} aro={null}>

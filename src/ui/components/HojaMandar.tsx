@@ -56,7 +56,7 @@ export function HojaMandar({ e: { ruta, diseno, vistas, servicios }, onCerrar }:
           <Redondo etiqueta="Cerrar" onClick={() => dialogo.ref.current?.close()}><X size={24} strokeWidth={2} /></Redondo>
         </header>
         <Vista ficha={ficha} nombre={nombre} completa={cual === COMPLETA} escribe={escribe} />
-        <div className="area-lado flex min-h-0 flex-col justify-end">
+        <div className="area-lado flex flex-col justify-end">
           <div role="radiogroup" aria-label="Qué mandar" className="sin-scrollbar flex shrink-0 gap-1.5 overflow-x-auto px-4 py-1.5">
             {opciones.map((o) => <button key={o.id} type="button" role="radio" aria-checked={o.id === cual} onClick={() => setCual(o.id)} className="h-11 shrink-0 rounded-full bg-panel-2 px-4 text-[15px] font-medium active:bg-white/20 aria-checked:bg-white aria-checked:font-semibold aria-checked:text-tinta">{o.nombre}</button>)}
           </div>
@@ -119,7 +119,7 @@ function Vista({ ficha: { hoja, lista: alDia, parte, falla }, nombre, completa, 
         )}
       </div>
       {cerca && lupa}
-      {hoja && !alDia && <span role="status" className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto flex w-fit items-center gap-2 rounded-full bg-tinta px-4 py-2.5 text-[15px] font-medium">{falla ? 'No se pudo actualizar' : <><LoaderCircle size={18} className="animate-spin" aria-hidden />Actualizando…</>}</span>}
+      {hoja && !alDia && <span role={falla ? 'alert' : 'status'} className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto flex w-fit items-center gap-2 rounded-full bg-tinta px-4 py-2.5 text-[15px] font-medium">{falla ? 'No se pudo actualizar' : <><LoaderCircle size={18} className="animate-spin" aria-hidden />Actualizando…</>}</span>}
       </div>
     </div>
   );

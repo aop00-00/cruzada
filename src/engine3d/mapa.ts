@@ -51,6 +51,8 @@ const AIRE = [28, 16, 6, 0];
 const HONDO = 3;
 /** Si el rayo pega en la piel más lejos que esto de donde se esperaba, algo lo tapa. En unidades del guante. */
 const CERCA = 0.6;
+/** Lo que puede fallar un punto de un dibujo al llevarlo a la piel, como parte de su tamaño. */
+const FALLA = 0.05;
 /** Holgura para el dedo alrededor de un dibujo chico, en px. */
 const HOLGURA = 9;
 /** Cuadros por lado con que se lee el dibujo de una capa. */
@@ -174,7 +176,9 @@ export class MapaDeZonas {
       const g = [v.izq, v.der].find((q) => q.visible && this.mira(q, logos.marco(id)!.c, logos.marco(id)!.n)), def = logos.def(id)!, { escala } = logos.pose(id)!;
       if (!g) return null;
       const en = logos.enPiel(id, (x - 0.5) * def.medida[0] * escala * (g === v.izq ? -1 : 1), (y - 0.5) * def.medida[1] * escala), p = v.aPantalla(g, en), da = v.golpePiel(p.x, p.y);
-      return da?.grupo === g && Math.hypot(da.punto[0] - en[0], da.punto[1] - en[1], da.punto[2] - en[2]) < CERCA ? { ...p, piel: logos.zonaDe(da.tri) } : null; // un logo que da la vuelta tiene partes que no se ven
+      if (da?.grupo !== g) return null;
+      const ahi = logos.enDibujo(id, da.punto, da.normal, g === v.izq); // donde la piel se dobla, ese lugar del dibujo puede no existir
+      return ahi && Math.abs(ahi.u - x) < FALLA && Math.abs(ahi.v - y) < FALLA && Math.hypot(da.punto[0] - en[0], da.punto[1] - en[1], da.punto[2] - en[2]) < CERCA ? { ...p, piel: logos.zonaDe(da.tri) } : null; // un logo que da la vuelta tiene partes que no se ven
     };
     // Un logo puede asomar sobre otra parte, como el pulgar: se señala donde está casi todo.
     const trazosEn = (id: string, capa?: number) => {

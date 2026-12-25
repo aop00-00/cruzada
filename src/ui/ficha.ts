@@ -66,9 +66,10 @@ async function fotografiar(s: Servicios, d: Diseno, avanzar: (parte: number) => 
   };
   const listo = async () => { avanzar(++hechos / pasos); await espera(0); };
 
-  const vistas: Fotos['vistas'] = [], cerca: Fotos['logos'] = new Map();
+  const vistas: Fotos['vistas'] = [], cerca: Fotos['logos'] = new Map(), guantes = new Map<string, 'izquierdo' | 'derecho'>();
   const agregar = async (v: (typeof modelo.vistas)[number]) => {
     const r = await tomar({ vista: v, alto: ALTO_VISTA, suelto: true });
+    if (v.guante !== 'par') guantes.set(v.id, v.guante);
     vistas.push({ id: v.id, nombre: v.nombre, guante: `guante ${v.guante}`, foto: enFoto(r.lienzo), plano: r.plano! });
   };
   try {
@@ -90,7 +91,9 @@ async function fotografiar(s: Servicios, d: Diseno, avanzar: (parte: number) => 
       if (mejor) await agregar(mejor.v);
     }
     for (const id of todos) {
-      cerca.set(id, { foto: enFoto((await tomar({ logo: id, alto: LADO_LOGO })).lienzo), ...visor.sobreElGuante(id, logos)! });
+      // De cerca, en el mismo guante donde lo señala la hoja: en el otro se ve girado al revés.
+      const guante = guantes.get(vistas.find((v) => v.plano.logos.some((l) => l.id === id))?.id ?? '') ?? visor.vistaHacia(id, logos)!.guante;
+      cerca.set(id, { foto: enFoto((await tomar({ logo: id, alto: LADO_LOGO, guante })).lienzo), ...visor.sobreElGuante(id, logos)!, espejo: guante === 'izquierdo' });
       await listo();
     }
     return { vistas, logos: cerca, marca: await leerMarca(s), sinDibujo, plana: false };
@@ -116,7 +119,8 @@ async function unaVista(s: Servicios, d: Diseno, id: string, sigue: () => boolea
 
 /** Sin 3D: los lados del guante plano. Ahí los logos van impresos en su lugar de siempre. */
 async function enPlano(s: Servicios, d: Diseno, avanzar: (parte: number) => void, sigue: () => boolean): Promise<Fotos> {
-  const { molde, catalogo, urlMolde } = s, { crearRenderizador, plataformaNavegador } = await import('../engine'), estilos = resolverEstilos(d, molde, catalogo), vistas: Fotos['vistas'] = [];
+  const { molde, catalogo, urlMolde } = s, { crearRenderizador, plataformaNavegador, rutaCapa } = await import('../engine'), estilos = resolverEstilos(d, molde, catalogo), vistas: Fotos['vistas'] = [];
+  const enLogo = new Set(Object.values(molde.modelo3d?.logos ?? {}).flatMap((l) => l.capas.flatMap((c) => c.zona ?? [])));
   try {
     for (const [i, v] of molde.vistas.entries()) {
       if (!sigue()) throw new Cancelado();
@@ -127,12 +131,15 @@ async function enPlano(s: Servicios, d: Diseno, avanzar: (parte: number) => void
       lienzo.height = r.alto;
       lienzo.getContext('2d')!.drawImage(r.render(estilos) as HTMLCanvasElement, 0, 0);
       const ancho = 220, alto = Math.round((ancho * r.alto) / r.ancho), cuadros = new Uint8Array(ancho * alto);
+      const fijo = await plataformaNavegador.cargarImagen(rutaCapa(urlMolde, v.id, 'fixed', 'preview')), impreso = conTinta(fijo, ancho, alto);
+      plataformaNavegador.liberarImagen?.(fijo);
       for (let y = 0; y < alto; y++)
         for (let x = 0; x < ancho; x++) {
           const n = r.mapa.indice[Math.floor(((y + 0.5) * r.alto) / alto) * r.ancho + Math.floor(((x + 0.5) * r.ancho) / ancho)]!;
-          cuadros[y * ancho + x] = n && n + 1;
+          cuadros[y * ancho + x] = n ? n + 1 : impreso[y * ancho + x]!; // los logos impresos no son de ninguna zona, pero son guante
+          if (n && enLogo.has(r.mapa.zonas[n - 1]!)) impreso[y * ancho + x] = 1;
         }
-      vistas.push({ id: v.id, nombre: v.nombre, guante: '', foto: enFoto(lienzo), plano: { ancho, alto, cuadros, zonas: r.mapa.zonas, logos: [], dibujos: [] } });
+      vistas.push({ id: v.id, nombre: v.nombre, guante: '', foto: enFoto(lienzo), plano: { ancho, alto, cuadros, zonas: r.mapa.zonas, impreso, logos: [], dibujos: [] } });
       r.liberar();
       avanzar((i + 1) / (molde.vistas.length + 1));
     }
@@ -143,6 +150,18 @@ async function enPlano(s: Servicios, d: Diseno, avanzar: (parte: number) => void
   // Los logos de este guante van pintados en su lugar de siempre: los del cliente, y los que se movieron o van de otra forma, no salen.
   const m = molde.modelo3d, original = (l: LogoDeFicha) => !l.propio && l.original && d.logos[l.id]?.aplicacionId === m?.logos[l.id]?.aplicacion;
   return { vistas, logos: new Map(), marca: await leerMarca(s), sinDibujo: datosDeFicha(d, molde, catalogo).logos.filter((l) => !original(l)), plana: true };
+}
+
+/** En qué cuadros de una cuadrícula tiene dibujo una imagen. */
+function conTinta(imagen: CanvasImageSource, ancho: number, alto: number): Uint8Array {
+  const c = document.createElement('canvas');
+  c.width = ancho;
+  c.height = alto;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(imagen, 0, 0, ancho, alto);
+  const { data } = x.getImageData(0, 0, ancho, alto);
+  soltar(c);
+  return Uint8Array.from({ length: ancho * alto }, (_, i) => +(data[i * 4 + 3]! > 128));
 }
 
 const enFoto = (imagen: HTMLCanvasElement): Foto => ({ imagen, ancho: imagen.width, alto: imagen.height });

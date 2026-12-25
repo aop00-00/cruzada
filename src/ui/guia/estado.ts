@@ -15,6 +15,8 @@ interface EstadoGuia {
   cerradas: number;
   /** Se acaba de apagar: enseña un momento dónde se vuelve a prender. */
   despedida: boolean;
+  /** Cuántas veces se ha tocado «Guíame». */
+  encendida: number;
   /** La zona que se está señalando sobre el guante. */
   senalada: string | null;
 }
@@ -29,7 +31,7 @@ function leer(): Pick<EstadoGuia, 'activa' | 'sabe'> {
   }
 }
 
-export const useGuia = create<EstadoGuia>()(() => ({ ...leer(), pausa: false, cerradas: 0, despedida: false, senalada: null }));
+export const useGuia = create<EstadoGuia>()(() => ({ ...leer(), pausa: false, cerradas: 0, despedida: false, encendida: 0, senalada: null }));
 useGuia.subscribe(({ activa, sabe }, a) => {
   if (activa !== a.activa || sabe !== a.sabe) try { localStorage.setItem(LLAVE, JSON.stringify({ activa, sabe })); } catch { /* sin permiso para guardar */ }
 });
@@ -42,4 +44,4 @@ export const cerrarSenal = (id: string) => useGuia.setState((s) => (s.cerradas
   : { cerradas: 1, pausa: true, sabe: esLeccion(id) && !s.sabe.includes(id) ? [...s.sabe, id] : s.sabe }));
 
 /** «Guíame»: vuelve a empezar desde lo que se tiene enfrente. */
-export const encenderGuia = () => useGuia.setState({ activa: true, sabe: [], pausa: false, cerradas: 0, despedida: false });
+export const encenderGuia = () => useGuia.setState((s) => ({ activa: true, sabe: [], pausa: false, cerradas: 0, despedida: false, encendida: s.encendida + 1 }));

@@ -5,7 +5,7 @@ import type { Molde } from '../model/molde';
 import type { Almacen, Miniatura } from '../storage/almacen';
 import { Autoguardado, type EstadoGuardado } from '../storage/autoguardado';
 import { archivosDe, crearRespaldo, leerRespaldo } from '../storage/respaldo';
-import { huella, SIN_AVANCE, type Avance } from '../model/ruta';
+import { huella, loQueSeManda, SIN_AVANCE, type Avance } from '../model/ruta';
 import { copiarAvance, limpiarAvance, ponerAvance, useAvance } from './avance';
 import { useDiseno } from './diseno';
 
@@ -234,7 +234,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
         nuevos.push(n);
         const avance = r.avances[d.id];
         // Si ya se había visto completo, sigue visto, aunque aquí el molde le haya agregado algo.
-        if (avance) ponerAvance(n.id, { ...avance, de: avance.de === huella(d) ? huella(n) : avance.de } satisfies Avance);
+        if (avance) ponerAvance(n.id, { ...avance, de: avance.de === huella(d) ? huella(n) : avance.de, mandado: avance.mandado === loQueSeManda(d) ? loQueSeManda(n) : avance.mandado } satisfies Avance);
       }
       return { nuevos, repetidos, errores };
     },

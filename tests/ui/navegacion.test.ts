@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUI, type Pantalla } from '../../src/store/ui';
-import { iniciarNavegacion, irA, irACorregir } from '../../src/ui/navegacion';
+import { ampliar, iniciarNavegacion, irA, irACorregir, reducir } from '../../src/ui/navegacion';
 
 /** El historial de un navegador: `go` avisa después, como el de verdad. */
 let pila: unknown[], en: number, oyentes: ((e: { state: unknown }) => void)[], hojas: { close(): void }[], dejar: () => void;
@@ -16,6 +16,7 @@ beforeEach(() => {
     pushState: (s: unknown) => { pila = [...pila.slice(0, en + 1), s]; en++; },
     replaceState: (s: unknown) => { pila[en] = s; },
     go: ir,
+    back: () => ir(-1),
   });
   vi.stubGlobal('document', { querySelectorAll: () => ({ length: hojas.length, forEach: (f: (h: { close(): void }) => void) => [...hojas].forEach(f) }) });
   vi.stubGlobal('addEventListener', (t: string, f: never) => { if (t === 'popstate') oyentes.push(f); });
@@ -74,5 +75,54 @@ describe('atrás', () => {
     abrir('disenos');
     await espera();
     expect([...estado(), (pila[0] as { pantalla: string }).pantalla]).toEqual(['disenos', 0, 'disenos']);
+  });
+});
+
+describe('pantalla completa', () => {
+  const completa = () => useUI.getState().completa;
+
+  it('«atrás» y «Reducir» regresan a donde se estaba, y nada más', async () => {
+    abrir('editor');
+    irA('revisar');
+    for (const salir of [() => ir(-1), reducir]) {
+      ampliar();
+      expect([...estado(), completa()]).toEqual(['revisar', 3, true]);
+      salir();
+      await espera();
+      expect([...estado(), completa()]).toEqual(['revisar', 2, false]);
+    }
+  });
+
+  it('dos toques seguidos no abren dos veces ni se van de más', async () => {
+    abrir('editor');
+    ampliar();
+    ampliar();
+    expect(en).toBe(2);
+    reducir();
+    reducir();
+    await espera();
+    expect([...estado(), completa()]).toEqual(['editor', 1, false]);
+  });
+
+  it('desde lo que se corrige regresa a corregir', async () => {
+    abrir('editor');
+    irA('revisar');
+    irACorregir();
+    ampliar();
+    expect(en).toBe(4);
+    await atras();
+    expect([...estado(), useUI.getState().corrige, completa()]).toEqual(['editor', 3, true, false]);
+  });
+
+  it('al recargar sigue completa, y no se puede en la lista', async () => {
+    pila = [{ pantalla: 'disenos' }, { pantalla: 'editor' }, { pantalla: 'editor', completa: true }]; en = 2;
+    abrir('editor');
+    expect(completa()).toBe(true);
+    reducir();
+    await espera();
+    expect([...estado(), completa()]).toEqual(['editor', 1, false]);
+    await atras();
+    ampliar();
+    expect([...estado(), completa()]).toEqual(['disenos', 0, false]);
   });
 });

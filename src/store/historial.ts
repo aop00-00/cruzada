@@ -9,7 +9,7 @@ useDiseno.subscribe((s, { diseno: a }) => { if (a && s.diseno !== a) decididas.s
 /** Lo que cambió con un paso del historial. */
 export interface Cambio { zonas: string[]; logos: string[] }
 
-/** Deshace o rehace, y dice qué cambió. El nombre no es parte del historial: se queda el que tiene ahora. */
+/** Deshace o rehace, y dice qué cambió. El nombre y las notas no son parte del historial: se quedan los de ahora. */
 export function andar(paso: 'undo' | 'redo'): Cambio | null {
   const { diseno: a } = useDiseno.getState(), h = useDiseno.temporal.getState();
   h[paso]();
@@ -20,7 +20,7 @@ export function andar(paso: 'undo' | 'redo'): Cambio | null {
   const propios = [...new Set([...d.elementos, ...a.elementos].map((e) => e.id))].filter((id) => d.elementos.find((e) => e.id === id) !== a.elementos.find((e) => e.id === id));
   // Un guante distinto lleva su propia fecha, aunque ya haya estado así antes: con ella se sabe si su foto y su respaldo están al día.
   h.pause();
-  useDiseno.setState({ diseno: { ...d, nombre: a.nombre, editado: new Date().toISOString() } });
+  useDiseno.setState({ diseno: { ...d, nombre: a.nombre, notas: a.notas, editado: new Date().toISOString() } });
   h.resume();
   if (zonas.length) ponerDecididas((ya) => [...ya.filter((z) => !zonas.includes(z)), ...zonas.filter((z) => antes.includes(z))]);
   return { zonas, logos: [...marca, ...propios] };

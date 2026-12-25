@@ -8,6 +8,7 @@ import { anguloEntre, ejeEstable, normalizarGiro, suave, unitario } from './colo
 import { crearEstudio } from './estudio';
 import { Logos, type DatosLogo, type PielUnida } from './logos';
 import { MapaDeZonas, type Camara3D } from './mapa';
+import type { Plano } from './plano';
 import { aplicarSuperficie, crearMaterial, type MaterialPieza, type TexturasPiel } from './materiales';
 import type { Golpe } from './superficie';
 import type { EstilosLogos3D, EstilosZonas3D, Modelo3D, Pieza3D, PoseLogo, Vec3, Vista3D } from './tipos';
@@ -26,10 +27,22 @@ const EJE_X = 0.55;
 const CERCA = 12;
 /** Con más acercamiento que éste ya no se ve completo. */
 const ENTERO = 1.35;
+/** Lo menos que se enseña al retratar un logo de cerca: de uno chico se ve también lo que tiene alrededor. */
+const CERCANO = 3.2;
 
 interface PiezaViva extends MaterialPieza {
   def: Pieza3D;
   mallas: Mesh[];
+}
+
+/**
+ * Qué fotografiar: un lado del guante, completo, o un logo de frente. `alto` en px. `suelto`: sólo el guante, sin su sombra en el piso, y además
+ * dónde quedó cada cosa. `aire`: con espacio alrededor, para que la sombra salga completa.
+ */
+export type Toma = { vista: Vista3D; alto: number; suelto?: boolean; aire?: boolean } | { logo: string; alto: number };
+export interface Retrato {
+  lienzo: HTMLCanvasElement;
+  plano: Plano | null;
 }
 
 /** Logo que lleva el dedo. */
@@ -270,6 +283,11 @@ export class Visor3D {
     const v = this.modelo.vistas.find((x) => x.id === id);
     if (!v) return;
     this.animarA(estadoDeVista(v), ms);
+  }
+
+  /** Se aleja hasta que se vea completo, sin girarlo. */
+  verCompleto(ms = 650) {
+    this.animarA({ ...(this.meta ?? this.estado), zoom: 1, mx: 0, my: 0 }, ms);
   }
 
   private animarA(meta: Camara3D, ms: number) {
@@ -564,12 +582,7 @@ export class Visor3D {
   enfocarLogo(id: string, ms = 650): string | null {
     const pose = this.logos?.pose(id);
     if (!pose || this.logoALaVista(id)) return null;
-    const [nx, ny, nz] = pose.eje;
-    const guante = nz >= 0 ? 'derecho' : 'izquierdo';
-    const giro = guante === 'derecho' ? -Math.atan2(nx, nz) / RAD : -Math.atan2(-nx, nz) / RAD - 180;
-    const g = normalizarGiro(giro);
-    const recto = Math.abs(g) < 30;
-    const alto = Math.asin(Math.max(-1, Math.min(1, ny))) / RAD;
+    const { guante, giro: g, alto } = haciaElLogo(pose.eje), recto = Math.abs(g) < 30;
     this.animarA({ giro: recto ? 0 : g, inclinacion: Math.abs(alto) < 30 ? 0 : Math.max(-35, Math.min(75, alto)), zoom: 1, mx: 0, my: 0, foco: guante === 'derecho' ? 1 : -1, sep: 13 }, ms);
     return this.modelo.vistas.find((v) => v.guante === guante)?.id ?? null;
   }
@@ -585,62 +598,100 @@ export class Visor3D {
     this.pedir();
   }
 
-  /** Imagen de una vista a cualquier tamaño (para la ficha). Determinista. */
-  async capturar(vista: string, ancho: number, alto: number, tipo = 'image/png'): Promise<Blob> {
-    const v = this.modelo.vistas.find((x) => x.id === vista);
-    if (!v) throw new Error(`Vista desconocida: ${vista}`);
-    const previo = { estado: this.estado, tam: this.tam, dpr: this.renderer.getPixelRatio() };
-    this.estado = estadoDeVista(v);
-    this.tam = { w: ancho, h: alto };
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(ancho, alto, false);
-    this.logos?.marcar(null);
-    this.acomodar();
-    this.renderer.render(this.escena, this.camara);
-    this.logos?.marcar(this.seleccionado);
-    const blob = await new Promise<Blob | null>((ok) => this.canvas.toBlob(ok, tipo));
-    this.estado = previo.estado;
-    this.tam = previo.tam;
-    this.renderer.setPixelRatio(previo.dpr);
-    this.renderer.setSize(previo.tam.w, previo.tam.h, false);
-    this.pedir();
-    if (!blob) throw new Error('No se pudo generar la imagen');
-    return blob;
-  }
-
   /**
-   * Foto chica de un diseño, sin que la pantalla parpadee: se dibuja, se copia y se vuelve a poner lo que estaba
-   * antes de que el navegador alcance a mostrarlo. Null si ahora no se puede (cargando, o con un logo en la mano).
+   * Foto de un diseño, del alto que se pida y sin que la pantalla parpadee: se dibuja por partes en el mismo lienzo, se copia cada una y se
+   * vuelve a poner lo que estaba antes de que el navegador alcance a mostrarlo. Así una foto grande no gasta más memoria de video que la
+   * pantalla. Null si ahora no se puede (cargando, o con un logo en la mano).
    */
-  async retratar(zonas: EstilosZonas3D, logos: EstilosLogos3D, vista: string, alto: number): Promise<HTMLCanvasElement | null> {
-    const v = this.modelo.vistas.find((x) => x.id === vista);
+  async retratar(zonas: EstilosZonas3D, logos: EstilosLogos3D, toma: Toma): Promise<Retrato | null> {
     await this.logos?.preparar(logos);
-    if (!v || !this.logos || !this.vivo || this.tomado || this.tam.w < 2 || this.renderer.getContext().isContextLost()) return null;
-    const antes = this.estado, foto = document.createElement('canvas');
+    const { alto } = toma;
+    if (!this.logos || !this.vivo || this.tomado || this.tam.w < 2 || this.renderer.getContext().isContextLost()) return null;
+    const antes = { estado: this.estado, tam: this.tam };
     this.vestirZonas(zonas);
     this.logos.aplicar(logos, null, false); // los del diseño abierto se vuelven a poner enseguida
     this.logos.marcar(null);
     for (const [, p] of this.piezas) p.pulso.value = 0;
-    this.estado = estadoDeVista(v);
-    this.acomodar();
-    this.renderer.render(this.escena, this.camara);
-    // Lo que ocupa la vista, al centro del lienzo.
-    const px = this.canvas.height / this.altoVisible(), w = this.anchoVisible() * px, h = ALTO * px;
-    foto.height = alto;
-    foto.width = Math.round((alto * w) / h);
-    const x = foto.getContext('2d');
-    if (x) {
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(this.canvas, (this.canvas.width - w) / 2, (this.canvas.height - h) / 2, w, h, 0, 0, foto.width, foto.height);
+    let foto: Retrato | null = null;
+    try {
+      if ('vista' in toma) {
+        this.estado = { ...estadoDeVista(toma.vista), ...(toma.aire && { zoom: 0.9 }) };
+        this.tam = { w: Math.round((alto * (this.anchoVisible() + (toma.aire ? 2.4 : 0))) / ALTO), h: alto };
+      } else {
+        this.tam = { w: alto, h: alto };
+        this.estado = this.deCerca(toma.logo);
+      }
+      const suelto = 'suelto' in toma && !!toma.suelto;
+      this.conPiso(!suelto && !('logo' in toma));
+      const lienzo = this.revelar();
+      this.acomodar();
+      if (lienzo) foto = { lienzo, plano: suelto ? this.mapa.plano() : null };
+    } finally {
+      this.conPiso(true);
+      this.estado = antes.estado;
+      this.tam = antes.tam;
+      if (this.zonasActuales) this.vestirZonas(this.zonasActuales);
+      if (this.logosActuales) this.logos.aplicar(this.logosActuales, null);
+      this.logos.marcar(this.seleccionado);
+      this.acomodar();
+      this.renderer.render(this.escena, this.camara);
+      this.pedir();
     }
-    this.estado = antes;
-    if (this.zonasActuales) this.vestirZonas(this.zonasActuales);
-    if (this.logosActuales) this.logos.aplicar(this.logosActuales, null);
-    this.logos.marcar(this.seleccionado);
+    return foto;
+  }
+
+  private conPiso(si: boolean) {
+    for (const g of [this.izq, this.der]) for (const c of g.children) if (c.name === 'sombra') c.visible = si;
+  }
+
+  /** Dibuja lo que se ve ahora al tamaño de `tam`, por partes del tamaño del lienzo. Si cabe de sobra, se dibuja más grande y se reduce. */
+  private revelar(): HTMLCanvasElement | null {
+    const { w, h } = this.tam, cw = this.canvas.width, ch = this.canvas.height, foto = document.createElement('canvas');
+    foto.width = w;
+    foto.height = h;
+    const x = foto.getContext('2d');
+    if (!x || !cw || !ch) return null;
+    x.imageSmoothingQuality = 'high';
+    const k = Math.max(1, Math.min(cw / w, ch / h));
     this.acomodar();
-    this.renderer.render(this.escena, this.camara);
-    this.pedir();
-    return x && foto;
+    for (let y0 = 0; y0 < h; y0 += ch)
+      for (let x0 = 0; x0 < w; x0 += cw) {
+        this.camara.setViewOffset(w * k, h * k, x0, y0, cw, ch);
+        this.renderer.render(this.escena, this.camara);
+        if (k > 1) x.drawImage(this.canvas, 0, 0, w * k, h * k, 0, 0, w, h);
+        else x.drawImage(this.canvas, x0, y0);
+      }
+    this.camara.clearViewOffset();
+    return foto;
+  }
+
+  /** La cámara de frente a un logo, con algo del guante alrededor para que se vea dónde va. */
+  private deCerca(id: string): Camara3D {
+    const { eje, centro, escala } = this.logos!.pose(id)!, { medida } = this.logos!.def(id)!, { guante, giro, alto } = haciaElLogo(eje);
+    const grupo = guante === 'derecho' ? this.der : this.izq, cabe = Math.max(CERCANO, (Math.max(...medida) * escala) / 0.7);
+    this.estado = { giro, inclinacion: Math.max(-35, Math.min(75, alto)), zoom: ALTO / cabe, mx: 0, my: 0, foco: guante === 'derecho' ? 1 : -1, sep: 13 };
+    for (let i = 0; i < 3; i++) { // de cerca la perspectiva pesa: se apunta, se mide y se corrige
+      this.acomodar();
+      const p = this.aPantalla(grupo, centro), k = this.altoVisible() / this.tam.h;
+      this.estado = { ...this.estado, mx: this.estado.mx + (p.x - this.tam.w / 2) * k, my: this.estado.my + (this.tam.h / 2 - p.y) * k };
+    }
+    return this.estado;
+  }
+
+  /** Un lado del guante que enseña un logo de frente, para cuando ninguno del molde lo hace. */
+  vistaHacia(id: string, estilos: EstilosLogos3D): Vista3D | null {
+    const eje = estilos[id]?.pose.eje;
+    if (!eje) return null;
+    const { guante, giro, alto } = haciaElLogo(eje);
+    return { id: `hacia-${id}`, nombre: 'Otro lado', guante, giro, inclinacion: Math.max(-35, Math.min(75, alto)) };
+  }
+
+  /** Ancho y alto de un logo como parte del largo del guante, y la zona de piel sobre la que va. */
+  sobreElGuante(id: string, estilos: EstilosLogos3D): { ancho: number; alto: number; zona: string | null } | null {
+    const e = estilos[id], medida = e?.arte?.medida ?? this.modelo.logos[id]?.medida;
+    if (!e || !medida || !this.logos) return null;
+    const k = e.pose.escala / this.logos.largo;
+    return { ancho: medida[0] * k, alto: medida[1] * k, zona: this.logos.zonaEn(e.pose.centro, e.pose.eje) };
   }
 
   get triangulos() { return this.renderer.info.render.triangles; }
@@ -936,6 +987,15 @@ function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, 
       p.push([x * k, y * k]);
     }
   return p;
+}
+
+/** Qué guante enseña un logo de frente y cuánto hay que girarlo e inclinarlo, en grados. */
+function haciaElLogo([nx, ny, nz]: Vec3): { guante: 'derecho' | 'izquierdo'; giro: number; alto: number } {
+  const guante = nz >= 0 ? 'derecho' : 'izquierdo';
+  return {
+    guante, alto: Math.asin(Math.max(-1, Math.min(1, ny))) / RAD,
+    giro: normalizarGiro(guante === 'derecho' ? -Math.atan2(nx, nz) / RAD : -Math.atan2(-nx, nz) / RAD - 180),
+  };
 }
 
 const focoDe = (v: Vista3D) => (v.guante === 'izquierdo' ? -1 : v.guante === 'derecho' ? 1 : 0);

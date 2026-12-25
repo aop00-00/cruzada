@@ -24,6 +24,8 @@ interface EstadoUI {
   pantalla: Pantalla;
   /** En el editor: se llegó desde la revisión a cambiar algo, y ahí se regresa. */
   corrige: boolean;
+  /** El guante llena la pantalla y sólo se puede ver: para editar hay que reducirlo. */
+  completa: boolean;
   aviso: Aviso | null;
   /** Hay una versión nueva de la app: esto la instala. */
   actualizar: (() => void) | null;
@@ -47,7 +49,7 @@ interface EstadoUI {
   yaArrastro: boolean;
   pestana: Pestana;
   pestanaLogo: PestanaLogo;
-  setPantalla(p: Pantalla, corrige?: boolean): void;
+  setPantalla(p: Pantalla, corrige?: boolean, completa?: boolean): void;
   avisar(texto: string, tono?: Aviso['tono']): void;
   quitarAviso(): void;
   setEscribiendo(e: EstadoUI['escribiendo']): void;
@@ -73,6 +75,7 @@ interface EstadoUI {
 export const useUI = create<EstadoUI>()((set, get) => ({
   pantalla: 'editor',
   corrige: false,
+  completa: false,
   aviso: null,
   actualizar: null,
   escribiendo: null,
@@ -88,7 +91,7 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   yaArrastro: false,
   pestana: 'color',
   pestanaLogo: 'aplicacion',
-  setPantalla: (pantalla, corrige = false) => set((s) => (s.pantalla === pantalla ? { corrige } : { pantalla, corrige, aviso: null })), // el aviso hablaba de la otra pantalla
+  setPantalla: (pantalla, corrige = false, completa = false) => set((s) => (s.pantalla === pantalla ? { corrige, completa } : { pantalla, corrige, completa, aviso: null })), // el aviso hablaba de la otra pantalla
   avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
   quitarAviso: () => set({ aviso: null }),
   setEscribiendo: (escribiendo) => set({ escribiendo, aviso: null }),

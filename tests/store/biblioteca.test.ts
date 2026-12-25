@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { Almacen } from '../../src/storage/almacen';
 import { crearRespaldo } from '../../src/storage/respaldo';
-import { huella, SIN_AVANCE } from '../../src/model/ruta';
-import { asiVan, avanceDe, marcarVista, marcarZona, useAvance } from '../../src/store/avance';
+import { huella, loQueSeManda, SIN_AVANCE } from '../../src/model/ruta';
+import { asiVan, avanceDe, marcarMandado, marcarVista, marcarZona, useAvance } from '../../src/store/avance';
 import { crearBiblioteca, type Biblioteca } from '../../src/store/biblioteca';
 import { useDiseno } from '../../src/store/diseno';
 import { catalogo, molde } from '../helpers/datos';
@@ -118,9 +118,11 @@ describe('biblioteca de diseños', () => {
   it('lo avanzado se copia al duplicar y se olvida al eliminar', async () => {
     pintar('negro');
     marcarZona('muneca');
+    marcarMandado();
     await b.vaciar();
     const { id } = abierto(), copia = (await b.duplicar(id))!;
-    expect(avanceDe(copia.id)).toEqual(avanceDe(id));
+    expect(avanceDe(id).mandado).toBe(loQueSeManda(abierto()));
+    expect(avanceDe(copia.id)).toEqual({ ...avanceDe(id), mandado: '' }); // la copia no se ha mandado
     await b.eliminar(id);
     expect([avanceDe(id).zonas, avanceDe(copia.id).zonas]).toEqual([[], ['muneca']]);
     useAvance.setState((s) => ({ de: { ...s.de, 'de-antes': SIN_AVANCE } }));

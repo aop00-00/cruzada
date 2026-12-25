@@ -36,9 +36,12 @@ export async function importar(biblioteca: Biblioteca, archivo: File, alEntrar?:
   }
 }
 
-async function entregar(f: File): Promise<'compartido' | 'descargado' | 'cancelado'> {
-  // En computadora la hoja de compartir estorba más de lo que ayuda.
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) {
+/** ¿Este equipo abre su menú de compartir con un archivo así? En computadora estorba más de lo que ayuda. */
+export const sePuedeCompartir = (f: File) => matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [f] });
+
+/** Comparte el archivo o, si no se puede, lo descarga. Hay que llamarla en el toque: el navegador no deja compartir después. `bajar`: sin preguntar. */
+export async function entregar(f: File, bajar = false): Promise<'compartido' | 'descargado' | 'cancelado'> {
+  if (!bajar && sePuedeCompartir(f)) {
     try {
       await navigator.share({ files: [f] });
       return 'compartido';

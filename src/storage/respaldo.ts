@@ -6,7 +6,7 @@ import type { Archivo } from './almacen';
 
 export const EXTENSION = '.cruzada.json';
 
-const AvanceSchema = z.object({ zonas: z.array(z.string()), vistas: z.array(z.string()), de: z.string(), asiVan: z.boolean(), sinLogo: z.boolean() });
+const AvanceSchema = z.object({ zonas: z.array(z.string()), vistas: z.array(z.string()), de: z.string(), asiVan: z.boolean(), sinLogo: z.boolean(), mandado: z.string().default('') });
 const RespaldoSchema = z.object({
   formato: z.literal('cruzada'),
   version: z.number().int(),
@@ -69,9 +69,12 @@ export function leerRespaldo(texto: string): Respaldo {
 }
 
 /** «Rojo campeón» → «rojo-campeon.cruzada.json» */
-export function nombreDeArchivo(nombre: string): string {
+export const nombreDeArchivo = (nombre: string) => enLimpio(nombre) + EXTENSION;
+
+/** «Rojo campeón» → «rojo-campeon»: sirve de nombre de archivo en cualquier equipo. */
+export function enLimpio(nombre: string): string {
   const limpio = nombre.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-  return (limpio || 'diseno') + EXTENSION;
+  return limpio || 'diseno';
 }
 
 function aBase64(datos: ArrayBuffer): string {

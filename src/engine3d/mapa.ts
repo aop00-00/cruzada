@@ -2,6 +2,7 @@ import { Color, Mesh, MeshBasicMaterial, WebGLRenderTarget, type Camera, type Gr
 import { dot, logoDeZona } from './colocacion';
 import { adentro, dentro, enSuave, ensanchar, medio, orillas, type Punto } from './manchas';
 import type { Logos } from './logos';
+import type { Plano } from './plano';
 import type { Golpe } from './superficie';
 import type { Modelo3D, Pieza3D, Vec3 } from './tipos';
 
@@ -40,12 +41,18 @@ const ENTERO: Recuadro = { x0: 0, y0: 0, x1: 1, y1: 1 };
 const ANCHO = 72;
 /** Ancho del dibujo del que se saca una orilla: en partes del lienzo, y su tope en px. */
 const FINO = 0.62, FINO_MAX = 300;
+/** Ancho en px del dibujo con el que se numeran las partes de una foto. */
+const PLANO = 220;
+/** Cuadrícula con la que se busca la orilla de un dibujo. */
+const TRAZOS = 13;
 /** Aire que se le deja a los logos, en px de la pantalla: se intenta con el mayor y se cede si la zona es chica. */
 const AIRE = [28, 16, 6, 0];
 /** Un hueco de menos cuadros que éstos (unos 16 px de pantalla) es muy justo para un dedo. */
 const HONDO = 3;
 /** Holgura para el dedo alrededor de un dibujo chico, en px. */
 const HOLGURA = 9;
+/** Cuadros por lado con que se lee el dibujo de una capa. */
+const N = 96;
 /** Con menos que esta parte del lienzo, una zona no se da por vista. */
 const SE_VE = 0.0012;
 
@@ -57,6 +64,8 @@ export class MapaDeZonas {
   private lisos = new Map<number, MeshBasicMaterial>();
   private destinos = new Map<number, WebGLRenderTarget>();
   private recuadros = new Map<string, Recuadro>();
+  /** Por logo (y capa), un punto con dibujo: de 0 a 1, desde abajo a la izquierda. */
+  private tintas = new Map<string, Punto>();
   private vistas: Map<string, string> | null = null;
   private mayor: string | null = null;
 
@@ -147,6 +156,34 @@ export class MapaDeZonas {
     return (this.mayor = [...suma].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null);
   }
 
+  /** Qué hay en cada parte de lo que se ve ahora. Para numerar una foto. */
+  plano(): Plano | null {
+    const m = this.dibujar(PLANO), { v } = this, { logos } = v;
+    if (!m || !logos) return null;
+    const cuadros = new Uint8Array(m.w * m.h);
+    for (let y = 0; y < m.h; y++) // el dibujo viene de abajo hacia arriba
+      for (let x = 0; x < m.w; x++) {
+        const o = ((m.h - 1 - y) * m.w + x) * 4;
+        if (m.px[o + 3]! > 127) cuadros[y * m.w + x] = 1 + (m.px[o + 2]! > 128 ? m.px[o]! : 0);
+      }
+    const seVen = logos.ids.filter((id) => v.centroEnPantalla(id) && !logos.tapado(id));
+    const puntoEn = (id: string, { x, y }: Punto): Punto | null => {
+      const g = [v.izq, v.der].find((q) => q.visible && this.mira(q, logos.marco(id)!.c, logos.marco(id)!.n)), def = logos.def(id)!, { escala } = logos.pose(id)!;
+      return g ? v.aPantalla(g, logos.enPiel(id, (x - 0.5) * def.medida[0] * escala * (g === v.izq ? -1 : 1), (y - 0.5) * def.medida[1] * escala)) : null;
+    };
+    return {
+      ancho: m.w, alto: m.h, cuadros, zonas: m.zonas,
+      logos: seVen.flatMap((id) => {
+        const esquinas = this.cajas(id)[0], punto = puntoEn(id, this.tinta(id));
+        return esquinas && punto ? [{ id, esquinas, punto, trazos: this.trazos(id).flatMap((t) => puntoEn(id, t) ?? []) }] : [];
+      }),
+      dibujos: seVen.flatMap((id) => (this.modelo.logos[id]?.capas ?? []).flatMap((c, i) => {
+        const punto = c.zona ? puntoEn(id, this.tinta(id, i)) : null;
+        return punto ? [{ zona: c.zona!, punto }] : [];
+      })),
+    };
+  }
+
   liberar() {
     for (const m of this.lisos.values()) m.dispose();
     for (const d of this.destinos.values()) d.dispose();
@@ -230,25 +267,54 @@ export class MapaDeZonas {
   private recuadro(id: string, capa: number): Recuadro {
     const llave = `${id} ${capa}`, listo = this.recuadros.get(llave);
     if (listo) return listo;
-    const img = this.v.logos?.imagen(id, capa), N = 96;
-    if (!img) return ENTERO;
-    const c = document.createElement('canvas');
-    c.width = c.height = N;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    if (!x) return ENTERO;
-    x.drawImage(img, 0, 0, N, N);
-    const a = x.getImageData(0, 0, N, N).data, r = { x0: 1, y0: 1, x1: 0, y1: 0 };
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
-        if (a[(j * N + i) * 4 + 3]! <= 90) continue;
-        r.x0 = Math.min(r.x0, i / N);
-        r.x1 = Math.max(r.x1, (i + 1) / N);
-        r.y0 = Math.min(r.y0, 1 - (j + 1) / N);
-        r.y1 = Math.max(r.y1, 1 - j / N);
-      }
+    const a = this.leerCapa(id, capa), r = { x0: 1, y0: 1, x1: 0, y1: 0 };
+    a?.forEach((si, k) => {
+      const i = k % N, j = (k / N) | 0;
+      if (si) Object.assign(r, { x0: Math.min(r.x0, i / N), x1: Math.max(r.x1, (i + 1) / N), y0: Math.min(r.y0, 1 - (j + 1) / N), y1: Math.max(r.y1, 1 - j / N) });
+    });
     if (r.x1 <= r.x0) return ENTERO;
     this.recuadros.set(llave, r);
     return r;
+  }
+
+  /** Dónde está lo más grueso del dibujo de un logo, o de una de sus capas: su centro puede ser un hueco. */
+  private tinta(id: string, capa?: number): Punto {
+    // Los de quien diseña no se conservan: pueden cambiar de dibujo sin cambiar de id.
+    const propio = !(id in this.modelo.logos), llave = `${id} ${capa ?? ''}`, lista = propio ? undefined : this.tintas.get(llave);
+    if (lista) return lista;
+    const [w, h, es] = this.dibujo(id, capa), l = adentro(w, h, es);
+    if (!l) return { x: 0.5, y: 0.5 };
+    const p = { x: (l.x + 0.5) / w, y: 1 - (l.y + 0.5) / h };
+    if (!propio) this.tintas.set(llave, p);
+    return p;
+  }
+
+  /** Puntos repartidos por todo el dibujo de un logo, para que una línea pueda llegar a su orilla. */
+  private trazos(id: string): Punto[] {
+    const [w, h, es] = this.dibujo(id), hay: Punto[] = [];
+    for (let j = 0; j < TRAZOS; j++)
+      for (let i = 0; i < TRAZOS; i++) {
+        const x = (i + 0.5) / TRAZOS, y = (j + 0.5) / TRAZOS;
+        if (es(Math.floor(y * h) * w + Math.floor(x * w))) hay.push({ x, y: 1 - y });
+      }
+    return hay;
+  }
+
+  /** Tamaño de un dibujo, o de una de sus capas, y en qué puntos hay tinta. */
+  private dibujo(id: string, capa?: number): [number, number, (i: number) => boolean] {
+    const a = capa === undefined ? this.v.logos?.alfa(id) : null, c = capa === undefined ? null : this.leerCapa(id, capa);
+    return a ? [a.ancho, a.alto, (i) => a.datos[i]! > 90] : [N, N, (i) => !!c?.[i]];
+  }
+
+  /** En qué cuadros de N × N hay dibujo, fila por fila desde arriba. Null si la imagen no ha llegado. */
+  private leerCapa(id: string, capa: number): Uint8Array | null {
+    const img = this.v.logos?.imagen(id, capa), c = document.createElement('canvas');
+    c.width = c.height = N;
+    const x = img && c.getContext('2d', { willReadFrequently: true });
+    if (!x) return null;
+    x.drawImage(img, 0, 0, N, N);
+    const a = x.getImageData(0, 0, N, N).data;
+    return Uint8Array.from({ length: N * N }, (_, i) => +(a[i * 4 + 3]! > 90));
   }
 
   /** Las esquinas en pantalla de un logo, o de una parte de él, en cada guante donde se ve de frente. */

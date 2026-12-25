@@ -92,6 +92,17 @@ body {
   box-shadow: -10px 0 30px rgb(0 0 0 / 0.28);
 }
 
+/* El guante a toda la pantalla: reducir arriba a la derecha y los lados abajo; con el celular acostado, los lados van en una columna. */
+/* De cerca, el guante se desvanece antes de los botones, en vez de cortarse. */
+[data-completo] { mask-image: linear-gradient(to top, transparent, #000 28px); }
+.completa .arriba { padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left)); }
+.completa .lados { position: absolute; bottom: calc(0.75rem + env(safe-area-inset-bottom)); left: 50%; translate: -50%; width: min(26rem, 100% - 1.5rem); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .completa .lados { flex-direction: column; bottom: auto; top: 50%; left: calc(0.75rem + env(safe-area-inset-left)); translate: 0 -50%; width: auto; }
+  .completa .lados > * { flex: none; }
+  [data-completo] { mask-image: none; }
+}
+
 /* Avisos sobre el guante: aparecen sin llamar de más la atención. */
 .aparece {
   animation: aparece 0.25s ease-out;
@@ -106,6 +117,19 @@ body {
 .hoja {
   max-height: calc(85dvh - var(--teclado, 0px));
   animation: sube 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* La ficha: la hoja más alta que se puede. La imagen se lleva lo que dejan los controles; acostado o en computadora, van a un lado. */
+.mandar { height: calc(94dvh - var(--teclado, 0px)); max-height: none; max-width: 32rem; }
+.mandar-caja { display: grid; height: 100%; grid-template: "titulo" auto "vista" minmax(0, 1fr) "lado" auto / minmax(0, 1fr); }
+.area-titulo { grid-area: titulo; }
+.area-vista { grid-area: vista; }
+.area-lado { grid-area: lado; }
+.mandar-caja[data-escribe] :is([role="radiogroup"], .botones) { display: none; }
+.mandar-caja[data-escribe] .area-lado { padding-bottom: 0.75rem; }
+@media (min-width: 760px) { .mandar { max-width: 42rem; } }
+@media (orientation: landscape) and (min-width: 560px) {
+  .mandar { max-width: 60rem; }
+  .mandar-caja { grid-template: "vista titulo" auto "vista lado" minmax(0, 1fr) / minmax(0, 1fr) minmax(20rem, 0.9fr); }
 }
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);

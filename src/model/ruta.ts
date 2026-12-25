@@ -26,8 +26,10 @@ export interface Avance {
   asiVan: boolean;
   /** No lleva logo del cliente, a propósito. */
   sinLogo: boolean;
+  /** Cómo era cuando se compartió o descargó su ficha (`loQueSeManda`). Si después cambia, hay que sacarla otra vez. */
+  mandado: string;
 }
-export const SIN_AVANCE: Avance = { zonas: [], vistas: [], de: '', asiVan: false, sinLogo: false };
+export const SIN_AVANCE: Avance = { zonas: [], vistas: [], de: '', asiVan: false, sinLogo: false, mandado: '' };
 
 export interface RenglonZona { id: string; nombre: string; color: string; hex: string; acabado: string; /** Distinta del guante base, o ya confirmada. */ decidida: boolean }
 export interface RenglonLogo { id: string; nombre: string; aplicacion: string; color: string; propio: boolean }
@@ -36,8 +38,11 @@ export interface RenglonLogo { id: string; nombre: string; aplicacion: string; c
 const enOrden = (_: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 
 /** Cambia si cambia algo que se ve en el guante. El nombre no cuenta; deshacer hasta donde estaba regresa a la misma. */
-export function huella({ zonas, logos, elementos }: Diseno): string {
-  const t = JSON.stringify([zonas, logos, elementos], enOrden);
+export const huella = ({ zonas, logos, elementos }: Diseno): string => cifra([zonas, logos, elementos]);
+/** Lo mismo, y además cambia con el nombre y las notas: también van en la ficha. */
+export const loQueSeManda = ({ nombre, zonas, logos, elementos, notas }: Diseno): string => cifra([nombre, zonas, logos, elementos, notas?.trim() ?? '']);
+function cifra(v: unknown): string {
+  const t = JSON.stringify(v, enOrden);
   let h = 5381;
   for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i);
   return `${(h >>> 0).toString(36)}-${t.length}`;
@@ -75,19 +80,21 @@ export function calcularRuta(d: Diseno, molde: Molde, catalogo: Catalogo, a: Ava
   const lados: { id: string }[] = (con3D ? molde.modelo3d?.vistas : null) ?? molde.vistas, alDia = a.de === huella(d), vistasVistas = alDia ? a.vistas : [];
   const faltan = zonas.filter((z) => !z.decidida), decididas = zonas.length - faltan.length, propios = logos.filter((l) => l.propio).length, faltaLogo = con3D && !propios && !a.sinLogo;
   const cambio = !alDia && a.vistas.length > 0, vistoTodo = lados.every((v) => vistasVistas.includes(v.id));
-  const hecho: Record<PasoId, boolean> = { colores: !faltan.length, logos: !faltaLogo, revisar: vistoTodo && !faltan.length && !faltaLogo, mandar: false };
+  const hecho: Record<PasoId, boolean> = { colores: !faltan.length, logos: !faltaLogo, revisar: vistoTodo && !faltan.length && !faltaLogo, mandar: a.mandado === loQueSeManda(d) };
   const detalle: Record<PasoId, string> = {
     colores: `${decididas} de ${zonas.length} partes`,
     logos: propios ? `${propios} del cliente` : faltaLogo ? 'Falta el de tu cliente' : 'Sin logo del cliente',
     revisar: cambio ? 'Cambiaste algo' : `${vistasVistas.length} de ${lados.length} lados`,
-    mandar: 'Ficha para el proveedor',
+    mandar: hecho.mandar ? 'Ya tienes la ficha' : a.mandado ? 'Cambió desde tu última ficha' : 'Ficha para el proveedor',
   };
   /** Qué tanto lleva de cada paso, de 0 a 1. */
   const parte: Record<PasoId, number> = { colores: decididas / zonas.length, logos: faltaLogo ? 0 : 1, revisar: vistasVistas.length / lados.length, mandar: 0 };
-  const pasos = PASOS.filter((p) => con3D || p.id !== 'logos'), actual = pasos.find((p) => !hecho[p.id])!.id;
+  const pasos = PASOS.filter((p) => con3D || p.id !== 'logos'), actual = pasos.find((p) => !hecho[p.id])?.id ?? 'mandar';
   return {
     pasos: pasos.map((p) => ({ ...p, detalle: detalle[p.id], parte: hecho[p.id] ? 1 : parte[p.id], estado: (hecho[p.id] ? 'hecho' : p.id === actual ? 'actual' : 'pendiente') as EstadoPaso })),
     actual, zonas, logos, decididas, propios, faltaLogo, sinLogo: !propios && a.sinLogo, vistasVistas, cambio,
+    /** Ya se compartió o descargó su ficha, y sigue igual. */
+    mandado: hecho.mandar,
     /** Partes sin decidir, en el orden del molde. */
     faltan,
   };

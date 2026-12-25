@@ -209,7 +209,8 @@ if (uMarco > 0.0) {
 }
 `;
 
-interface Alfa { datos: Uint8Array; ancho: number; alto: number }
+/** Máscara de un dibujo, fila por fila desde arriba. */
+export interface Alfa { datos: Uint8Array; ancho: number; alto: number }
 
 interface Uniformes {
   uCapa0: { value: Texture }; uCapa1: { value: Texture }; uRel: { value: Texture }; uPuntadas: { value: Texture };
@@ -280,6 +281,8 @@ export class Logos {
   private vivo = true;
   /** Altura de la orilla de la piel en el puño. */
   private suelo = Infinity;
+  /** Lo que mide la piel de arriba a abajo. */
+  readonly largo: number;
 
   /**
    * @param capas texturas de color ya cargadas
@@ -303,7 +306,12 @@ export class Logos {
     this.zonaSup = piel.zonas.map(() => new Vector3(0.5, 0, 1));
     this.superficie = new SuperficiePiel(piel);
     this.salida = new Uint32Array(piel.idx.length);
-    for (let i = 1; i < piel.pos.length; i += 3) this.suelo = Math.min(this.suelo, piel.pos[i]!);
+    let techo = -Infinity;
+    for (let i = 1; i < piel.pos.length; i += 3) {
+      this.suelo = Math.min(this.suelo, piel.pos[i]!);
+      techo = Math.max(techo, piel.pos[i]!);
+    }
+    this.largo = techo - this.suelo;
     this.atributos = {
       position: new BufferAttribute(piel.pos, 3),
       normal: new BufferAttribute(piel.nor, 3),
@@ -490,6 +498,9 @@ export class Logos {
     return p;
     function plano(k: number): Vec3 { return [c[0] + t[0] * u + b[0] * v + n[0] * k, c[1] + t[1] * u + b[1] * v + n[1] * k, c[2] + t[2] * u + b[2] * v + n[2] * k]; }
   }
+
+  /** Dónde hay dibujo, a baja resolución. */
+  alfa(id: string): Alfa | null { return this.vivos.get(id)?.alfa() ?? null; }
 
   /** La imagen de una capa de un logo del modelo; null si no la tiene o no ha llegado. */
   imagen(id: string, capa: number): CanvasImageSource | null {

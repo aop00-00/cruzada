@@ -72,4 +72,21 @@ describe('deshacer y rehacer', () => {
     expect(new Set([antes, pintado, d().editado]).size).toBe(3);
     expect(SIN_AVANCE.zonas).toEqual([]);
   });
+
+  it('las notas no gastan un paso, y deshacer no las regresa', () => {
+    const pasos = () => useDiseno.temporal.getState().pastStates.length, { anotar } = useDiseno.getState();
+    pintar('dorso', 'negro');
+    const van = pasos(), editado = d().editado;
+    anotar('12 pares');
+    anotar('12 pares, urgente');
+    expect([pasos(), d().notas]).toEqual([van, '12 pares, urgente']);
+    expect(d().editado >= editado).toBe(true);
+    andar('undo');
+    expect([d().notas, d().zonas['dorso']!.colorId]).not.toContain('negro');
+    expect(d().notas).toBe('12 pares, urgente');
+    andar('redo');
+    expect([d().notas, d().zonas['dorso']!.colorId]).toEqual(['12 pares, urgente', 'negro']);
+    anotar('');
+    expect('notas' in JSON.parse(JSON.stringify(d()))).toBe(false);
+  });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { create, useStore } from 'zustand';
+import type { Retrato } from '../engine3d';
 import { logoDeZona } from '../engine3d/colocacion';
 import type { PasoId } from '../model/ruta';
 import { resolverEstilos3D } from '../model/estilos';
@@ -112,10 +113,10 @@ export function useSacarFotos(activo: boolean, { servicios: { molde, catalogo, m
         while (vivo && !usePostura.getState().quieto) await espera(80);
         if (!i) await espera(320); // primero lo que se toca; luego las fotos
         // Con un logo en la mano, o si el equipo le quitó la tarjeta de video a la app por un momento, no hay foto: se vuelve a intentar.
-        let f: HTMLCanvasElement | null = null;
-        while (vivo && !(f = await visor.retratar(estilos, actuales.current, v.id, ALTO_FOTO))) await espera(600);
+        let f: Retrato | null = null;
+        while (vivo && !(f = await visor.retratar(estilos, actuales.current, { vista: v, alto: ALTO_FOTO }))) await espera(600);
         if (!vivo || !f) return;
-        fotos[v.id] = f.toDataURL('image/webp', 0.86);
+        fotos[v.id] = f.lienzo.toDataURL('image/webp', 0.86);
         // Las del mismo diseño, aunque ya no estén al día, se quedan mientras llegan las nuevas.
         useFotos.setState((s) => ({ de: clave, completas: '', fotos: s.de.startsWith(`${diseno.id} `) ? { ...s.fotos, ...fotos } : { ...fotos } }));
         await espera(60);

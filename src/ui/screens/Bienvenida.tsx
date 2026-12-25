@@ -6,7 +6,7 @@ import { irA } from '../navegacion';
 import { useServicios } from '../servicios';
 import { useUI } from '../../store/ui';
 
-/** El guante en blanco con el que se empieza, fotografiado con el mismo motor (`visor.capturar`). */
+/** El guante en blanco con el que se empieza, fotografiado con el mismo motor (`visor.retratar`). */
 export const PORTADA = `${import.meta.env.BASE_URL}portada.webp`;
 
 /** Lo primero que se ve cuando todavía no hay nada guardado. */

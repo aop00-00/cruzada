@@ -77,7 +77,7 @@ const QUE_FALTA: Record<PasoId, string> = { colores: 'Falta pintar', logos: 'Fal
 /** Cada diseño es su propio escenario: la misma luz con la que se ve al abrirlo, y en qué paso se quedó. */
 function Banda({ d, hex, onAbrir, onMenu }: { d: Diseno; hex: string; onAbrir(): void; onMenu(): void }) {
   const { biblioteca, catalogo, molde, modelo } = useServicios(), avance = useAvance((s) => avanceDe(d.id, s)), foto = useStore(biblioteca.estado, (s) => s.miniaturas[d.id]?.imagen);
-  const { actual, pasos, cambio, vistasVistas } = calcularRuta(d, molde, catalogo, avance, !!modelo), paso = QUE_FALTA[actual];
+  const { actual, pasos, cambio, vistasVistas, mandado } = calcularRuta(d, molde, catalogo, avance, !!modelo), paso = actual === 'mandar' && mandado ? 'Ya tienes la ficha' : QUE_FALTA[actual];
   const detalle = actual === 'colores' || (actual === 'revisar' && (cambio || vistasVistas.length)) ? pasos.find((p) => p.id === actual)!.detalle : hace(d.editado);
   return (
     <div className="banda relative overflow-hidden rounded-[24px]" style={{ background: pinturaChica(hex) }}>

@@ -1,12 +1,12 @@
 import { useUI, type Pantalla } from '../store/ui';
 
-/** Lo que queda en el historial del navegador por cada pantalla abierta. `corrige`: se entró al editor desde la revisión, para cambiar algo. */
-interface Paso { pantalla: Pantalla; corrige?: boolean }
+/** Lo que queda en el historial del navegador por cada pantalla abierta. `corrige`: se entró al editor desde la revisión, para cambiar algo. `completa`: el guante llena la pantalla. */
+interface Paso { pantalla: Pantalla; corrige?: boolean; completa?: boolean }
 
-/** Qué tan adentro está cada pantalla: «atrás» siempre regresa a la de menos. Lo que se corrige va un paso más adentro que revisar. */
+/** Qué tan adentro está cada pantalla: «atrás» siempre regresa a la de menos. Lo que se corrige va un paso más adentro que revisar, y el guante en pantalla completa, uno más que lo que tapa. */
 const NIVEL: Record<Pantalla, number> = { bienvenida: 0, disenos: 0, editor: 1, revisar: 2 };
 const EN_NIVEL: Pantalla[] = ['disenos', 'editor', 'revisar'];
-const nivelDe = ({ pantalla, corrige }: Paso) => (corrige ? 3 : NIVEL[pantalla]);
+const nivelDe = ({ pantalla, corrige, completa }: Paso) => (corrige ? 3 : NIVEL[pantalla]) + (completa ? 1 : 0);
 const nivelActual = () => nivelDe(useUI.getState());
 const pasoActual = () => { const p = history.state as Partial<Paso> | null; return p?.pantalla ? (p as Paso) : null; };
 const reemplazar = (pantalla: Pantalla) => history.replaceState({ pantalla } satisfies Paso, '');
@@ -14,8 +14,8 @@ const reemplazar = (pantalla: Pantalla) => history.replaceState({ pantalla } sat
 /** El último toque que contó. */
 let toque: { hora: number; x: number; y: number; en: Element } | null = null;
 
-function poner({ pantalla, corrige = false }: Paso) {
-  useUI.getState().setPantalla(pantalla, corrige);
+function poner({ pantalla, corrige = false, completa = false }: Paso) {
+  useUI.getState().setPantalla(pantalla, corrige, completa);
   if (toque) toque.hora = performance.now(); // la pantalla pudo tardar en cambiar
 }
 
@@ -83,6 +83,23 @@ export function irACorregir() {
   const paso: Paso = { pantalla: 'editor', corrige: true };
   history.pushState(paso, '');
   poner(paso);
+}
+
+/** Deja sólo el guante, a toda la pantalla. «Atrás» regresa a donde se estaba. */
+export function ampliar() {
+  const { pantalla, corrige, completa } = useUI.getState();
+  if (volviendo || completa || !(pantalla === 'editor' || pantalla === 'revisar')) return;
+  const paso: Paso = { pantalla, corrige, completa: true };
+  history.pushState(paso, '');
+  poner(paso);
+}
+
+/** Regresa de la pantalla completa, por el mismo camino que «atrás». */
+export function reducir() {
+  if (volviendo || !useUI.getState().completa) return;
+  volviendo = true;
+  setTimeout(() => { volviendo = false; }, 600);
+  history.back();
 }
 
 const TOQUES = ['pointerdown', 'pointerup', 'click'] as const;

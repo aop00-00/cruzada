@@ -49,8 +49,8 @@ export function crearServicios(datos: Pick<Servicios, 'molde' | 'urlMolde' | 'ca
     const dibujos = new Map<string, Arte>();
     if (artes) await Promise.allSettled(d.elementos.map(async (e) => dibujos.set(claveDeArte(e), await artes.obtener(e))));
     const par = modelo.vistas.find((v) => v.guante === 'par') ?? modelo.vistas[0]!;
-    const foto = await visor.getState().actual?.retratar(resolverEstilos3D(d, molde, catalogo), resolverLogos3D(d, molde, catalogo, dibujos), par.id, ALTO_MINIATURA);
-    return foto?.toDataURL('image/webp', 0.88) ?? null; // sin fondo; donde no hay WebP el navegador da un PNG
+    const foto = await visor.getState().actual?.retratar(resolverEstilos3D(d, molde, catalogo), resolverLogos3D(d, molde, catalogo, dibujos), { vista: par, alto: ALTO_MINIATURA });
+    return foto?.lienzo.toDataURL('image/webp', 0.88) ?? null; // sin fondo; donde no hay WebP el navegador da un PNG
   };
   const biblioteca = crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar: (e) => useUI.getState().avisar(porQueNoGuarda(e), 'mal') });
   return { ...datos, modelo, almacen, biblioteca, artes, visor };

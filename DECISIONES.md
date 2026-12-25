@@ -283,7 +283,7 @@ apartan.
 - **El cajón se jala con el dedo** y tiene hasta cuatro alturas: el guante solo, una fila, todo lo
   de esa parte y la lista completa. Mientras se mueve sólo se estira la imagen; el guante se vuelve
   a dibujar una vez, al soltarlo.
-- **«Ver completo»** aparece al acercarse, para regresar de un toque.
+- **«Alejar»** aparece al acercarse, para regresar de un toque.
 - **En pantallas anchas o con el celular acostado** los mismos controles van en una columna.
 - **Componentes de 21st.dev** adaptados: el selector de color, el cajón magnético, la barra de
   herramientas y el foco del recorrido. Están copiados en `src/ui/components/21st/` con su origen
@@ -319,8 +319,9 @@ apartan.
 - **Desde Revisar se corrige y se regresa.** Tocar una parte, un renglón o un logo abre sus controles, y
   la flecha o «atrás» vuelven a Revisar, no a la lista.
 - **«Atrás» con una hoja abierta sólo cierra la hoja.**
-- **«Mandar al proveedor» todavía no manda nada, y lo dice.** Enseña cómo va a ser la ficha, que
-  llega en la siguiente entrega.
+- **Mandar está hecho cuando se compartió o se descargó la ficha completa,** no una vista suelta. La app
+  no puede saber si el mensaje llegó, así que dice «Ya tienes la ficha», no «enviada». Si después cambia
+  el guante, el nombre o las notas, avisa que hay que sacarla otra vez.
 
 ### Portada y velocidad
 
@@ -329,3 +330,38 @@ apartan.
 - **El guante 3D se empieza a cargar después de la portada o de la lista,** para no hacerlas esperar.
 - **Sin WebGL** la app usa el guante plano: se pintan y se revisan sus dos lados, y no se ofrecen
   logos. La guía se adapta.
+
+## Ficha para el proveedor (H5)
+
+- **Las fotos de la ficha salen del mismo guante 3D que se ve en pantalla,** tomadas aparte a su
+  tamaño final: la hoja se arma a 2480 × 3508 px y no se agranda nada. Lleva dorso, palma y 3/4; si un
+  logo o una parte no se alcanza a ver en esas tres, se agrega sola la vista donde sí se ve.
+- **Qué vistas lleva y qué logo va en el encabezado** se dice en `molde.json` (`modelo3d.ficha`).
+- **Los números se acomodan solos.** Se mide en cada foto qué parte del guante está en cada punto. Si la
+  parte tiene lugar, su número va encima; si es angosta, va afuera con una línea. No hay coordenadas
+  escritas, así que sirve para otro molde y no tapa los logos que la persona movió.
+- **Los logos se buscan por letra** (A, B, C…), para no confundirlos con las partes. Los de la marca que son
+  una parte completa, como el arco, usan el número de esa parte.
+- **El tamaño de cada logo va en % del largo del guante.** La app no sabe cuántos centímetros mide el
+  guante real. Con ese dato se puede cambiar a centímetros.
+- **La hoja dice que los dos guantes van iguales, en espejo,** con los logos derechos. Es lo que la app
+  enseña; falta que Iván lo confirme.
+- **Los nombres de color son provisionales** hasta tener la carta del proveedor, y la hoja lo dice.
+- **Antes de mandar avisa qué falta** (partes como venían, lados sin ver, sin logo del cliente), pero no
+  lo impide: puede ser a propósito.
+- **Las notas se guardan con el diseño** y viajan en su respaldo. No son un paso de «Deshacer».
+- **La vista previa es la imagen que se manda,** no una parecida. No se guarda: se vuelve a hacer cada vez.
+- **«Enviar por WhatsApp» abre el menú de compartir del celular;** una página no puede elegir la app por la
+  persona. Donde no existe ese menú sólo aparece «Descargar».
+- **Las vistas sueltas van sobre un gris claro,** de 2048 px de alto: con fondo transparente, un guante negro
+  desaparece en el modo oscuro de WhatsApp.
+- **Sin WebGL la ficha usa el guante plano** y avisa qué logos no se ven, para mandarla desde otro equipo.
+
+## Pantalla completa
+
+- **Mientras el guante llena la pantalla no se puede cambiar nada:** se quitan todos los controles menos girar,
+  acercar y elegir vista. Al tocar una parte sale «Para cambiar algo, reduce la pantalla».
+- **Se sale con «Reducir», con «atrás» o con Escape,** y todo queda como estaba: el logo elegido y el alto del
+  cajón.
+- **Donde el navegador lo permite también se esconden sus barras.** En iPhone no se puede: el guante llena lo
+  que deja la página. Con la app instalada no hay barras.

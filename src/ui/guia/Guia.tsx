@@ -38,7 +38,7 @@ export function Guia({ e }: { e: EstadoEditor }) {
 
 function useSenal({ ui, ruta, zona, logo, modelo, vistas }: EstadoEditor): Senal | null {
   const guia = useGuia(), turno = useTurno((t) => t.zona), cajon = useCajon(), vista = usePostura((p) => p.vista);
-  if (ui.escribiendo || ui.preparando) return null;
+  if (ui.escribiendo || ui.preparando || ui.completa) return null;
   return senalDe({
     activa: guia.activa, pausa: guia.pausa, despedida: guia.despedida, sabe: guia.sabe,
     pantalla: ui.pantalla, ruta, con3D: !!modelo, vistas, vista, pestana: ui.pestana, viendoVistas: cajon.vistas, enLista: cajon.parada === 'completo',

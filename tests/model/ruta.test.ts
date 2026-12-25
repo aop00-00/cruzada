@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
-import { calcularRuta, huella, SIN_AVANCE, type Avance } from '../../src/model/ruta';
+import { calcularRuta, huella, loQueSeManda, SIN_AVANCE, type Avance } from '../../src/model/ruta';
 import { catalogo, molde } from '../helpers/datos';
 import { imagen } from '../helpers/elementos';
 
@@ -36,6 +36,18 @@ describe('en qué va un diseño', () => {
     const cambiado = ruta({ ...d, elementos: [] }, { ...a, sinLogo: true });
     expect([cambiado.actual, cambiado.cambio, cambiado.vistasVistas]).toEqual(['revisar', true, []]);
     expect(ruta(d, { ...a, vistas: vistas.slice(1) }).actual).toBe('revisar');
+  });
+
+  it('la ficha cuenta mientras el guante, su nombre y las notas sigan iguales', () => {
+    const d = { ...nuevo(), elementos: [imagen('e1')], notas: '12 pares' }, a = { asiVan: true, vistas, de: huella(d), mandado: loQueSeManda(d) };
+    const si = ruta(d, a), paso = (r: typeof si) => r.pasos.at(-1)!;
+    expect([si.mandado, si.actual, paso(si).estado]).toEqual([true, 'mandar', 'hecho']);
+    for (const otro of [{ ...d, notas: '13 pares' }, { ...d, nombre: 'Otro' }, { ...d, elementos: [imagen('e1', { giro: 5 })] }]) {
+      const r = ruta(otro, a);
+      expect(r.mandado).toBe(false);
+      expect(paso(r).detalle).not.toBe(paso(ruta(d, { ...a, mandado: '' })).detalle); // dice que cambió
+    }
+    expect(ruta({ ...d, editado: 'x' }, a).mandado).toBe(true);
   });
 
   it('haberlo visto no perdona lo que falta', () => {

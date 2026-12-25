@@ -16,8 +16,11 @@ const Guante2D = lazy(() => import('./Guante2D'));
 
 const Cargando = () => <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando guante…</p>;
 
-/** El guante del diseño abierto: girar, acercar, tocar partes y arrastrar logos. Llena a su contenedor. `quieto`: se está revisando; tocar algo lo abre para corregirlo. */
-export function GuanteVivo({ e, quieto }: { e: EstadoEditor; quieto: boolean }) {
+/**
+ * El guante del diseño abierto: girar, acercar, tocar partes y arrastrar logos. Llena a su contenedor. `quieto`: se está revisando; tocar
+ * algo lo abre para corregirlo. `soloVer`: ni eso, sólo se gira y se acerca; avisa si se tocó algo.
+ */
+export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: boolean; soloVer: (() => void) | null }) {
   const { modelo, logos, ui, logo, diseno, molde, catalogo, servicios: { urlMolde, artes, visor } } = e;
   const { zonas } = diseno, estilos = useMemo(() => modelo && resolverEstilos3D({ zonas }, molde, catalogo), [zonas, modelo, molde, catalogo]);
   useState(() => {
@@ -28,6 +31,7 @@ export function GuanteVivo({ e, quieto }: { e: EstadoEditor; quieto: boolean }) 
   useEffect(() => void artes?.mostrar(diseno.elementos), [artes, diseno.elementos]);
 
   const tocar = ({ zona, logo: tocado, x, y }: Toque) => {
+    if (soloVer) return zona || tocado ? soloVer() : undefined;
     if (quieto) {
       if (ui.pantalla !== 'revisar') return;
       const que = visor.getState().actual?.mapa.quePinta(x, y);
@@ -52,10 +56,10 @@ export function GuanteVivo({ e, quieto }: { e: EstadoEditor; quieto: boolean }) 
       {modelo && estilos ? (
         <Guante3D
           modelo={modelo} urlBase={urlMolde} estilos={estilos} logos={logos} vista={ui.vista3d} pulsoVista={ui.pulsoVista}
-          zonaSeleccionada={ui.zonaSeleccionada} pulso={ui.pulsoSeleccion} logoSeleccionado={!quieto && logo && logo.id in logos ? logo.id : null} pulsoEnfocar={ui.pulsoEnfocar}
+          zonaSeleccionada={ui.zonaSeleccionada} pulso={ui.pulsoSeleccion} logoSeleccionado={!quieto && !soloVer && logo && logo.id in logos ? logo.id : null} pulsoEnfocar={ui.pulsoEnfocar}
           onTocar={tocar}
           onLevantarLogo={(id) => {
-            if (quieto) return false;
+            if (quieto || soloVer) return false;
             e.elegirLogo(id);
             vibrar(15);
             return true;
@@ -67,10 +71,10 @@ export function GuanteVivo({ e, quieto }: { e: EstadoEditor; quieto: boolean }) 
           onTraerLogo={(id, pose) => useDiseno.getState().cambiarLogo(id, pose)}
           onVista={ui.marcarVista3d}
           onVisor={(actual) => visor.setState({ actual })}
-          etiqueta="Guante en 3D. Arrastra para girarlo, pellizca para acercarlo y toca una parte para pintarla. Con Logos abierto, toca un logo para moverlo. Con teclado, las flechas mueven el logo elegido o giran el guante."
+          etiqueta={soloVer ? 'Guante en 3D, en pantalla completa. Arrastra para girarlo y pellizca para acercarlo. Con teclado, las flechas lo giran. Para cambiar algo, reduce la pantalla.' : 'Guante en 3D. Arrastra para girarlo, pellizca para acercarlo y toca una parte para pintarla. Con Logos abierto, toca un logo para moverlo. Con teclado, las flechas mueven el logo elegido o giran el guante.'}
         />
       ) : (
-        <Guante2D molde={molde} urlMolde={urlMolde} estilos={resolverEstilos(diseno, molde, catalogo)} onTocar={(zona) => (!quieto ? (zona ? elegirZona(zona) : pararEn('cerrado')) : zona && ui.pantalla === 'revisar' && corregir(e, { zona }))} />
+        <Guante2D molde={molde} urlMolde={urlMolde} estilos={resolverEstilos(diseno, molde, catalogo)} onTocar={(zona) => soloVer ? void (zona && soloVer()) : (!quieto ? (zona ? elegirZona(zona) : pararEn('cerrado')) : zona && ui.pantalla === 'revisar' && corregir(e, { zona }))} />
       )}
     </Suspense>
   );

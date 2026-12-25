@@ -32,7 +32,7 @@ logos ni las costuras. Sin mensualidades y sin IA dentro de la app.
 | 11b | Comparar dos diseños (H3) | Pendiente | |
 | 12 | Mover los logos de Cruzada, con tamaño, giro y 6 aplicaciones | Hecho | Arrastrar con el dedo a cualquier parte de la piel |
 | 13 | Logos y texto del cliente sobre el 3D (H4) | Hecho | Imagen o texto con las 6 aplicaciones, sin salirse de la piel |
-| 14 | Ficha A4 con renders del 3D y envío por WhatsApp (H5) | Pendiente | |
+| 14 | Ficha A4 con renders del 3D y envío por WhatsApp (H5) | Hecha. Falta probarla en el celular de Iván | `src/engine/exportFicha.ts`, `src/ui/ficha.ts` |
 
 ## Cómo está hecho
 

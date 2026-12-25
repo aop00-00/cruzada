@@ -41,7 +41,7 @@ const corto = (r: Ruta): Record<PasoId, string> => ({
   colores: `${r.decididas} de ${r.zonas.length}`,
   logos: r.faltaLogo ? 'Falta uno' : r.propios ? `${r.propios} ${r.propios === 1 ? 'puesto' : 'puestos'}` : 'Listos',
   revisar: r.pasos.find((p) => p.id === 'revisar')!.detalle.replace(/ lados$/, ''),
-  mandar: 'Ya puedes',
+  mandar: r.mandado ? 'Hecho' : 'Ya puedes',
 });
 
 /**

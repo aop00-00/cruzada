@@ -1,4 +1,4 @@
-import { Minimize2 } from 'lucide-react';
+import { Maximize2, ZoomOut } from 'lucide-react';
 import { domMax, LazyMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -15,9 +15,11 @@ import { GuanteVivo, textoQueSeEscribe } from '../components/GuanteVivo';
 import { HojaMandar } from '../components/HojaMandar';
 import { SinEstorbar } from '../components/NoSePudo';
 import { Panel } from '../components/Paneles';
+import { PantallaCompleta } from '../components/PantallaCompleta';
 import { PRINCIPAL } from '../components/Piezas';
 import { useSacarFotos, useSeguirGuante } from '../guante';
 import { Guia } from '../guia/Guia';
+import { ampliar } from '../navegacion';
 import { cambioLienzo, posturaPlana, useMarcarVistas, usePostura } from '../postura';
 import { useServicios } from '../servicios';
 import { useEditor, type EstadoEditor } from '../useEditor';
@@ -31,9 +33,9 @@ const ANCHA = matchMedia('(orientation: landscape) and (max-height: 500px), (min
 
 /** Toda la app: un solo guante, siempre montado, y los controles de la pantalla en la que se está. */
 export function Escena() {
-  const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
-  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [mandando, setMandando] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), m = useMedidas(raiz, barra, `${conGuante} ${alLado}`), lienzo = useLienzo(m, alLado);
+  const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla, completa } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
+  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [mandando, setMandando] = useState(false), [toques, setToques] = useState(0);
+  const raiz = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), m = useMedidas(raiz, barra, `${conGuante} ${alLado}`), lienzo = useLienzo(m, alLado, completa);
   useMarcarVistas();
   useSeguirGuante(e);
   useSacarFotos(pantalla === 'revisar' || (enEditor && vistas && abierto), e);
@@ -72,24 +74,29 @@ export function Escena() {
   const controles = enEditor ? (
     <BarraAbajo ref={barra} enColumna={enColumna} abierta={abierto} renglon={<RenglonEditor e={e} modo={modo} />}><Dock e={e} modo={modo} /></BarraAbajo>
   ) : (
-    <BarraAbajo ref={barra} enColumna={enColumna} abierta renglon={listo && <div className="flex w-full px-3"><Titulo titulo="Ya quedó" detalle={`${ruta.zonas.length} partes${modelo ? `, ${ruta.logos.length} logos` : ''} y todos sus lados`} /></div>}>
+    <BarraAbajo ref={barra} enColumna={enColumna} abierta renglon={listo && <div className="flex w-full px-3"><Titulo titulo="Ya quedó" detalle={ruta.mandado ? 'Y ya tienes su ficha' : `${ruta.zonas.length} partes${modelo ? `, ${ruta.logos.length} logos` : ''} y todos sus lados`} /></div>}>
       <button type="button" data-guia={listo ? 'mandar' : undefined} onClick={() => setMandando(true)} className={`${PRINCIPAL} ${listo ? '' : 'bg-panel-2! text-white!'}`}>Mandar al proveedor</button>
     </BarraAbajo>
   );
 
   return (
     <LazyMotion features={domMax} strict>
-      <div ref={raiz} className="raiz relative h-full overflow-hidden" data-moviendo={moviendo || undefined} data-conpasos={pasos || undefined} data-allado={enColumna || undefined}>
+      <div ref={raiz} className="raiz relative h-full overflow-hidden" data-moviendo={moviendo || undefined} data-conpasos={pasos || undefined} data-allado={(enColumna && !completa) || undefined}>
         <Escenario hex={tono(diseno.zonas)} />
 
         {/* Uno solo, siempre montado. Fuera del editor se esconde, pero sigue sacando las fotos de la lista. */}
-        <div ref={lienzo.caja} data-guante className={`sobre-guante absolute left-0 ${conGuante ? '' : 'invisible'}`} style={{ top: m.techo }}>
-          {elGuante && <GuanteVivo e={e} quieto={!enEditor} />}
-          <Contorno elegida={enEditor && abierto && (modo === 'color' || modo === 'acabado') ? ui.zonaSeleccionada : null} />
+        <div ref={lienzo.caja} data-guante data-completo={completa || undefined} className={`sobre-guante absolute left-0 ${conGuante ? '' : 'invisible'}`} style={{ top: completa ? 0 : m.techo }}>
+          {elGuante && <GuanteVivo e={e} quieto={!enEditor} soloVer={completa ? () => setToques((n) => n + 1) : null} />}
+          {!completa && <Contorno elegida={enEditor && abierto && (modo === 'color' || modo === 'acabado') ? ui.zonaSeleccionada : null} />}
+          {conGuante && !completa && (
+            <button type="button" data-ampliar aria-label="Ver el guante en pantalla completa" title="Pantalla completa" onClick={() => { setToques(0); ampliar(); }} className={`absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-panel shadow-[0_4px_14px_rgb(0_0_0/0.35)] transition-opacity duration-150 active:bg-panel-2 ${moviendo ? 'opacity-0' : ''}`}><Maximize2 size={21} strokeWidth={2} aria-hidden /></button>
+          )}
         </div>
+        {completa && conGuante && <PantallaCompleta e={e} toques={toques} />}
 
         {conGuante && (
-          <>
+          // Con el guante a toda la pantalla los controles siguen aquí, tal como se dejaron, pero ni se ven ni se pueden tocar.
+          <div className={`contents ${completa ? 'invisible' : ''}`}>
             <BarraArriba e={e} />
             {alLado ? <Columna e={e} modo={modo} lista={parada === 'completo'}>{controles}</Columna> : (
               <>
@@ -100,11 +107,11 @@ export function Escena() {
             {ui.preparando && <div className="sobre-guante pointer-events-none absolute left-0 z-30 flex justify-center" style={{ top: m.techo + 8 }}><p role="status" className="aparece whitespace-nowrap rounded-full bg-panel px-4 py-2.5 text-[15px] font-medium">Preparando logo…</p></div>}
             {cerca && !moviendo && (
               <div className="sobre-guante pointer-events-none absolute left-0 z-10 flex justify-end px-3" style={{ top: m.techo + 4 }}>
-                <button type="button" onClick={() => ui.setVista3d(ui.vista3d)} className="aparece pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><Minimize2 size={18} strokeWidth={2} aria-hidden />Ver completo</button>
+                <button type="button" onClick={() => ui.setVista3d(ui.vista3d)} className="aparece pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><ZoomOut size={18} strokeWidth={2} aria-hidden />Alejar</button>
               </div>
             )}
             {mandando && <HojaMandar e={e} onCerrar={() => setMandando(false)} />}
-          </>
+          </div>
         )}
         {pantalla === 'bienvenida' && <Bienvenida />}
         {pantalla === 'disenos' && <MisDisenos tono={tono} />}
@@ -112,7 +119,7 @@ export function Escena() {
         {/* Aquí y no en el panel: el panel cambia cuando termina de prepararse una imagen, y se perdería lo escrito. */}
         {ui.escribiendo && <Escribir actual={texto} onListo={(t) => e.propios.escribir(t, texto)} onCerrar={() => ui.setEscribiendo(null)} />}
         <Avisos alPie={pantalla === 'disenos'} donde={pantalla === 'disenos' ? 'bottom-[136px]' : `top-[66px] ${enColumna ? 'sobre-guante' : ''}`}>
-          {conGuante && <AvisoActualizacion />}
+          {conGuante && !completa && <AvisoActualizacion />}
           <AvisoBreve />
         </Avisos>
         <SinEstorbar><Guia e={e} /></SinEstorbar>
@@ -157,11 +164,14 @@ function useMedidas(raiz: React.RefObject<HTMLDivElement>, barra: React.RefObjec
  * El lienzo mide lo que queda libre entre la barra de arriba y el cajón. Mientras el cajón se mueve sólo se estira la imagen
  * (transform, que no cuesta); su tamaño de verdad cambia una vez, al detenerse, y cae justo donde ya se veía.
  */
-function useLienzo({ W, H, techo, barra }: Medidas, alLado: boolean) {
-  const caja = useRef<HTMLDivElement>(null), puesto = useRef(0), visor = useStore(useServicios().visor, (v) => v.actual);
-  const libre = (visible: number) => Math.max(140, H - techo - (alLado ? 0 : Math.max(visible, barra) + (visible > barra ? 10 : 0)));
+function useLienzo({ W, H, techo, barra }: Medidas, alLado: boolean, completa: boolean) {
+  const caja = useRef<HTMLDivElement>(null), puesto = useRef(0), abierto = useRef(0), visor = useStore(useServicios().visor, (v) => v.actual);
+  /** En pantalla completa, todo menos los botones de abajo: que no tapen la base del guante. */
+  const entera = () => { const lados = document.querySelector('.completa .lados')?.getBoundingClientRect(); return lados && lados.top > H / 2 ? lados.top - 6 : H; };
+  const libre = (visible: number) => completa ? entera() : Math.max(140, H - techo - (alLado ? 0 : Math.max(visible, barra) + (visible > barra ? 10 : 0)));
   const fijar = (visible: number) => {
     const alto = libre(visible), c = caja.current;
+    abierto.current = visible;
     if (!c) return;
     if (visor && puesto.current !== alto) cambioLienzo();
     puesto.current = alto;
@@ -174,7 +184,14 @@ function useLienzo({ W, H, techo, barra }: Medidas, alLado: boolean) {
     const escala = visor ? visor.escalaEn(W, alto) / visor.escalaEn(W, puesto.current) : alto / puesto.current;
     c.style.transform = `translateY(${(alto - puesto.current) / 2}px) scale(${escala})`;
   };
-  useLayoutEffect(() => { if (alLado || !puesto.current) fijar(0); }, [alLado, H, techo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (alLado || completa || !puesto.current) fijar(alLado ? 0 : abierto.current); }, [alLado, H, techo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const antes = useRef(completa);
+  useLayoutEffect(() => {
+    if (antes.current === completa) return;
+    antes.current = completa;
+    fijar(abierto.current); // al reducir, el cajón sigue a la altura en que se dejó
+    visor?.verCompleto(0);
+  }, [completa]); // eslint-disable-line react-hooks/exhaustive-deps
   return { caja, fijar, mover };
 }
 

@@ -76,6 +76,8 @@ export const AplicacionSchema = z.object({
   tecnica: z.enum(['plano', 'bordado', 'hule', 'grabado']),
   /** Material del catálogo que limita sus colores (el hilo). Sin este dato, van todos. */
   materialId: z.string().min(1).optional(),
+  /** De qué es su color: hilo, tinta… Sin este dato, sólo «color». */
+  insumo: z.string().min(1).optional(),
   superficie: SuperficieSchema,
 });
 export type Aplicacion = z.infer<typeof AplicacionSchema>;
@@ -130,6 +132,8 @@ export const Modelo3DSchema = z.object({
   /** Si falta, no se pueden agregar logos ni textos. */
   propios: PropiosSchema.optional(),
   vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
+  /** La hoja para el proveedor: qué vistas lleva siempre y el logo de su encabezado. */
+  ficha: z.object({ vistas: z.array(z.string().min(1)).min(1), marca: ruta.optional() }).optional(),
 });
 
 export const MoldeSchema = z
@@ -176,6 +180,7 @@ export const MoldeSchema = z
         if (l.malla && !(l.malla in m.modelo3d.piezas)) ctx.addIssue({ code: 'custom', message: `El logo ${id} usa una pieza que no existe: ${l.malla}` });
         if (l.escala[0] > 1 || l.escala[1] < 1) ctx.addIssue({ code: 'custom', message: `La escala del logo ${id} debe incluir su tamaño original (1)` });
       }
+      for (const v of m.modelo3d.ficha?.vistas ?? []) if (!m.modelo3d.vistas.some((x) => x.id === v)) ctx.addIssue({ code: 'custom', message: `La ficha usa una vista que no existe: ${v}` });
       const p = m.modelo3d.propios;
       if (p && !aplicaciones.has(p.aplicacion)) ctx.addIssue({ code: 'custom', message: `Los logos propios usan una aplicación que no existe: ${p.aplicacion}` });
       if (p && (p.escala[0] > 1 || p.escala[1] < 1)) ctx.addIssue({ code: 'custom', message: 'La escala de los logos propios debe incluir su tamaño original (1)' });

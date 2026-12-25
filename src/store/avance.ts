@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { huella, SIN_AVANCE, type Avance } from '../model/ruta';
+import { huella, loQueSeManda, SIN_AVANCE, type Avance } from '../model/ruta';
 import { useDiseno } from './diseno';
 
 /** En qué va cada diseño se guarda aparte: no le cambia la fecha al diseño. En los respaldos viaja junto a él. */
@@ -44,12 +44,17 @@ export function marcarVista(vista: string) {
 /** Las partes que faltan van como venían. */
 export const asiVan = () => cambiar(() => ({ asiVan: true }));
 export const sinLogo = (si: boolean) => cambiar(() => ({ sinLogo: si }));
+/** Ya se compartió o se descargó la ficha del diseño abierto. */
+export function marcarMandado() {
+  const { diseno } = useDiseno.getState();
+  if (diseno) cambiar(() => ({ mandado: loQueSeManda(diseno) }));
+}
 
 export const ponerAvance = (id: string, avance: Avance) => useAvance.setState((s) => ({ de: { ...s.de, [id]: avance } }));
-/** Una copia va donde iba el original. */
+/** Una copia va donde iba el original, pero ella no se ha mandado. */
 export function copiarAvance(de: string, a: string) {
   const avance = useAvance.getState().de[de];
-  if (avance) ponerAvance(a, avance);
+  if (avance) ponerAvance(a, { ...avance, mandado: '' });
 }
 /** Olvida el de los diseños que ya no existen. */
 export function limpiarAvance(existe: (id: string) => boolean) {

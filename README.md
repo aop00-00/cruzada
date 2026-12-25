@@ -28,12 +28,13 @@ recortada a 1100 px de alto.
 
 ```
 src/engine3d/  visor 3D (sin React): modelo, materiales, luces, cámara, logos movibles
-src/engine/    motor 2D por capas (respaldo sin WebGL 2)
+src/engine/    motor 2D por capas (respaldo sin WebGL 2) y la ficha A4 del proveedor (exportFicha.ts y ficha/)
 src/arte/      convierte una imagen o un texto en logo: fondo, relieve y bordado (en un Web Worker)
 src/model/     tipos, esquemas zod, diseños y migraciones
 src/storage/   IndexedDB, guardado automático y respaldos .cruzada.json
 src/store/     Zustand (diseño con historial, biblioteca, dibujos listos, avance de cada diseño; estado de la interfaz)
 src/ui/        pantallas y componentes; components/21st/ son de 21st.dev, adaptados
+src/ui/ficha.ts fotografía el guante, arma la ficha y la deja lista para compartir
 src/ui/guia/   la guía de flechas: qué señalar (senal.ts), dónde (Guia.tsx) y cómo se ve (Reflector.tsx)
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
@@ -69,7 +70,9 @@ medidas y lo que falta están en [docs/PLAN-3D.md](docs/PLAN-3D.md).
    `aplicacion` original, límites de `escala` y una o dos `capas`. Una capa con
    `zona` toma el color de esa zona. `relieve` y `puntadas` son dos mapas que genera
    `modelado/texturas.py` a partir del dibujo.
-5. Agrégalo a `public/moldes/index.json`.
+5. `modelo3d.ficha` dice qué vistas lleva siempre la ficha y el logo de su encabezado. Los números se
+   acomodan solos.
+6. Agrégalo a `public/moldes/index.json`.
 
 No hay que tocar código.
 

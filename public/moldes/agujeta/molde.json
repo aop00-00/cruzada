@@ -548,6 +548,7 @@
         "id": "impreso",
         "nombre": "Impreso",
         "detalle": "Tinta sobre la piel",
+        "insumo": "Tinta",
         "tecnica": "plano",
         "superficie": {
           "rugosidad": 0.46,
@@ -562,6 +563,7 @@
         "id": "vinil",
         "nombre": "Vinil",
         "detalle": "Película lisa y brillante",
+        "insumo": "Vinil",
         "tecnica": "plano",
         "superficie": {
           "rugosidad": 0.35,
@@ -576,6 +578,7 @@
         "id": "foil",
         "nombre": "Metálico",
         "detalle": "Estampado con brillo de metal",
+        "insumo": "Lámina",
         "tecnica": "plano",
         "superficie": {
           "rugosidad": 0.24,
@@ -590,6 +593,7 @@
         "id": "bordado",
         "nombre": "Bordado",
         "detalle": "Hilo cosido sobre la piel",
+        "insumo": "Hilo",
         "tecnica": "bordado",
         "materialId": "hilo-bordado",
         "superficie": {
@@ -605,6 +609,7 @@
         "id": "hule",
         "nombre": "Hule 3D",
         "detalle": "Pieza de goma con volumen",
+        "insumo": "Hule",
         "tecnica": "hule",
         "superficie": {
           "rugosidad": 0.42,
@@ -676,6 +681,14 @@
         "giro": 0,
         "inclinacion": 0
       }
-    ]
+    ],
+    "ficha": {
+      "vistas": [
+        "dorso",
+        "palma",
+        "tres-cuartos"
+      ],
+      "marca": "3d/logo-ovalo.webp"
+    }
   }
 }

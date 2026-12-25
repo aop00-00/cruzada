@@ -22,6 +22,8 @@ interface EstadoDiseno {
   eliminarElemento(id: string): void;
   /** No es un paso de historial. */
   renombrar(nombre: string): void;
+  /** Notas para el proveedor. Tampoco. */
+  anotar(notas: string): void;
 }
 
 /** Lo propio de un elemento; su lugar y aplicación van por `cambiarLogo`. */
@@ -43,6 +45,13 @@ export const useDiseno = create<EstadoDiseno>()(
         set({ diseno: { ...d, ...cambios, editado: new Date().toISOString() } });
         if (sigue) historial.resume();
         ultimo = { gesto, diseno: get().diseno };
+      };
+      /** Fuera del historial: ↶ es para el guante, y deshacer un color no debe regresar el nombre o las notas de antes. */
+      const ponerAparte = (cambios: Pick<Partial<Diseno>, 'nombre' | 'notas'>) => {
+        const historial = useDiseno.temporal.getState();
+        historial.pause();
+        set({ diseno: { ...get().diseno!, ...cambios, editado: new Date().toISOString() } });
+        historial.resume();
       };
       return {
         diseno: null,
@@ -83,12 +92,12 @@ export const useDiseno = create<EstadoDiseno>()(
           if (d?.elementos.some((e) => e.id === id)) poner({ elementos: d.elementos.filter((e) => e.id !== id) });
         },
         renombrar(nombre) {
-          const limpio = nombre.trim(), d = get().diseno, historial = useDiseno.temporal.getState();
-          if (!d || !limpio || limpio === d.nombre) return;
-          // Fuera del historial: ↶ es para el guante, y deshacer un color no debe regresar el nombre anterior.
-          historial.pause();
-          set({ diseno: { ...d, nombre: limpio, editado: new Date().toISOString() } });
-          historial.resume();
+          const limpio = nombre.trim(), d = get().diseno;
+          if (d && limpio && limpio !== d.nombre) ponerAparte({ nombre: limpio });
+        },
+        anotar(notas) {
+          const d = get().diseno;
+          if (d && notas !== (d.notas ?? '')) ponerAparte({ notas: notas || undefined });
         },
       };
     },

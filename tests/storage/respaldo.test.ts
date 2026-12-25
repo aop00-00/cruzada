@@ -36,6 +36,12 @@ describe('respaldo', () => {
     }
   });
 
+  it('un respaldo de antes de la ficha entra con todo lo que llevaba', async () => {
+    const avance = { zonas: ['dorso'], vistas: ['palma'], de: 'x', asiVan: true, sinLogo: false };
+    const r = await cambiado((x) => { x.avances = { [d1.id]: avance }; });
+    expect(r.ok && r.avances[d1.id]).toEqual({ ...avance, mandado: '' });
+  });
+
   it('un archivo que no es un respaldo lo dice sin romperse', () => {
     for (const t of ['', '{', 'hola', '[]', 'null', '{"formato":"otro"}', JSON.stringify(d1)]) {
       const r = leerRespaldo(t);

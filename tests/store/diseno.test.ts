@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearDiseno, logoOriginal } from '../../src/model/diseno';
-import { mismaPose, useDiseno } from '../../src/store/diseno';
+import { mismaPose } from '../../src/model/diseno';
+import { useDiseno } from '../../src/store/diseno';
 import { conLogoEnVivo, useUI } from '../../src/store/ui';
 import { catalogo, molde } from '../helpers/datos';
 import { imagen, texto } from '../helpers/elementos';

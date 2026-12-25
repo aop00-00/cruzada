@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useStore } from 'zustand';
 import { temporal, type TemporalState } from 'zundo';
-import { conLogo, logoDe, type Diseno, type ElementoGrafico, type ElementoImagen, type ElementoTexto, type LogoDiseno, type ZonaDiseno } from '../model/diseno';
+import { conLogo, logoDe, mismaPose, type Diseno, type ElementoGrafico, type ElementoImagen, type ElementoTexto, type LogoDiseno, type ZonaDiseno } from '../model/diseno';
 
 /** Pasos de deshacer que se conservan (el mínimo pedido es 50). */
 export const PASOS_HISTORIAL = 100;
@@ -27,11 +27,6 @@ interface EstadoDiseno {
 export type CambiosElemento = Partial<Pick<ElementoImagen, 'nombre' | 'archivoId' | 'fondo' | 'colorId'> | Pick<ElementoTexto, 'texto' | 'tipografiaId' | 'colorId'>>;
 
 type Historico = Pick<EstadoDiseno, 'diseno'>;
-
-/** Mismo lugar, tamaño y giro. La aplicación no cuenta. */
-export function mismaPose(a: LogoDiseno, b: LogoDiseno): boolean {
-  return a.escala === b.escala && a.giro === b.giro && a.centro.every((v, i) => v === b.centro[i]) && a.eje.every((v, i) => v === b.eje[i]);
-}
 
 let ultimo: { gesto?: string; diseno: Diseno | null } = { diseno: null };
 

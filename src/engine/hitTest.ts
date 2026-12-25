@@ -12,6 +12,10 @@ export function zonaEnPunto(mapa: MapaZonas, x: number, y: number, radio = 0): s
   const directo = leer(cx, cy);
   if (directo) return zonas[directo - 1]!;
   if (radio <= 0) return null;
+  // Un hueco grande rodeado de piel (el caballero impreso) es de la zona que lo rodea.
+  const hacia = (dx: number, dy: number) => { for (let x = cx, y = cy; x >= 0 && y >= 0 && x < ancho && y < alto; x += dx, y += dy) { const v = leer(x, y); if (v) return { v, d: Math.abs(x - cx) + Math.abs(y - cy) }; } return null; };
+  const lados = [hacia(-1, 0), hacia(1, 0), hacia(0, -1), hacia(0, 1)];
+  if (lados.every((l) => l !== null)) return zonas[lados.reduce((a, b) => (b.d < a.d ? b : a)).v - 1]!;
   let mejor = 0, mejorD = Infinity;
   const r = Math.ceil(radio), r2 = radio * radio;
   for (let dy = -r; dy <= r; dy++) {

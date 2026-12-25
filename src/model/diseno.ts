@@ -96,6 +96,11 @@ export function conLogo(d: Diseno, id: string, cambios: Partial<LogoDiseno>): Di
   return { ...d, elementos: d.elementos.map((e) => (e.id === id ? { ...e, ...cambios } : e)) };
 }
 
+/** Mismo lugar, tamaño y giro. La aplicación no cuenta. */
+export function mismaPose(a: LogoDiseno, b: LogoDiseno): boolean {
+  return a.escala === b.escala && a.giro === b.giro && a.centro.every((v, i) => v === b.centro[i]) && a.eje.every((v, i) => v === b.eje[i]);
+}
+
 /** Copia independiente, con su propio id. */
 export function duplicarDiseno(d: Diseno, nombre: string, ahora = new Date()): Diseno {
   const iso = ahora.toISOString();

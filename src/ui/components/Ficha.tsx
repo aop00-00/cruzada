@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import { Icono, type NombreIcono } from './Icono';
 
 interface Props {
-  icono: NombreIcono;
+  icono: ReactNode;
   children: ReactNode;
   /** Se ve apagada, pero se puede enfocar y leer. */
   apagada?: boolean;
@@ -18,11 +17,11 @@ export function Ficha({ icono, children, apagada = false, prendida, onClick }: P
       onClick={() => apagada || onClick()}
       aria-disabled={apagada}
       aria-pressed={prendida}
-      className={`flex min-h-[4.75rem] w-[4.75rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 text-xs font-medium leading-tight aria-disabled:opacity-40 ${
-        prendida ? 'border-white bg-white text-neutral-900' : 'border-borde bg-panel-2 text-neutral-200'
+      className={`flex min-h-[4.75rem] w-[5.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 text-[13px] font-medium leading-tight aria-disabled:opacity-40 ${
+        prendida ? 'bg-white text-tinta' : 'bg-panel-2'
       }`}
     >
-      <Icono nombre={icono} />
+      <span aria-hidden className="[&>svg]:h-[22px] [&>svg]:w-[22px] [&>svg]:stroke-[1.9]">{icono}</span>
       {children}
     </button>
   );

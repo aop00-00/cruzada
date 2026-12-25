@@ -72,7 +72,7 @@ describe('gestos sobre el guante', () => {
     g.abajo(1, p(150, 150));
     g.mover(1, p(153, 151));
     g.arriba(1, p(153, 151));
-    expect(avisos.tocar).toHaveBeenCalledWith({ zona: null, logo: 'espada' });
+    expect(avisos.tocar).toHaveBeenCalledWith({ zona: null, logo: 'espada', x: 153, y: 151 });
     expect(visor.girar).not.toHaveBeenCalled();
     expect(visor.tomarLogo).not.toHaveBeenCalled();
   });
@@ -128,13 +128,24 @@ describe('gestos sobre el guante', () => {
     expect(avisos.tocar).not.toHaveBeenCalled();
   });
 
+  it('si no se deja levantar, el logo no se mueve', () => {
+    const { g, visor, avisos } = montar(null);
+    avisos.levantar.mockReturnValue(false as never);
+    g.abajo(1, p(150, 150));
+    vi.advanceTimersByTime(ESPERA_LEVANTAR);
+    g.mover(1, p(260, 150));
+    g.arriba(1, p(260, 150));
+    expect(visor.tomarLogo).not.toHaveBeenCalled();
+    expect(avisos.soltar).not.toHaveBeenCalled();
+  });
+
   it('dedo quieto sobre la piel no levanta nada', () => {
     const { g, avisos } = montar(null);
     g.abajo(1, p(20, 20));
     vi.advanceTimersByTime(ESPERA_LEVANTAR + 20);
     expect(avisos.levantar).not.toHaveBeenCalled();
     g.arriba(1, p(20, 20));
-    expect(avisos.tocar).toHaveBeenCalledWith({ zona: 'dorso', logo: null });
+    expect(avisos.tocar).toHaveBeenCalledWith({ zona: 'dorso', logo: null, x: 20, y: 20 });
   });
 
   it('dos dedos sobre el logo elegido lo escalan y giran; al quitar uno no brinca', () => {

@@ -16,6 +16,13 @@ describe('zonaEnPunto', () => {
     expect(zonaEnPunto(m, 2, 0, 2)).toBe('a');
     expect(zonaEnPunto(m, 4, 0, 2)).toBeNull();
   });
+  it('un hueco grande es de la zona que lo rodea, y lo de afuera no', () => {
+    const g = new Uint8ClampedArray(20 * 20 * 4), pinta = (x0: number, x1: number, y0: number, y1: number, a: number) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) g.set([a ? 255 : 0, 0, 0, a], (y * 20 + x) * 4); };
+    pinta(2, 18, 2, 18, 255);
+    pinta(5, 15, 5, 15, 0);
+    const con = construirMapaZonas(g, 20, 20, [{ id: 'a', colorId: '#FF0000' }]);
+    expect([zonaEnPunto(con, 10, 10, 1), zonaEnPunto(con, 0, 10, 1), zonaEnPunto(con, 10, 10)]).toEqual(['a', null, null]);
+  });
   it('no falla fuera de la imagen', () => expect(zonaEnPunto(m, -10, 50, 3)).toBeNull());
 });
 

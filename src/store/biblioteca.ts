@@ -5,6 +5,7 @@ import type { Molde } from '../model/molde';
 import type { Almacen, Miniatura } from '../storage/almacen';
 import { Autoguardado, type EstadoGuardado } from '../storage/autoguardado';
 import { archivosDe, crearRespaldo, leerRespaldo } from '../storage/respaldo';
+import { copiarAvance, limpiarAvance } from './avance';
 import { useDiseno } from './diseno';
 
 interface EstadoBiblioteca {
@@ -36,6 +37,9 @@ interface Origen {
 }
 
 export type Biblioteca = ReturnType<typeof crearBiblioteca>;
+
+/** Las primeras miniaturas llevaban fondo gris (JPG): se vuelven a sacar. */
+const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.editado && !m.imagen.startsWith('data:image/jpeg');
 
 const porFecha = (a: Diseno, b: Diseno) => b.editado.localeCompare(a.editado);
 
@@ -122,20 +126,24 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     refrescar,
     vaciar: () => auto.vaciar(),
 
-    /** Lee lo guardado y abre el último diseño, o uno nuevo. Dice si se quedó en la lista. */
-    async iniciar(): Promise<'editor' | 'disenos'> {
+    /** Lee lo guardado y abre el último diseño, o uno nuevo. Dice con qué se empieza: el diseño, la lista o, si no hay nada, la bienvenida. */
+    async iniciar(): Promise<'editor' | 'disenos' | 'bienvenida'> {
       try {
         const [{ disenos, ilegibles }, miniaturas, ultimo] = await Promise.all([almacen.leerDisenos(), almacen.leerMiniaturas(), almacen.leerUltimo()]);
         poner({ disenos: disenos.sort(porFecha), miniaturas, ilegibles });
         // Los ilegibles pueden usar archivos que aquí no se ven.
-        if (!ilegibles) almacen.limpiarArchivos(archivosDe(disenos)).catch(() => undefined);
+        if (!ilegibles) {
+          almacen.limpiarArchivos(archivosDe(disenos)).catch(() => undefined);
+          limpiarAvance((id) => disenos.some((d) => d.id === id));
+        }
         if (ultimo && (await abrir(ultimo))) return 'editor';
       } catch (e) {
         poner({ guardado: 'error' });
         alFallar(e);
       }
       nuevo();
-      return leer().disenos.length ? 'disenos' : 'editor';
+      const { disenos, ilegibles, guardado } = leer();
+      return guardado === 'error' ? 'editor' : disenos.length || ilegibles ? 'disenos' : 'bienvenida';
     },
 
     /** Se cerró el editor: la próxima vez la app abre en la lista. */
@@ -152,9 +160,10 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
       const base = d.nombre.replace(/^Copia( \d+)? de /, '');
       const copia = duplicarDiseno(d, nombreLibre(nombres(), (n) => `Copia${n > 1 ? ` ${n}` : ''} de ${base}`));
       await guardar(copia);
+      copiarAvance(id, copia.id);
       enLista(copia);
       const m = leer().miniaturas[id];
-      if (m?.editado === d.editado) await ponerMiniatura(copia, m.imagen);
+      if (m && alCorriente(m, d)) await ponerMiniatura(copia, m.imagen);
       return copia;
     },
 
@@ -173,6 +182,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
       await almacen.eliminarDiseno(id);
       const { [id]: _, ...miniaturas } = leer().miniaturas;
       poner({ disenos: leer().disenos.filter((d) => d.id !== id), miniaturas });
+      limpiarAvance((x) => x !== id);
       if (abierto()?.id !== id) return;
       await almacen.guardarUltimo(null);
       nuevo();
@@ -218,7 +228,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     retratos(): Promise<void> {
       return (retratando ??= (async () => {
         for (;;) {
-          const d = leer().disenos.find((x) => leer().miniaturas[x.id]?.editado !== x.editado), imagen = d && (await retratar(d));
+          const d = leer().disenos.find((x) => !alCorriente(leer().miniaturas[x.id], x)), imagen = d && (await retratar(d));
           if (!d || !imagen) return;
           // Pudieron eliminarlo mientras se le tomaba la foto. Sin espacio, la foto se queda sólo en memoria.
           if (buscar(d.id)) await ponerMiniatura(d, imagen).catch(() => undefined);

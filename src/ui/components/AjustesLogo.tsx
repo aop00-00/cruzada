@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import type { PoseLogo } from '../../engine3d/tipos';
 import { envolver, iman } from '../gestos';
 import { Deslizador } from './Deslizador';
@@ -33,7 +34,7 @@ export function AjustesLogo({ pose, limites, sentido, alInicio, textoInicio, onV
           onVer={(v) => onVer({ giro: sentido * v || 0 })} onGuardar={onGuardar}
         />
       </div>
-      <Ficha icono="volver" apagada={alInicio} onClick={onInicio}>{textoInicio}</Ficha>
+      <Ficha icono={<RotateCcw />} apagada={alInicio} onClick={onInicio}>{textoInicio}</Ficha>
     </div>
   );
 }

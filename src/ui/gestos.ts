@@ -49,11 +49,17 @@ export interface VisorGestos {
   desplazar(dx: number, dy: number): void;
 }
 
+export interface Toque extends Punto {
+  zona: string | null;
+  logo: string | null;
+}
+
 export interface AvisosGestos {
   logoSeleccionado(): string | null;
-  tocar(que: { zona: string | null; logo: string | null }): void;
-  /** Se dejó el dedo sobre un logo sin elegir: queda elegido y tomado. */
-  levantar(logo: string): void;
+  /** Un toque, y dónde fue. */
+  tocar(que: Toque): void;
+  /** Se dejó el dedo sobre un logo sin elegir: queda elegido y tomado, salvo que devuelva false. */
+  levantar(logo: string): boolean | void;
   /** true mientras hay un logo tomado. */
   moviendo(si: boolean): void;
   /** Fin del gesto. `pose` es lo que hay que guardar; null si nada cambió. */
@@ -149,7 +155,7 @@ export class Gestos {
     if (this.quedaUno()) return;
     const toque = this.modo === 'espera' && performance.now() - this.inicio.t <= TOQUE_MAX;
     this.terminar();
-    if (toque) this.avisos.tocar(this.visor.tocarEn(p.x, p.y));
+    if (toque) this.avisos.tocar({ ...this.visor.tocarEn(p.x, p.y), ...p });
   }
 
   /** El sistema quitó el dedo (llamada, gesto del celular): se guarda lo que haya, nunca cuenta como toque. */
@@ -208,7 +214,7 @@ export class Gestos {
     const { x, y } = this.inicio;
     const id = this.visor.tocarEn(x, y).logo;
     if (!id || this.modo !== 'espera') return;
-    this.avisos.levantar(id);
+    if (this.avisos.levantar(id) === false) return;
     // Dejar el dedo puesto y soltarlo sólo elige: el logo no se corre por el temblor del dedo.
     if (this.tomar(id, this.inicio)) this.rearme = { x, y };
   };

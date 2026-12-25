@@ -1,13 +1,26 @@
 @import "tailwindcss";
 
+/* Una sola letra para toda la app, de todos los gruesos. Sólo el alfabeto latino: así pesa 33 KB. */
+@font-face {
+  font-family: "Saira Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/saira/files/saira-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 @theme {
-  --color-tinta: #0b0b0c;
-  --color-panel: #151517;
-  --color-panel-2: #1f1f22;
-  --color-borde: #2c2c30;
-  --color-texto-2: #a1a1a8;
-  --color-escenario: #e7e7ea;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-tinta: #0e0f11;
+  --color-panel: #17181b;
+  --color-panel-2: #292b30;
+  --color-texto-2: #b6b9c0;
+  --font-sans: "Saira Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Nada por debajo de 13 px. */
+  --text-xs: 0.8125rem;
+}
+
+:root {
+  --muesca: env(safe-area-inset-top);
 }
 
 html,
@@ -20,6 +33,11 @@ body,
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: #fff;
+  color: var(--color-tinta);
 }
 
 body {
@@ -36,10 +54,6 @@ body {
 }
 .pb-seguro {
   padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
-}
-
-.escenario {
-  background: radial-gradient(95% 70% at 50% 42%, #474b52 0%, #2a2d32 48%, #131416 100%);
 }
 
 .sin-scrollbar {
@@ -59,16 +73,23 @@ body {
   outline-offset: -4px;
 }
 
-/* Celular acostado: el guante a la izquierda y el panel a la derecha, cada uno con todo el alto. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .editor {
-    display: grid;
-    grid-template: "guante cabeza" auto "guante panel" minmax(0, 1fr) / minmax(0, 1fr) minmax(18rem, 23rem);
-  }
-  .editor > header { grid-area: cabeza; }
-  .editor > main { grid-area: guante; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
-  .editor > section { grid-area: panel; border-radius: 0; box-shadow: none; }
-  .sobre-guante { left: calc(0.75rem + env(safe-area-inset-left)); right: calc(23.75rem + env(safe-area-inset-right)); }
+/* ---------- Dónde va cada cosa ---------- */
+
+/* Lo que va encima del guante. En el celular es todo el ancho; con los controles al lado, lo que ellos dejan. */
+.sobre-guante {
+  right: 0;
+}
+.raiz[data-allado] {
+  --columna: clamp(18rem, 42vw, 24rem);
+}
+.raiz[data-allado] .sobre-guante {
+  right: var(--columna);
+}
+/* La columna, para celular acostado y pantallas anchas. */
+.columna {
+  width: var(--columna);
+  padding-block: calc(0.25rem + env(safe-area-inset-top)) max(env(safe-area-inset-bottom), 0.25rem);
+  box-shadow: -10px 0 30px rgb(0 0 0 / 0.28);
 }
 
 /* Avisos sobre el guante: aparecen sin llamar de más la atención. */
@@ -134,9 +155,112 @@ dialog::backdrop {
   outline: none;
 }
 
+/* ---------- Escenario ---------- */
+.entra-luz { animation: aparece 0.9s ease-out; }
+/* Un grano muy leve: sin él, los degradados oscuros se ven en escalones. */
+.grano { opacity: 0.5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); }
+
+/* ---------- Bienvenida ---------- */
+.portada { height: 100%; -webkit-mask: linear-gradient(#000 45%, transparent 60%); mask: linear-gradient(#000 45%, transparent 60%); animation: aparece 0.6s ease-out; }
+.portada img { position: absolute; top: 1dvh; left: 52%; height: 80dvh; max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes llega { from { transform: translateX(-50%) translateY(2.5%) scale(1.035); } }
+.titular { font-size: clamp(2.25rem, 11.4vw, 3rem); font-weight: 650; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
+
+/* Con lugar a lo ancho: la frase a un lado y el guante al otro. Es la misma medida que usa Escena.tsx. */
+@media (orientation: landscape) and (max-height: 500px), (min-width: 760px) {
+  .bienvenida > .portada { left: 42%; -webkit-mask: none; mask: none; }
+  .bienvenida > .portada img { top: 4dvh; left: 50%; height: 92dvh; }
+  .bienvenida > div:last-child { width: min(26rem, 44%); margin-block: auto; margin-left: max(0px, calc(50% - 34rem)); }
+  .titular { font-size: clamp(2rem, 11dvh, 4rem); }
+}
+
+/* ---------- Cajón y barra de abajo ---------- */
+.cajon { box-shadow: 0 -10px 30px rgb(0 0 0 / 0.28); touch-action: none; will-change: transform; }
+.pan-x { touch-action: pan-x; }
+/* Las filas se desvanecen en la orilla derecha: se ve que siguen. */
+.orilla-libre { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 44px), rgb(0 0 0 / 0.25)); mask: linear-gradient(90deg, #000 calc(100% - 44px), rgb(0 0 0 / 0.25)); }
+[data-desliza] { touch-action: pan-y; }
+.barra { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+.barra > div { box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); }
+/* Con el cajón arriba, la barra deja de flotar: es la base de la hoja. */
+.barra::before { content: ""; position: absolute; inset: 0; background: var(--color-panel); opacity: 0; transition: opacity 0.18s; }
+.barra > div { position: relative; }
+.barra[data-abierta]::before { opacity: 1; }
+.barra[data-abierta] > div { box-shadow: none; }
+.linea { transition: opacity 0.16s; }
+/* Celular acostado: el renglón de «Mis diseños» le quitaría la mitad a la lista. */
+@media (max-height: 500px) { .barra .linea { display: none; } }
+:root[data-cede="barra"] .linea[data-linea="barra"], :root[data-cede="linea"] .linea[data-linea="vistas"] { opacity: 0; }
+.sin-color { background: linear-gradient(135deg, transparent 46%, #fff 46% 54%, transparent 54%), var(--color-panel-2); }
+.avanza { transition: stroke-dasharray 0.4s ease-out; }
+.pasos { animation: abre-pasos 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: calc(100% - 60px) 0; }
+@keyframes abre-pasos { from { opacity: 0; transform: scale(0.95) translateY(-6px); } }
+
+/* La lista de revisar se desvanece abajo: se ve que sigue. */
+.sigue-abajo { -webkit-mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 0.12)); mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 0.12)); }
+/* Al escribir, el guante se sigue viendo. */
+.escribir::backdrop { background: rgb(5 6 8 / 0.3); }
+
+/* ---------- La parte elegida, sobre el guante ---------- */
+.contorno { opacity: 0; transition: opacity 0.12s; }
+.contorno[data-listo] { opacity: 1; transition-duration: 0.28s; }
+.contorno path { fill: none; stroke: #fff; stroke-width: 1.75; stroke-linejoin: round; }
+.contorno .sombra { stroke: rgb(8 9 11 / 0.55); stroke-width: 4.5; }
+.contorno[data-sigue] path:not(.sombra) { stroke-width: 2.25; stroke-dasharray: 7 6; stroke-linecap: round; animation: camina 1.1s linear infinite; }
+@keyframes camina { to { stroke-dashoffset: -13; } }
+
+/* ---------- La guía, como reflector ---------- */
+.raiz[data-moviendo] .guia, .raiz[data-conpasos] .guia:not([data-leccion="revisar"]) { opacity: 0; }
+.guia { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; transition: opacity 0.15s; animation: aparece 0.25s ease-out; }
+@keyframes guia-toca { 0%, 100% { transform: none; } 45% { transform: scale(0.72); } }
+@keyframes guia-arrastra { 0%, 12% { transform: none; } 60%, 80% { transform: translate(34px, -26px); } 100% { transform: none; } }
+@keyframes guia-gira { 0%, 100% { transform: translate(-58px, -6px); } 25% { transform: translate(-30px, 4px); } 50% { transform: translate(58px, -6px); } 75% { transform: translate(30px, 4px); } }
+.foco { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%; will-change: transform; }
+.foco { box-shadow: 0 0 0 9999px #050608; }
+.foco::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(closest-side, transparent 66%, #050608 97%); }
+.aro { position: absolute; border: 2.5px solid #fff; animation: aparece 0.25s 0.12s both ease-out; }
+.aro::after { content: ""; position: absolute; inset: -2.5px; border: 2.5px solid #fff; border-radius: inherit; animation: onda 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; }
+.toque, .giro, .flecha { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.toque i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--color-tinta), 0 0 0 6px #fff; animation: guia-toca 1.3s ease-in-out infinite; }
+.toque i[data-gesto="arrastrar"] { animation: guia-arrastra 2.2s ease-in-out infinite; }
+.guia[data-discreta] .toque i { left: -7px; top: -7px; width: 14px; height: 14px; box-shadow: 0 0 0 3px var(--color-tinta), 0 0 0 5px #fff; }
+.flecha svg { position: absolute; top: -16px; overflow: visible; animation: empuja 0.9s cubic-bezier(0.45, 0, 0.4, 1) infinite alternate; }
+.flecha path, .giro path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* Contorno oscuro: la flecha blanca también se ve sobre piel blanca. */
+.guia .flecha .orilla, .guia .giro .orilla { stroke: var(--color-tinta); stroke-width: 10; }
+@keyframes empuja { from { transform: translateX(-5px); } to { transform: translateX(2px); } }
+.giro svg { position: absolute; left: -104px; top: -28px; }
+.giro i { position: absolute; left: -14px; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--color-tinta), 0 0 0 6px #fff; animation: guia-gira 2.4s ease-in-out infinite; }
+.giro[data-rumbo="1"] i { animation: a-un-lado 1.7s cubic-bezier(0.4, 0, 0.3, 1) infinite; --ida: 62px; }
+.giro[data-rumbo="-1"] i { animation: a-un-lado 1.7s cubic-bezier(0.4, 0, 0.3, 1) infinite; --ida: -62px; }
+@keyframes a-un-lado { 0% { transform: translate(calc(var(--ida) * -1), -6px); opacity: 0; } 18% { opacity: 1; } 50% { transform: translate(0, 5px); } 82% { transform: translate(var(--ida), -6px); opacity: 1; } 100% { transform: translate(var(--ida), -6px); opacity: 0; } }
+@keyframes onda { 0% { transform: none; opacity: 0.8; } 70%, 100% { transform: scale(1.03, 1.16); opacity: 0; } }
+.tarjeta { position: absolute; left: 0; top: 0; display: flex; align-items: center; width: max-content; max-width: min(340px, calc(100vw - 20px)); min-height: 44px; padding: 7px 0 7px 16px; border-radius: 16px; background: #fff; color: var(--color-tinta); font-size: 16px; font-weight: 600; line-height: 1.2; text-wrap: balance; box-shadow: 0 0 0 2px var(--color-tinta), 0 8px 24px rgb(0 0 0 / 0.35); }
+.tarjeta .frase { display: block; min-width: 0; }
+.tarjeta .de { display: block; overflow: hidden; color: #55585e; font-size: 13px; font-weight: 500; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta .dice { display: block; }
+.tarjeta button { pointer-events: auto; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -7px 0; color: #55585e; }
+.tarjeta[data-discreta] { max-width: calc(100vw - 16px); min-height: 36px; padding: 4px 0 4px 14px; border-radius: 18px; font-size: 15px; }
+.tarjeta[data-discreta] button { width: 44px; margin: -8px 0; }
+.tarjeta[data-fija] { padding-right: 16px; }
+
+/* ---------- Vistas del guante ---------- */
+.vista { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 0; height: 104px; padding-bottom: 0.375rem; border-radius: 1rem; color: rgb(255 255 255 / 0.85); font-size: 13px; font-weight: 500; transition: background-color 0.15s; }
+.vista:active { background: rgb(255 255 255 / 0.2); }
+.vista[aria-pressed="true"] { background: linear-gradient(#aeb3bd, #d9dce1 66%, #fff 74%); color: var(--color-tinta); font-weight: 600; }
+
+/* Sin 3D no hay fotos de cada lado: sólo su nombre. */
+.vista.sin-foto { justify-content: center; height: 48px; padding: 0; font-size: 15px; }
+.vista.sin-foto[aria-pressed="true"] { background: #fff; }
+
+/* Pantallas bajitas: todo se aprieta un poco. */
+@media (max-height: 699px) { .vista:not(.sin-foto) { gap: 0.125rem; height: 84px; padding-bottom: 0.25rem; } }
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
   }
+  .giro[data-rumbo="1"] i { transform: translate(62px, -6px); }
+  .giro[data-rumbo="-1"] i { transform: translate(-62px, -6px); }
 }

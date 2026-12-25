@@ -1,10 +1,13 @@
 import { useUI, type Pantalla } from '../store/ui';
 
-interface Paso {
-  pantalla: Pantalla;
-  /** Tiene la lista detrás: «atrás» regresa a ella. */
-  desdeLista?: boolean;
-}
+/** Lo que queda en el historial del navegador por cada pantalla abierta. */
+interface Paso { pantalla: Pantalla }
+
+/** Qué tan adentro está cada pantalla: «atrás» siempre regresa a la de menos. */
+const NIVEL: Record<Pantalla, number> = { bienvenida: 0, disenos: 0, editor: 1, revisar: 2 };
+const EN_NIVEL: Pantalla[] = ['disenos', 'editor', 'revisar'];
+const pasoActual = () => (history.state as Partial<Paso> | null)?.pantalla;
+const reemplazar = (pantalla: Pantalla) => history.replaceState({ pantalla } satisfies Paso, '');
 
 /** El último toque que contó. */
 let toque: { hora: number; x: number; y: number; en: Element } | null = null;
@@ -14,18 +17,16 @@ function poner(pantalla: Pantalla) {
   if (toque) toque.hora = performance.now(); // la pantalla pudo tardar en cambiar
 }
 
-/** Hace que el botón «atrás» del teléfono regrese del editor a la lista, en vez de cerrar la app. */
+/** Hace que el botón «atrás» del teléfono vaya de revisar al editor y de ahí a la lista, en vez de cerrar la app. */
 export function iniciarNavegacion(pantalla: Pantalla): () => void {
-  const paso = history.state as Paso | null;
-  // La app abre en el último diseño, pero «atrás» lleva primero a la lista. Al recargar ya está puesta.
-  if (pantalla !== 'editor' || !paso?.desdeLista) history.replaceState({ pantalla: 'disenos' } satisfies Paso, '');
-  if (pantalla === 'editor' && !paso?.desdeLista) history.pushState({ pantalla, desdeLista: true } satisfies Paso, '');
+  const antes = pasoActual();
+  // Al recargar, lo de atrás ya está puesto, y si estaba revisando ahí sigue.
+  if (pantalla === 'editor' && antes && NIVEL[antes] >= 1) pantalla = antes;
+  else {
+    reemplazar(pantalla === 'editor' ? 'disenos' : pantalla);
+    if (pantalla === 'editor') history.pushState({ pantalla } satisfies Paso, '');
+  }
   poner(pantalla);
-  const alVolver = (e: PopStateEvent) => {
-    // Una hoja abierta en una pantalla escondida dejaría la app sin responder.
-    document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close());
-    poner((e.state as Paso | null)?.pantalla ?? 'disenos');
-  };
   addEventListener('popstate', alVolver);
   for (const t of TOQUES) addEventListener(t, ignorarSegundo, true);
   return () => {
@@ -34,10 +35,27 @@ export function iniciarNavegacion(pantalla: Pantalla): () => void {
   };
 }
 
-export function irAlEditor() {
-  if (useUI.getState().pantalla === 'editor') return; // dos toques a la misma tarjeta
-  history.pushState({ pantalla: 'editor', desdeLista: true } satisfies Paso, '');
-  poner('editor');
+/** Va en camino de regreso: el navegador tarda un momento en avisar, y un segundo toque se iría de más. */
+let volviendo = false;
+const alVolver = (e: PopStateEvent) => {
+  volviendo = false;
+  // Una hoja abierta en una pantalla escondida dejaría la app sin responder.
+  document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close());
+  poner((e.state as Paso | null)?.pantalla ?? 'disenos');
+};
+
+/** Cambia de pantalla. Hacia adentro deja puesto el camino de regreso; hacia afuera, regresa por él. */
+export function irA(pantalla: Pantalla) {
+  const actual = useUI.getState().pantalla, a = NIVEL[pantalla], de = NIVEL[actual];
+  if (pantalla === actual || volviendo) return; // dos toques a lo mismo
+  if (a < de) {
+    volviendo = true;
+    setTimeout(() => { volviendo = false; }, 600); // por si el navegador no tuviera a dónde regresar
+    return history.go(a - de);
+  }
+  if (!de) reemplazar('disenos'); // quien ya empezó un diseño regresa a la lista, no a la bienvenida
+  for (let n = de + 1; n <= a; n++) history.pushState({ pantalla: EN_NIVEL[n]! } satisfies Paso, '');
+  poner(pantalla);
 }
 
 const TOQUES = ['pointerdown', 'pointerup', 'click'] as const;
@@ -60,9 +78,3 @@ function ignorarSegundo(e: MouseEvent) {
 
 const nombre = (e: Element) => e.getAttribute('aria-label');
 const esElMismo = (a: Element, b: Element) => a === b || (!!nombre(a) && nombre(a) === nombre(b));
-
-export function irAMisDisenos() {
-  if ((history.state as Paso | null)?.desdeLista) return history.back();
-  history.replaceState({ pantalla: 'disenos' } satisfies Paso, '');
-  poner('disenos');
-}

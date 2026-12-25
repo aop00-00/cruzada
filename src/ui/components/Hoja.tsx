@@ -11,13 +11,13 @@ export function Hoja({ titulo, onCerrar, children }: Props) {
   const hoja = useDialogo(onCerrar), desde = useRef<EventTarget | null>(null);
   return (
     <dialog
-      {...hoja} aria-label={titulo} className="hoja m-0 mx-auto mt-auto mb-(--teclado) w-full max-w-md rounded-t-2xl bg-panel p-0 text-inherit"
+      {...hoja} aria-label={titulo} className="hoja m-0 mx-auto mt-auto mb-(--teclado) w-full max-w-md rounded-t-[26px] bg-panel p-0 text-inherit"
       onPointerDown={(e) => { desde.current = e.target; }}
       // Seleccionar un texto con el ratón y soltarlo afuera también manda un clic: ése no cierra.
       onClick={(e) => e.target === e.currentTarget && desde.current === e.currentTarget && e.currentTarget.close()}
     >
       <div className="pb-seguro px-4 pt-4">
-        <p className="mb-3 text-center text-sm font-semibold wrap-anywhere text-texto-2">{titulo}</p>
+        <p className="mb-3 text-center text-[15px] font-semibold wrap-anywhere text-texto-2">{titulo}</p>
         {children}
       </div>
     </dialog>
@@ -50,9 +50,10 @@ export function useDialogo(onCerrar: () => void) {
 }
 
 /** Renglón de acción dentro de una hoja. */
-export function Accion({ children, onClick, peligro = false }: { children: ReactNode; onClick(): void; peligro?: boolean }) {
+export function Accion({ icono, children, onClick, peligro = false }: { icono: ReactNode; children: ReactNode; onClick(): void; peligro?: boolean }) {
   return (
-    <button onClick={onClick} className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-3 text-left text-base ${peligro ? 'text-red-400' : ''}`}>
+    <button onClick={onClick} className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-base font-medium active:bg-white/10 ${peligro ? 'text-red-400' : ''}`}>
+      <span aria-hidden className="[&>svg]:h-[22px] [&>svg]:w-[22px] [&>svg]:stroke-[1.9]">{icono}</span>
       {children}
     </button>
   );

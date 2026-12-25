@@ -13,7 +13,10 @@
     "iconos": "tsx scripts/iconos.ts"
   },
   "dependencies": {
+    "@fontsource-variable/saira": "^5.3.1",
     "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.188.0",

@@ -1,4 +1,4 @@
-import type { PoseLogo, Vec3 } from './tipos';
+import type { Modelo3D, PoseLogo, Vec3 } from './tipos';
 
 /**
  * Matemáticas de un logo puesto sobre la piel: hacia dónde queda su «derecha» y su «arriba»,
@@ -87,4 +87,13 @@ export function normalizarGiro(g: number): number {
   if (g > -180 && g <= 180) return g;
   const r = ((g % 360) + 360) % 360;
   return r > 180 ? r - 360 : r;
+}
+
+/** El logo de la marca, y cuál de sus capas, que toma su color de esta zona. */
+export function logoDeZona(modelo: Pick<Modelo3D, 'logos'>, zona: string): { id: string; capa: number } | null {
+  for (const [id, l] of Object.entries(modelo.logos)) {
+    const capa = l.capas.findIndex((c) => c.zona === zona);
+    if (capa >= 0) return { id, capa };
+  }
+  return null;
 }

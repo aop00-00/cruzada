@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { anguloEntre, ejeEstable, normalizarGiro, suave, unitario } from './colocacion';
 import { crearEstudio } from './estudio';
 import { Logos, type DatosLogo, type PielUnida } from './logos';
+import { MapaDeZonas, type Camara3D } from './mapa';
 import { aplicarSuperficie, crearMaterial, type MaterialPieza, type TexturasPiel } from './materiales';
 import type { Golpe } from './superficie';
 import type { EstilosLogos3D, EstilosZonas3D, Modelo3D, Pieza3D, PoseLogo, Vec3, Vista3D } from './tipos';
@@ -21,22 +22,12 @@ const ANCHO = 8.9;
 const SEPARACION = 7.9;
 /** El eje de giro va al centro de la silueta, no al del puño. */
 const EJE_X = 0.55;
+/** Grados que se le perdonan a una vista: más que esto ya enseña otro lado. */
+const CERCA = 12;
 
 interface PiezaViva extends MaterialPieza {
   def: Pieza3D;
   mallas: Mesh[];
-}
-
-interface Estado {
-  giro: number;
-  inclinacion: number;
-  zoom: number;
-  /** Desplazamiento de la cámara al acercar, en unidades del guante: derecha y arriba de la pantalla. */
-  mx: number;
-  my: number;
-  /** -1 = guante izquierdo al centro, 0 = par, 1 = derecho. */
-  foco: number;
-  sep: number;
 }
 
 /** Logo que lleva el dedo. */
@@ -73,11 +64,11 @@ export class Visor3D {
   private costuras: Vec3[] = [];
   private texturas: Texture[] = [];
   private rayo = new Raycaster();
-  private estado: Estado = { giro: 0, inclinacion: 0, zoom: 1, mx: 0, my: 0, foco: -1, sep: 13 };
-  private meta: Estado | null = null;
+  private estado: Camara3D = { giro: 0, inclinacion: 0, zoom: 1, mx: 0, my: 0, foco: -1, sep: 13 };
+  private meta: Camara3D | null = null;
   /** La animación en curso sólo termina de centrar el guante. */
   private interrumpida = false;
-  private origen: Estado | null = null;
+  private origen: Camara3D | null = null;
   private inicioAnim = 0;
   private durAnim = 0;
   private pulsoZona: { zona: string; t0: number } | null = null;
@@ -96,6 +87,8 @@ export class Visor3D {
   ultimoCuadroMs = 0;
   /** Se llama después de cada cuadro. */
   alDibujar: (() => void) | null = null;
+  /** Dónde está cada zona en la pantalla y cuál es su orilla. */
+  readonly mapa: MapaDeZonas;
 
   constructor(readonly canvas: HTMLCanvasElement, private modelo: Modelo3D, private urlBase: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -103,6 +96,21 @@ export class Visor3D {
     this.renderer.toneMappingExposure = 0.86;
     canvas.addEventListener('webglcontextlost', this.alPerder);
     canvas.addEventListener('webglcontextrestored', this.alRecuperar);
+    const v = this;
+    this.mapa = new MapaDeZonas({
+      renderer: this.renderer, escena: this.escena, camara: this.camara, piezas: this.piezas, izq: this.izq, der: this.der,
+      get logos() { return v.logos; },
+      get tam() { return v.tam; },
+      get estado() { return v.estado; },
+      set estado(e) { v.estado = e; },
+      acomodar: () => this.acomodar(),
+      aPantalla: (g, p) => this.aPantalla(g, p),
+      rayoLocal: (g, x, y) => this.rayoLocal(g, x, y),
+      golpePiel: (x, y) => this.golpePiel(x, y),
+      pxPorUnidad: () => this.pxPorUnidad(),
+      tocarEn: (x, y) => this.tocarEn(x, y),
+      centroEnPantalla: (id) => this.centroEnPantalla(id),
+    }, modelo);
   }
 
   static disponible(): boolean {
@@ -225,7 +233,34 @@ export class Visor3D {
     this.tam = { w, h };
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
+    // Cambiar de tamaño borra el lienzo: se vuelve a dibujar antes de que se alcance a ver, para que no parpadee.
+    if (this.piezas.size && !this.renderer.getContext().isContextLost()) {
+      this.acomodar();
+      this.renderer.render(this.escena, this.camara);
+    }
     this.pedir();
+  }
+
+  /** Hacia dónde mira el guante, en grados. */
+  get giro() { return this.estado.giro; }
+
+  /** Qué tan grande se vería el guante, sin acercar, en un lienzo de estas medidas (px por unidad). Para estirar la imagen antes de cambiarlo. */
+  escalaEn(w: number, h: number): number {
+    return Math.min(h / ALTO, w / this.anchoVisible());
+  }
+
+  /**
+   * Cómo quedó puesto el guante. `clave` cambia con cada postura y es null mientras se mueve o lleva un logo en el dedo.
+   * `vista` es la del molde en la que está, o a la que va; null si se giró a otro lado o se ve de cerca.
+   */
+  postura(): { clave: string | null; vista: string | null } {
+    const e = this.estado, va = this.meta && !this.interrumpida ? this.meta : e, { w, h } = this.tam;
+    const aparte = (v: Vista3D) => Math.max(Math.abs(normalizarGiro(va.giro - v.giro)), Math.abs(va.inclinacion - v.inclinacion));
+    const cerca = va.zoom > 1.35 ? undefined : this.modelo.vistas.filter((v) => Math.abs(focoDe(v) - va.foco) < 0.1).sort((a, b) => aparte(a) - aparte(b))[0];
+    return {
+      clave: this.meta || this.tomado || w <= 2 ? null : `${[e.giro, e.inclinacion, e.zoom, e.mx, e.my, e.foco].map((n) => n.toFixed(2)).join(' ')} ${w} ${h}`,
+      vista: cerca && aparte(cerca) <= CERCA ? cerca.id : null,
+    };
   }
 
   irAVista(id: string, ms = 650) {
@@ -234,7 +269,7 @@ export class Visor3D {
     this.animarA(estadoDeVista(v), ms);
   }
 
-  private animarA(meta: Estado, ms: number) {
+  private animarA(meta: Camara3D, ms: number) {
     this.meta = meta;
     this.interrumpida = false;
     // Camino corto: que no dé vueltas de más.
@@ -301,8 +336,12 @@ export class Visor3D {
 
   /** Unidades del guante que caben de alto en la pantalla. */
   private altoVisible(): number {
-    const par = 1 - Math.min(1, Math.abs(this.estado.foco));
-    return Math.max(ALTO, (ANCHO + par * SEPARACION) / (this.tam.w / this.tam.h)) / this.estado.zoom;
+    return Math.max(ALTO, this.anchoVisible() / (this.tam.w / this.tam.h)) / this.estado.zoom;
+  }
+
+  /** Lo que debe caber de ancho: un guante, o los dos. */
+  private anchoVisible(): number {
+    return ANCHO + (1 - Math.min(1, Math.abs(this.estado.foco))) * SEPARACION;
   }
 
   /**
@@ -534,16 +573,8 @@ export class Visor3D {
 
   /** ¿Se ve el centro del logo desde el ángulo actual? */
   logoALaVista(id: string): boolean {
-    return this.techoLogo(id) !== null;
-  }
-
-  /** Altura en el lienzo (px) a la que empieza el logo; null si su centro no se ve desde el ángulo actual. */
-  techoLogo(id: string): number | null {
     this.acomodar();
-    const grupo = this.guanteALaVista(id);
-    if (!grupo || this.logos!.tapado(id)) return null;
-    const { centro, escala } = this.logos!.pose(id)!;
-    return this.aPantalla(grupo, centro).y - (this.logos!.def(id)!.medida[1] * escala * this.pxPorUnidad()) / 2;
+    return !!this.guanteALaVista(id) && !this.logos!.tapado(id);
   }
 
   resaltar(zona: string) {
@@ -591,7 +622,7 @@ export class Visor3D {
     this.acomodar();
     this.renderer.render(this.escena, this.camara);
     // Lo que ocupa la vista, al centro del lienzo.
-    const par = 1 - Math.min(1, Math.abs(this.estado.foco)), px = this.canvas.height / this.altoVisible(), w = (ANCHO + par * SEPARACION) * px, h = ALTO * px;
+    const px = this.canvas.height / this.altoVisible(), w = this.anchoVisible() * px, h = ALTO * px;
     foto.height = alto;
     foto.width = Math.round((alto * w) / h);
     const x = foto.getContext('2d');
@@ -621,6 +652,7 @@ export class Visor3D {
       for (const m of p.mallas) m.geometry.dispose();
     }
     this.logos?.liberar();
+    this.mapa.liberar();
     this.tomado = null;
     this.alDibujar = null;
     for (const t of this.texturas) t.dispose();
@@ -903,8 +935,10 @@ function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, 
   return p;
 }
 
-function estadoDeVista(v: Vista3D): Estado {
-  const foco = v.guante === 'izquierdo' ? -1 : v.guante === 'derecho' ? 1 : 0;
+const focoDe = (v: Vista3D) => (v.guante === 'izquierdo' ? -1 : v.guante === 'derecho' ? 1 : 0);
+
+function estadoDeVista(v: Vista3D): Camara3D {
+  const foco = focoDe(v);
   return { giro: v.giro, inclinacion: v.inclinacion, zoom: 1, mx: 0, my: 0, foco, sep: foco === 0 ? SEPARACION : 13 };
 }
 

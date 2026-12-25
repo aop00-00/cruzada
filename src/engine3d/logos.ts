@@ -28,6 +28,8 @@ export interface DatosLogo {
   malla?: string;
 }
 
+/** Desde qué tan lejos se busca la piel debajo de un punto del logo (unidades del guante). */
+const SOBRE_LA_PIEL = 1.5;
 /** Franja del borde del puño que tapa el vivo. */
 const ORILLA = 0.5;
 /** Margen alrededor del logo para la sombra de contacto y el marco de selección (unidades). */
@@ -188,7 +190,7 @@ const FRAG_SALIDA = /* glsl */ `
 }
 `;
 
-/** Marco de selección: línea clara con orilla oscura, visible sobre cualquier color. Va después del tono: no es un objeto iluminado. */
+/** Marco de selección: línea blanca con orilla oscura, visible sobre cualquier color. Va después del tono: no es un objeto iluminado. */
 const FRAG_MARCO = /* glsl */ `
 if (uMarco > 0.0) {
   vec2 medio = uMedida * 0.5 + ${MARCO.toFixed(2)};
@@ -201,7 +203,7 @@ if (uMarco > 0.0) {
   float claro = 1.0 - smoothstep(-0.5 * px, 0.5 * px, linea);
   float oscuro = (1.0 - smoothstep(0.0, 1.8 * px, linea)) * 0.55;
   float m = max(claro, oscuro) * uMarco * step(-0.2, dot(vObjN, uN));
-  vec3 c = mix(vec3(0.02), vec3(0.80, 1.0, 0.25), claro);
+  vec3 c = mix(vec3(0.02), vec3(1.0), claro);
   float a = m + gl_FragColor.a * (1.0 - m);
   gl_FragColor = vec4((c * m + gl_FragColor.rgb * gl_FragColor.a * (1.0 - m)) / max(a, 1e-3), a);
 }
@@ -462,6 +464,37 @@ export class Logos {
       if (alfaCerca(l.alfa(), (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h, l.arte ? 12 : 110)) return l.id;
     }
     return null;
+  }
+
+  /** Dónde cae un punto de la piel dentro del dibujo de un logo: 0 a 1 desde abajo a la izquierda, y lo que mide. Null si es la otra cara. */
+  enDibujo(id: string, p: Vec3, normal: Vec3, espejo = false): { u: number; v: number; ancho: number; alto: number } | null {
+    const l = this.vivos.get(id);
+    if (!l || dot(normal, l.marco.n) < 0) return null;
+    const [x, y] = aLogo(p, l.marco, l.curva), ancho = l.def.medida[0] * l.pose.escala, alto = l.def.medida[1] * l.pose.escala;
+    return { u: (espejo ? -x : x) / ancho + 0.5, v: y / alto + 0.5, ancho, alto };
+  }
+
+  /** Al revés: el punto de la piel donde cae un punto del logo (x a la derecha, y arriba, desde su centro). */
+  enPiel(id: string, x: number, y: number): Vec3 {
+    const l = this.vivos.get(id)!, { c, t, b, n } = l.marco;
+    let u = x, v = y, p = plano(0);
+    // La piel es curva: se prueba, se mide cuánto falló y se corrige.
+    for (let i = 0; i < 3; i++) {
+      const g = this.superficie.rayo(plano(SOBRE_LA_PIEL), [-n[0], -n[1], -n[2]]);
+      if (!g || dot(g.normal, n) < 0) return i ? p : plano(0);
+      p = g.punto;
+      const [px, py] = aLogo(p, l.marco, l.curva);
+      u += x - px;
+      v += y - py;
+    }
+    return p;
+    function plano(k: number): Vec3 { return [c[0] + t[0] * u + b[0] * v + n[0] * k, c[1] + t[1] * u + b[1] * v + n[1] * k, c[2] + t[2] * u + b[2] * v + n[2] * k]; }
+  }
+
+  /** La imagen de una capa de un logo del modelo; null si no la tiene o no ha llegado. */
+  imagen(id: string, capa: number): CanvasImageSource | null {
+    const u = this.vivos.get(id)?.u, img = (capa ? u?.uCapa1 : u?.uCapa0)?.value.image as (CanvasImageSource & { width?: number }) | undefined;
+    return img?.width && !('data' in img) ? img : null;
   }
 
   private deArribaAbajo() {

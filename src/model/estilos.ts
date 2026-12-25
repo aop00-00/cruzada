@@ -8,7 +8,7 @@ import type { Molde } from './molde';
 const BLANCO = '#FFFFFF';
 
 /** Traduce el diseño (ids de catálogo) a lo que el motor necesita (hex y parámetros). */
-export function resolverEstilos(diseno: Diseno, molde: Molde, catalogo: Catalogo): EstilosZonas {
+export function resolverEstilos(diseno: Pick<Diseno, 'zonas'>, molde: Molde, catalogo: Catalogo): EstilosZonas {
   const acabados = new Map(molde.acabados.map((a) => [a.id, a]));
   const estilos: EstilosZonas = {};
   for (const zona of molde.zonas) {
@@ -26,7 +26,7 @@ export function resolverEstilos(diseno: Diseno, molde: Molde, catalogo: Catalogo
 const SUPERFICIE_BASE: Superficie = { rugosidad: 0.55, metal: 0, barniz: 0, rugosidadBarniz: 0.4, lustre: 0, relieve: 1 };
 
 /** Lo mismo, para el modelo 3D. */
-export function resolverEstilos3D(diseno: Diseno, molde: Molde, catalogo: Catalogo): EstilosZonas3D {
+export function resolverEstilos3D(diseno: Pick<Diseno, 'zonas'>, molde: Molde, catalogo: Catalogo): EstilosZonas3D {
   const e: EstilosZonas3D = {};
   for (const [id, z] of Object.entries(resolverEstilos(diseno, molde, catalogo))) {
     // resolverEstilos entrega el mismo objeto del molde: basta buscarlo por referencia.

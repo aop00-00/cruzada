@@ -6,7 +6,7 @@ import { useDiseno } from './diseno';
 export type Pestana = 'color' | 'acabado' | 'logos';
 /** `propio`: lo que sólo tienen los logos de quien diseña (cambiar la imagen o el texto, quitar el fondo). */
 export type PestanaLogo = 'propio' | 'aplicacion' | 'color' | 'tamano';
-export type Pantalla = 'editor' | 'disenos';
+export type Pantalla = 'bienvenida' | 'disenos' | 'editor' | 'revisar';
 
 /** Mensaje breve que se quita solo. */
 export interface Aviso {

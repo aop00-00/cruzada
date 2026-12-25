@@ -35,8 +35,8 @@ export const HAY_WEBGL = (() => {
   }
 })();
 
-/** Alto en píxeles de las miniaturas y color que llevan detrás del guante. */
-const ALTO_MINIATURA = 320, FONDO_MINIATURA = '#2b2e33';
+/** Alto en píxeles de las miniaturas. */
+const ALTO_MINIATURA = 420;
 
 export function crearServicios(datos: Pick<Servicios, 'molde' | 'urlMolde' | 'catalogo' | 'urlCatalogo'>): Servicios {
   const { molde, catalogo, urlCatalogo } = datos;
@@ -50,12 +50,7 @@ export function crearServicios(datos: Pick<Servicios, 'molde' | 'urlMolde' | 'ca
     if (artes) await Promise.allSettled(d.elementos.map(async (e) => dibujos.set(claveDeArte(e), await artes.obtener(e))));
     const par = modelo.vistas.find((v) => v.guante === 'par') ?? modelo.vistas[0]!;
     const foto = await visor.getState().actual?.retratar(resolverEstilos3D(d, molde, catalogo), resolverLogos3D(d, molde, catalogo, dibujos), par.id, ALTO_MINIATURA);
-    const x = foto?.getContext('2d');
-    if (!foto || !x) return null;
-    x.globalCompositeOperation = 'destination-over';
-    x.fillStyle = FONDO_MINIATURA;
-    x.fillRect(0, 0, foto.width, foto.height);
-    return foto.toDataURL('image/jpeg', 0.85);
+    return foto?.toDataURL('image/webp', 0.88) ?? null; // sin fondo; donde no hay WebP el navegador da un PNG
   };
   const biblioteca = crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar: (e) => useUI.getState().avisar(porQueNoGuarda(e), 'mal') });
   return { ...datos, modelo, almacen, biblioteca, artes, visor };

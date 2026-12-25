@@ -12,6 +12,3 @@ export function zonaDeLogo(modelo: Pick<Modelo3D, 'logos'>, logoId: string): str
 export function sentidoDeGiro(guante: Vista3D['guante'] | undefined, eje: Vec3): 1 | -1 {
   return guante === 'izquierdo' || (guante === 'par' && eje[2] < 0) ? -1 : 1;
 }
-
-/** «Espada «Hecho en México»» no cabe en el panel del celular: se queda en «Espada». */
-export const nombreCorto = (nombre: string) => nombre.split(' «')[0]!;

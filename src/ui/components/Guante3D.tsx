@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Visor3D, type EstilosLogos3D, type EstilosZonas3D, type Modelo3D, type PoseLogo } from '../../engine3d';
-import { Gestos } from '../gestos';
+import { duracionCamara } from '../guante';
+import { Gestos, type Toque } from '../gestos';
+import { seguirPostura } from '../postura';
 import { NoSePudo } from './NoSePudo';
 
 interface Props {
@@ -16,11 +18,9 @@ interface Props {
   logoSeleccionado: string | null;
   /** Un cambio de este número gira el guante hasta mostrar el logo elegido. */
   pulsoEnfocar: number;
-  /** Muestra la indicación de que el logo se arrastra. */
-  pista: boolean;
-  onTocar(que: { zona: string | null; logo: string | null }): void;
-  /** Se dejó el dedo sobre un logo: queda elegido y ya se está moviendo. */
-  onLevantarLogo(id: string): void;
+  onTocar(que: Toque): void;
+  /** Se dejó el dedo sobre un logo: queda elegido y ya se está moviendo. Con false no se mueve. */
+  onLevantarLogo(id: string): boolean;
   /** Termina un gesto que movió, escaló o giró un logo. */
   onMoverLogo(id: string, pose: PoseLogo): void;
   /** «Traer aquí» puso el logo en lo que se está viendo. */
@@ -34,12 +34,9 @@ interface Props {
 
 /** Lo que tarda en ofrecerse «Traer aquí»: más que la animación de cambio de vista. */
 const ESPERA_TRAER = 700;
-/** Hasta dónde baja (px) la indicación de arrastrar cuando va arriba. */
-const FIN_PISTA = 52;
-
 /** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige zona o logo; el logo elegido se mueve con el dedo. */
 export default function Guante3D(props: Props) {
-  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, pista, etiqueta } = props;
+  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, etiqueta } = props;
   const lienzo = useRef<HTMLCanvasElement>(null);
   const visor = useRef<Visor3D | null>(null);
   const gestos = useRef<Gestos | null>(null);
@@ -47,7 +44,7 @@ export default function Guante3D(props: Props) {
   ultimo.current = props;
   const [estado, setEstado] = useState<'cargando' | 'listo' | { error: unknown }>('cargando');
   const [moviendo, setMoviendo] = useState(false);
-  const [donde, setDonde] = useState<'libre' | 'arriba' | 'oculto'>('libre');
+  const [oculto, setOculto] = useState(false);
   const colocada = useRef(false);
   const enfocado = useRef(0);
 
@@ -72,8 +69,9 @@ export default function Guante3D(props: Props) {
       logoSeleccionado: () => ultimo.current.logoSeleccionado,
       tocar: (que) => ultimo.current.onTocar(que),
       levantar: (id) => {
-        v.seleccionarLogo(id);
-        ultimo.current.onLevantarLogo(id);
+        const si = ultimo.current.onLevantarLogo(id);
+        if (si) v.seleccionarLogo(id);
+        return si;
       },
       moviendo: setMoviendo,
       soltar: (id, pose) => pose && ultimo.current.onMoverLogo(id, pose),
@@ -81,11 +79,11 @@ export default function Guante3D(props: Props) {
     gestos.current = g;
 
     // Se revisa en cada cuadro, pero React sólo se entera cuando cambia.
-    let antes: typeof donde = 'libre';
+    let antes = false;
     v.alDibujar = () => {
-      const id = ultimo.current.logoSeleccionado, techo = id ? v.techoLogo(id) : Infinity;
-      const ahora = techo === null ? 'oculto' : techo < FIN_PISTA ? 'arriba' : 'libre';
-      if (ahora !== antes) setDonde((antes = ahora));
+      const id = ultimo.current.logoSeleccionado, ahora = !!id && !v.logoALaVista(id);
+      if (ahora !== antes) setOculto((antes = ahora));
+      seguirPostura(v);
     };
 
     const medir = () => v.redimensionar(c.clientWidth, c.clientHeight);
@@ -127,14 +125,14 @@ export default function Guante3D(props: Props) {
   // La vista puede cambiar sin petición (el guante ya giró solo hacia un logo): eso no vuelve a mover la cámara.
   useEffect(() => {
     if (!listo) return;
-    visor.current?.irAVista(ultimo.current.vista, colocada.current ? duracion() : 0);
+    visor.current?.irAVista(ultimo.current.vista, colocada.current ? duracionCamara() : 0);
     colocada.current = true;
   }, [pulsoVista, listo]);
   useEffect(() => {
     if (!listo || pulsoEnfocar === enfocado.current) return;
     enfocado.current = pulsoEnfocar;
     const id = ultimo.current.logoSeleccionado;
-    const ida = id && visor.current?.enfocarLogo(id, duracion());
+    const ida = id && visor.current?.enfocarLogo(id, duracionCamara());
     if (ida) ultimo.current.onVista(ida);
   }, [pulsoEnfocar, listo]);
   useEffect(() => {
@@ -142,7 +140,7 @@ export default function Guante3D(props: Props) {
     if (listo && pulso > 0 && zona) visor.current?.resaltar(zona);
   }, [pulso, listo]);
 
-  const fuera = donde === 'oculto' && !!logoSeleccionado && !moviendo;
+  const fuera = oculto && !!logoSeleccionado && !moviendo;
   const [ofrecerTraer, setOfrecerTraer] = useState(false);
   useEffect(() => {
     if (!fuera) return setOfrecerTraer(false);
@@ -188,14 +186,8 @@ export default function Guante3D(props: Props) {
         onTouchEnd={(e) => e.cancelable && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
       />
-      {listo && logoSeleccionado && pista && !moviendo && donde !== 'oculto' && (
-        // Donde no tape al logo que hay que arrastrar.
-        <p className={`aparece pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[13px] font-medium text-white ${donde === 'arriba' ? 'bottom-2' : 'top-3'}`} role="status">
-          Arrástralo a donde quieras
-        </p>
-      )}
       {fuera && ofrecerTraer && (
-        <button onClick={traer} className="aparece absolute bottom-2 left-1/2 flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg">
+        <button onClick={traer} className="aparece absolute bottom-2 left-1/2 flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-tinta shadow-lg">
           <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3" />
             <circle cx="10" cy="10" r="4.5" />
@@ -205,7 +197,7 @@ export default function Guante3D(props: Props) {
       )}
       {!listo && (
         <div className="absolute inset-0" aria-live="polite">
-          {typeof estado === 'object' ? <NoSePudo titulo="No se pudo mostrar el guante" error={estado.error} /> : <p className="grid h-full place-items-center text-sm text-neutral-300">Cargando guante…</p>}
+          {typeof estado === 'object' ? <NoSePudo titulo="No se pudo mostrar el guante" error={estado.error} /> : <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando guante…</p>}
         </div>
       )}
     </div>
@@ -214,9 +206,6 @@ export default function Guante3D(props: Props) {
 
 /** Px que avanza cada flecha del teclado. */
 const FLECHAS: Record<string, [number, number]> = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] };
-
-/** Milisegundos de las animaciones de cámara, según lo que pidió la persona en su equipo. */
-const duracion = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650);
 
 function enLienzo(c: HTMLCanvasElement, e: { clientX: number; clientY: number }) {
   const r = c.getBoundingClientRect();

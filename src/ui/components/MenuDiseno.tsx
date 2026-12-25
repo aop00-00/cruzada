@@ -1,9 +1,10 @@
+import { Copy, FileUp, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { exportar } from '../entregar';
 import { porQueNoGuarda, useServicios } from '../servicios';
 import { useUI } from '../../store/ui';
 import { Accion, Hoja } from './Hoja';
-import { Icono } from './Icono';
+import { PRINCIPAL } from './Piezas';
 
 export type PasoMenu = 'menu' | 'nombre' | 'eliminar';
 
@@ -40,9 +41,9 @@ export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor =
           <input
             name="nombre" defaultValue={nombre} maxLength={NOMBRE_MAXIMO} required autoFocus autoComplete="off" enterKeyHint="done" aria-label="Nombre del diseño"
             onFocus={(e) => e.currentTarget.select()}
-            className="h-13 w-full rounded-xl border border-borde bg-panel-2 px-4 text-base"
+            className="h-14 w-full rounded-[18px] bg-panel-2 px-4 text-[19px] font-medium"
           />
-          <button className="mt-3 h-13 w-full rounded-xl bg-white font-semibold text-neutral-900">Guardar nombre</button>
+          <button className={`mt-3 ${PRINCIPAL}`}>Guardar nombre</button>
         </form>
       </Hoja>
     );
@@ -51,18 +52,19 @@ export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor =
   if (paso === 'eliminar') {
     return (
       <Hoja titulo={`¿Eliminar «${nombre}»?`} onCerrar={onCerrar}>
-        <p role="alert" className="mb-4 text-center text-sm text-texto-2">Se borra de este equipo y no se puede recuperar.</p>
-        <button onClick={hacer(() => biblioteca.eliminar(id).then(() => avisar(`Se eliminó «${nombre}».`)))} className="h-13 w-full rounded-xl bg-red-600 font-semibold text-white">Eliminar</button>
+        <p role="alert" className="mb-4 text-center text-[15px] text-texto-2">Se borra de este equipo y no se puede recuperar.</p>
+        <button onClick={hacer(() => biblioteca.eliminar(id).then(() => avisar(`Se eliminó «${nombre}».`)))} className="h-[58px] w-full rounded-[20px] bg-red-600 text-[18px] font-semibold text-white">Eliminar</button>
         {/* El renglón que se tocó ya no está: con teclado o lector de pantalla se sigue desde aquí. */}
-        <button autoFocus onClick={onCerrar} className="mt-2 h-13 w-full rounded-xl bg-panel-2 font-semibold">Cancelar</button>
+        <button autoFocus onClick={onCerrar} className="mt-2 h-[58px] w-full rounded-[20px] bg-panel-2 text-[18px] font-semibold">Cancelar</button>
       </Hoja>
     );
   }
 
   return (
     <Hoja titulo={nombre} onCerrar={onCerrar}>
-      <Accion onClick={() => setPaso('nombre')}><Icono nombre="lapiz" />Cambiar nombre</Accion>
+      <Accion icono={<Pencil />} onClick={() => setPaso('nombre')}>Cambiar nombre</Accion>
       <Accion
+        icono={<Copy />}
         onClick={hacer(async () => {
           const copia = await biblioteca.duplicar(id);
           if (!copia) return;
@@ -70,10 +72,10 @@ export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor =
           avisar(enEditor ? `Ahora editas «${copia.nombre}».` : `Se creó «${copia.nombre}».`);
         })}
       >
-        <Icono nombre="copiar" />Duplicar
+        Duplicar
       </Accion>
-      <Accion onClick={hacer(() => exportar(biblioteca, id))}><Icono nombre="subir" />Exportar respaldo</Accion>
-      {!enEditor && <Accion peligro onClick={() => setPaso('eliminar')}><Icono nombre="basura" />Eliminar</Accion>}
+      <Accion icono={<FileUp />} onClick={hacer(() => exportar(biblioteca, id))}>Exportar respaldo</Accion>
+      {!enEditor && <Accion peligro icono={<Trash2 />} onClick={() => setPaso('eliminar')}>Eliminar</Accion>}
     </Hoja>
   );
 }

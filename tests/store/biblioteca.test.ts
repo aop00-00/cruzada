@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { Almacen } from '../../src/storage/almacen';
 import { crearRespaldo } from '../../src/storage/respaldo';
+import { SIN_AVANCE } from '../../src/model/ruta';
+import { avanceDe, marcarZona, useAvance } from '../../src/store/avance';
 import { crearBiblioteca, type Biblioteca } from '../../src/store/biblioteca';
 import { useDiseno } from '../../src/store/diseno';
 import { catalogo, molde } from '../helpers/datos';
@@ -80,6 +82,29 @@ describe('biblioteca de diseños', () => {
     expect(b.estado.getState().disenos.find((d) => d.id === copia.id)!.zonas['dorso']!.colorId).toBe('negro');
   });
 
+  it('lo avanzado se copia al duplicar y se olvida al eliminar', async () => {
+    pintar('negro');
+    marcarZona('muneca');
+    await b.vaciar();
+    const { id } = abierto(), copia = (await b.duplicar(id))!;
+    expect(avanceDe(copia.id)).toEqual(avanceDe(id));
+    await b.eliminar(id);
+    expect([avanceDe(id).zonas, avanceDe(copia.id).zonas]).toEqual([[], ['muneca']]);
+    useAvance.setState((s) => ({ de: { ...s.de, 'de-antes': SIN_AVANCE } }));
+    await abrirApp();
+    expect(Object.keys(useAvance.getState().de)).toEqual([copia.id]);
+  });
+
+  it('las miniaturas de antes, con fondo, se vuelven a sacar', async () => {
+    pintar('negro');
+    await b.vaciar();
+    const { id, editado } = abierto();
+    await almacen.guardarMiniatura(id, { editado, imagen: 'data:image/jpeg;base64,xx' });
+    await abrirApp();
+    await b.retratos();
+    expect(b.estado.getState().miniaturas[id]!.imagen).toBe('data:,Diseño 1');
+  });
+
   it('renombra el abierto y los demás', async () => {
     pintar('negro');
     const copia = (await b.duplicar(abierto().id))!;
@@ -100,7 +125,7 @@ describe('biblioteca de diseños', () => {
     expect(nombres()).toEqual([]);
     expect((await almacen.leerDisenos()).disenos).toEqual([]);
     expect(abierto().id).not.toBe(id);
-    expect(await abrirApp()).toBe('editor');
+    expect(await abrirApp()).toBe('bienvenida');
   });
 
   it('sólo retrata lo que cambió, y lo deja para después si no se puede', async () => {

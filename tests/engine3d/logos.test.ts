@@ -67,6 +67,20 @@ describe('logos sobre la piel del guante real', () => {
     expect(logos.pose('espada')!.centro).toEqual(modelo.logos.espada!.centro);
   });
 
+  it('del dibujo a la piel y de regreso cae en el mismo lugar, también doblado sobre una curva', () => {
+    const revisar = (id: string) => {
+      for (const [u, v] of [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.5, 0.15], [0.1, 0.9]] as const) {
+        const { ancho, alto } = logos.enDibujo(id, logos.pose(id)!.centro, logos.pose(id)!.eje)!;
+        const p = logos.enPiel(id, (u - 0.5) * ancho, (v - 0.5) * alto), q = logos.enDibujo(id, p, logos.pose(id)!.eje)!;
+        expect(Math.hypot((q.u - u) * ancho, (q.v - v) * alto)).toBeLessThan(0.06); // el guante mide 14
+      }
+    };
+    revisar('caballero');
+    logos.aplicar(estilos({ caballero: { centro: [2.6, 9, -1.6], eje: [0.6, 0, -0.8], escala: 0.6, giro: 15 } }), null);
+    revisar('caballero');
+    logos.aplicar(estilos(), null);
+  });
+
   it('el logo que lleva el dedo no regresa si cambia el diseño', () => {
     const p = { ...logos.pose('arco')!, centro: [0, 11, 3] as Vec3 };
     logos.mover('arco', p);

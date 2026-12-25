@@ -422,6 +422,19 @@ describe('varios productos', () => {
     expect((await almacen.leerDisenos()).disenos.map((d) => d.moldeId)).toEqual(['bota']);
   });
 
+  it('si su producto no se pudo bajar no se le echa la culpa a la versión, y todos van en el respaldo', async () => {
+    pintar('rojo-ferrari');
+    await b.vaciar();
+    const suyo = crearDiseno(careta, catalogo, 'Careta'), ajeno = { ...crearDiseno(careta, catalogo, 'Bota'), moldeId: 'bota' };
+    for (const d of [suyo, ajeno]) await almacen.guardarDiseno(d);
+    await abrirCon({ moldes: [molde], faltan: ['careta'] });
+    expect(b.estado.getState()).toMatchObject({ sinBajar: 1, ilegibles: 1 });
+    const r = (await b.exportar())!;
+    expect(JSON.parse(r.texto).disenos.map((d: Diseno) => d.nombre).sort()).toEqual(['Bota', 'Careta', 'Diseño 1']);
+    expect(r.fuera).toBe(0);
+    expect((await b.importar(await crearRespaldo([{ ...suyo, id: 'x' }], async () => null))).errores.join()).toMatch(/no se pudo bajar/);
+  });
+
   it('el que este equipo no puede enseñar sigue en la lista, pero no se abre', async () => {
     b.nuevo('careta');
     tocar();

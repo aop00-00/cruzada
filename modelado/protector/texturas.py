@@ -6,7 +6,7 @@ from scipy.ndimage import gaussian_filter
 R = __file__.rsplit('/', 3)[0]; OUT = R + '/public/moldes/protector/3d/'; CTRL = sys.argv[1] if len(sys.argv) > 1 else None
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); import silueta as F
 G = lambda a, s: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s); foto = lambda n: np.array(Image.open(f'{R}/referencia/v3/protector-{n}.webp').convert('RGB')).astype(np.float32); suave = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
-PX = 70; VENTANA, LADOS = F.VENTANA, F.LADOS          # pixeles por unidad de los mapas
+PX = 80; VENTANA, LADOS = F.VENTANA, F.LADOS          # pixeles por unidad de los mapas
 def rel(L, m, s1, s2):
     """Contraste relativo de banda, ignorando lo enmascarado."""
     m = m.astype(np.float32); base = G(L * m, s2) / (G(m, s2) + 1e-3); f = np.where(m > 0, L, base); return (G(f, s1) - base) / (base + 9) * G(m, 2)
@@ -27,7 +27,7 @@ def mapa(n, origen, esc, ventana, voltea, tapas, fuente, fuerza):
         if t[0] == 'e': m = np.zeros(malo.shape, np.uint8); cv2.ellipse(m, t[1], t[2], 0, 0, 360, 1, -1)
         else: m = np.zeros(malo.shape, np.uint8); cv2.fillPoly(m, [np.array(t[1], np.int32)], 1)
         malo |= m > 0
-    malo = cv2.dilate(malo.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0; nn, lab, st, _ = cv2.connectedComponentsWithStats((~malo).astype(np.uint8)); ok = np.isin(lab, [i for i in range(1, nn) if st[i, 4] > 3000]); alto = rel(L, ok, .9, 11) * ok
+    malo = cv2.dilate(malo.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0; nn, lab, st, _ = cv2.connectedComponentsWithStats((~malo).astype(np.uint8)); ok = np.isin(lab, [i for i in range(1, nn) if st[i, 4] > 3000]); alto = rel(L, ok, .6, 5) * ok
     d = cv2.distanceTransform(ok.astype(np.uint8), cv2.DIST_L2, 5); m = ok.astype(np.float32); alto = alto - G(alto, 6) / (G(m, 6) + 1e-3) * m * (1 - suave(d / 40)); w = suave((d - 3) / 16)
     # donde la foto es mas oscura la arruga se marca menos: se empareja la fuerza por regiones
     fz = np.sqrt(G(alto ** 2 * m, 45) / (G(m, 45) + 1e-3)) + 1e-4; meta = np.median(fz[ok]); alto = alto * np.clip(meta / fz, .6, 2.2) ** .7

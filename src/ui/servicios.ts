@@ -51,7 +51,7 @@ export const HAY_WEBGL = (() => {
 /** Alto en píxeles de las miniaturas. */
 const ALTO_MINIATURA = 420;
 
-export function crearServicios({ productos: cargados, catalogo, urlCatalogo }: { productos: ProductoCargado[] } & Pick<Servicios, 'catalogo' | 'urlCatalogo'>): Servicios {
+export function crearServicios({ productos: cargados, faltan, catalogo, urlCatalogo }: { productos: ProductoCargado[]; /** Los que no se pudieron bajar. */ faltan: string[] } & Pick<Servicios, 'catalogo' | 'urlCatalogo'>): Servicios {
   const almacen = new Almacen(), visor: Servicios['visor'] = createStore(() => ({}));
   const productos = cargados.map((p): Producto => {
     const { molde } = p, modelo = HAY_WEBGL ? molde.modelo3d : undefined;
@@ -74,7 +74,7 @@ export function crearServicios({ productos: cargados, catalogo, urlCatalogo }: {
     return foto?.lienzo.toDataURL('image/webp', 0.88) ?? null; // sin fondo; donde no hay WebP el navegador da un PNG
   };
   const biblioteca = crearBiblioteca({
-    almacen, moldes: productos.map((p) => p.molde), seVe: (id) => !(de({ moldeId: id })?.negado ?? true), catalogo, retratar, aLaMano,
+    almacen, moldes: productos.map((p) => p.molde), faltan, seVe: (id) => !(de({ moldeId: id })?.negado ?? true), catalogo, retratar, aLaMano,
     alFallar: (e) => useUI.getState().avisar(porQueNoGuarda(e), 'mal'),
   });
   // Siempre el mismo objeto por producto: con uno nuevo en cada lectura, la ficha se volvería a hacer sin parar.

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react';
-import type { ElementoTexto } from '../../model/diseno';
-import { resolverEstilos, resolverEstilos3D } from '../../model/estilos';
+import { crearDiseno, type ElementoTexto } from '../../model/diseno';
+import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../model/estilos';
 import { pararEn } from '../../store/cajon';
 import { useDiseno } from '../../store/diseno';
 import type { Toque } from '../gestos';
@@ -21,7 +21,7 @@ const Cargando = ({ que }: { que: string }) => <p className="grid h-full place-i
  * algo lo abre para corregirlo. `soloVer`: ni eso, sólo se gira y se acerca; avisa si se tocó algo.
  */
 export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: boolean; soloVer: (() => void) | null }) {
-  const { modelo, logos, ui, logo, diseno, molde, catalogo, t, servicios: { urlMolde, artes, visor } } = e;
+  const { modelo, logos, ui, logo, diseno, molde, catalogo, t, servicios } = e, { urlMolde, artes, visor } = servicios;
   const { zonas } = diseno, estilos = useMemo(() => modelo && resolverEstilos3D({ zonas }, molde, catalogo), [zonas, modelo, molde, catalogo]);
   useMemo(() => {
     if (!modelo) return;
@@ -31,11 +31,20 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
   useEffect(() => void artes?.mostrar(diseno.elementos), [artes, diseno.elementos]);
   useEffect(() => () => artes?.soltar(), [artes]); // al pasar a otro producto
 
+  // En la lista, detrás puede estar el modelo de otro producto, sólo para sacar sus fotos. Al abrir un diseño vuelve a mandar el abierto.
+  const deFoto = ui.pantalla === 'disenos' && ui.retratandoDe && ui.retratandoDe !== molde.id ? ui.retratandoDe : null;
+  const otro = useMemo(() => {
+    const s = deFoto ? servicios.de(deFoto) : null;
+    if (!s?.modelo) return null;
+    const d = crearDiseno(s.molde, catalogo);
+    return { id: s.molde.id, nombre: s.t, modelo: s.modelo, urlBase: s.urlMolde, estilos: resolverEstilos3D(d, s.molde, catalogo), logos: resolverLogos3D(d, s.molde, catalogo, new Map()), vista: s.modelo.vistas[0]!.id };
+  }, [deFoto, servicios, catalogo]);
+
   const tocar = ({ zona, logo: tocado, x, y }: Toque) => {
     if (soloVer) return zona || tocado ? soloVer() : undefined;
     if (quieto) {
       if (ui.pantalla !== 'revisar') return;
-      const que = visor.getState().actual?.mapa.quePinta(x, y);
+      const que = visor.getState().actual?.mapa.tocada(x, y);
       return que?.zona ? corregir(e, { zona: que.zona }) : que?.propio ? corregir(e, { logo: que.propio }) : undefined;
     }
     if (!zona && !tocado) return logo ? e.soltarLogo() : pararEn('cerrado'); // donde no hay guante: queda el guante solo
@@ -44,7 +53,7 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
       elegirZona(zona!);
       return ui.pestana === 'logos' ? ui.setPestana('color') : undefined;
     }
-    const q = visor.getState().actual?.mapa.quePinta(x, y);
+    const q = visor.getState().actual?.mapa.tocada(x, y);
     if (q?.zona) elegirZona(q.zona);
     else if (q?.propio) {
       e.elegirLogo(q.propio);
@@ -57,9 +66,9 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
       {modelo && estilos ? (
         // Un lienzo por producto: así la memoria de video del anterior se regresa completa.
         <Guante3D
-          key={molde.id} nombre={t}
-          modelo={modelo} urlBase={urlMolde} estilos={estilos} logos={logos} vista={ui.vista3d} pulsoVista={ui.pulsoVista}
-          zonaSeleccionada={ui.zonaSeleccionada} pulso={ui.pulsoSeleccion} logoSeleccionado={!quieto && !soloVer && logo && logo.id in logos ? logo.id : null} pulsoEnfocar={ui.pulsoEnfocar}
+          key={otro?.id ?? molde.id} nombre={otro?.nombre ?? t}
+          modelo={otro?.modelo ?? modelo} urlBase={otro?.urlBase ?? urlMolde} estilos={otro?.estilos ?? estilos} logos={otro?.logos ?? logos} vista={otro?.vista ?? ui.vista3d} pulsoVista={ui.pulsoVista}
+          zonaSeleccionada={otro ? null : ui.zonaSeleccionada} pulso={ui.pulsoSeleccion} logoSeleccionado={!quieto && !soloVer && logo && logo.id in logos ? logo.id : null} pulsoEnfocar={ui.pulsoEnfocar}
           onTocar={tocar}
           onLevantarLogo={(id) => {
             if (quieto || soloVer) return false;

@@ -4,6 +4,7 @@ import { createStore } from 'zustand/vanilla';
 import type { PoseLogo } from '../engine3d/tipos';
 import { logoDe, logoOriginal, mismaPose, nombreDeElemento } from '../model/diseno';
 import { resolverLogos3D } from '../model/estilos';
+import { esPar } from '../model/producto';
 import { calcularRuta, nombreCorto, type Ruta } from '../model/ruta';
 import type { Artes } from '../store/artes';
 import { avanceDe, marcarZona, useAvance } from '../store/avance';
@@ -63,6 +64,8 @@ export function useEditor() {
 
   return {
     servicios, molde, catalogo, modelo, t, diseno, logos, ruta, ui, zona, zd, logo,
+    /** Los nombres de las piezas sueltas dicen de qué lado son hasta el final: cortados no se distinguen, así que van en dos renglones. */
+    nombreLargo: !esPar(molde),
     /** Los lados por los que se puede ver. */
     vistas: (modelo ?? molde).vistas as { id: string; nombre: string }[],
     irAVista: (v: string) => irAVista(servicios, v),

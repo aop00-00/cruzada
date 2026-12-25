@@ -4,10 +4,10 @@ import { conRutas, type Molde } from '../model/molde';
 const CAJA = 'productos-3d';
 const espera = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
-/** Los archivos 3D de un producto que no se guardan al abrir la app: los que llevan versión en su dirección. */
+/** Los archivos 3D de un producto que no se guardan al abrir la app: los que llevan versión en su carpeta. */
 export function archivosAparte({ modelo3d }: Molde, urlMolde: string): string[] {
   const hay = new Set<string>();
-  if (modelo3d) conRutas(modelo3d, (r) => { if (/\?v=/.test(r)) hay.add(`${urlMolde}/${r}`); return r; });
+  if (modelo3d) conRutas(modelo3d, (r) => { if (/^3d-/.test(r)) hay.add(`${urlMolde}/${r}`); return r; });
   return [...hay];
 }
 

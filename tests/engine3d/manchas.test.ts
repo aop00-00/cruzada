@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { logoDeZona } from '../../src/engine3d/colocacion';
-import { adentro, dentro, enSuave, ensanchar, medio, orillas } from '../../src/engine3d/manchas';
+import { adentro, dentro, enSuave, ensanchar, manchaCerca, medio, orillas } from '../../src/engine3d/manchas';
 import { molde } from '../helpers/datos';
 
 /** Una mancha dibujada con letras: `#` es de ella. */
@@ -29,6 +29,16 @@ describe('dónde tocar una mancha', () => {
   it('sin mancha, o sin ningún lugar bueno, no inventa uno', () => {
     expect(adentro(8, 8, () => false)).toBeNull();
     expect(adentro(8, 8, () => true, () => false)).toBeNull();
+  });
+});
+
+describe('un dedo que falla por poco', () => {
+  it('se queda con la parte delgada de junto, no con el panel', () => {
+    // Un panel (1), un ribete (2) y otro panel (3).
+    const w = 40, de = (i: number) => (i % w < 20 ? 1 : i % w < 22 ? 2 : 3), en = (x: number) => manchaCerca(w, 20, de, x, 10, 4, (n) => n === 2);
+    expect([en(15), en(17), en(25), en(27)]).toEqual([null, 2, 2, null]);
+    expect(en(21)).toBeNull(); // le atinó
+    expect(manchaCerca(w, 20, de, 0, 0, 4, (n) => n === 2)).toBeNull();
   });
 });
 

@@ -20,6 +20,10 @@ export interface Marca {
 const AIRE = 5;
 /** Lo más chico que se numera, como parte de la silueta: menos es una orilla que se ve mejor desde otro lado. */
 const SE_VE = 0.003;
+/** En un producto que da la vuelta: una parte que se ve menos que esto, y menos de la tercera parte que en otra vista, sólo se numera en la otra. */
+const ASOMA = 0.01;
+/** Lo que se apartan entre sí las puntas de dos líneas, para que se sepa qué toca cada una. */
+const ENTRE_PUNTAS = 46;
 /** Cuánto antes del primer trazo de un logo se detiene su línea. */
 const ORILLA = 13;
 /** Cada cuántos px se prueba un lugar afuera del guante. */
@@ -40,15 +44,17 @@ export function loQueSeVe({ cuadros, zonas, dibujos }: Plano): Map<string, numbe
   return new Map([...zonas.map((z, i) => [z, n[i + 2]! / todo] as const).filter(([, a]) => a > 0), ...dibujos.map(({ zona }) => [zona, 1] as const)]);
 }
 
-/** ¿Se ve lo suficiente para numerarla en esa vista? */
-export const seNumera = (parte: number) => parte >= SE_VE;
+/** ¿Se ve lo suficiente para numerarla en esa vista? `mejor`: lo que se ve en la vista donde más se ve, si importa. */
+export const seNumera = (parte: number, mejor = 0) => parte >= SE_VE && !(parte < ASOMA && parte < mejor / 3);
 
 /**
  * Dónde va cada número y cada letra. Si la zona tiene lugar, su número va encima; si es angosta, o es un logo, va afuera del guante con una
  * línea que llega hasta ella. Se prueban muchos lugares y gana el de menos costo: línea corta, sin tapar el guante ni cruzar otras líneas.
  * `foto`: dónde quedó el guante en la hoja. `celda`: de dónde no se puede salir ninguna marca. `r`: radio de una marca.
+ * `par`: son los dos guantes. En lo demás los logos se ven más grandes y las partes angostas más juntas: ahí la línea se queda afuera del
+ * logo completo, no sólo antes de su primer trazo, y las puntas se apartan entre sí.
  */
-export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; logos: ReadonlySet<string> }, foto: Marco, tam: { w: number; h: number }, celda: Marco, r: number): Marca[] {
+export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; logos: ReadonlySet<string> }, foto: Marco, tam: { w: number; h: number }, celda: Marco, r: number, par = true): Marca[] {
   const { ancho, alto, cuadros, zonas } = plano, cx = foto.w / ancho, cy = foto.h / alto, k = foto.w / tam.w;
   const aHoja = (p: Punto): Punto => ({ x: foto.x + p.x * k, y: foto.y + p.y * k });
   const cuadro = (x: number, y: number, de = cuadros) => { // qué hay en ese punto de la hoja
@@ -65,15 +71,21 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
   const puestas: Marca[] = [], faltan: { id: string; de: Marca['de']; punta: Punto }[] = [];
   const estorba = new Uint8Array(ancho * alto);
   for (let j = 0; j < alto; j++) for (let i = 0; i < ancho; i++) if (cuadros[j * ancho + i] && enLogo(foto.x + (i + 0.5) * cx, foto.y + (j + 0.5) * cy)) estorba[j * ancho + i] = 1;
+  const centro = (p: Punto) => ({ x: foto.x + (p.x + 0.5) * cx, y: foto.y + (p.y + 0.5) * cy }), angostas: { id: string; es: (n: number) => boolean }[] = [];
   for (const [i, id] of zonas.entries()) {
     if (!que.zonas.has(id) || plano.dibujos.some((d) => d.zona === id)) continue;
-    const es = (n: number) => cuadros[n] === i + 2, centro = (p: Punto) => ({ x: foto.x + (p.x + 0.5) * cx, y: foto.y + (p.y + 0.5) * cy });
+    const es = (n: number) => cuadros[n] === i + 2;
     const cabe = adentro(ancho, alto, es, (x, y) => { const p = centro({ x, y }); return disco.every(([dx, dy]) => cuadro(p.x + dx, p.y + dy) === i + 2 && !enLogo(p.x + dx, p.y + dy)); }, estorba, { intentos: 40, aparte: 3 });
     if (cabe) puestas.push({ id, de: 'zona', ...centro(cabe), punta: null });
-    else {
-      const p = adentro(ancho, alto, es, undefined, estorba) ?? adentro(ancho, alto, es);
-      if (p) faltan.push({ id, de: 'zona', punta: centro(p) });
-    }
+    else angostas.push({ id, es });
+  }
+  const aparte = (x: number, y: number) => {
+    const p = centro({ x, y });
+    return puestas.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > r + 20) && faltan.every((o) => Math.hypot(o.punta.x - p.x, o.punta.y - p.y) > ENTRE_PUNTAS);
+  };
+  for (const { id, es } of angostas) {
+    const p = (par ? null : adentro(ancho, alto, es, aparte, estorba, { intentos: 60, aparte: 2 })) ?? adentro(ancho, alto, es, undefined, estorba) ?? adentro(ancho, alto, es);
+    if (p) faltan.push({ id, de: 'zona', punta: centro(p) });
   }
   for (const d of plano.dibujos) if (que.zonas.has(d.zona)) faltan.push({ id: d.zona, de: 'zona', punta: aHoja(d.punto) });
   for (const l of plano.logos) if (que.logos.has(l.id)) faltan.push({ id: l.id, de: 'logo', punta: aHoja(l.punto) });
@@ -91,9 +103,13 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
       lugares.push({ x, y, costo: (260 * sobre + 4200 * tapa) / disco.length });
     }
   const fuera: Marca[] = [];
+  /** La caja de cada logo con aire para el punto de su línea; y con lugar, además, para que entre la caja y su letra quepan el punto y un tramo de línea. */
+  const conAire = (aire: number) => (par ? null : plano.logos.map((l) => ({ id: l.id, caja: ensanchar(l.esquinas.map(aHoja), aire) })));
+  const sinTapar = conAire(20), pegado = conAire(20 + r + 24);
   const costo = (l: (typeof lugares)[number], m: (typeof faltan)[number], tope: number) => {
     const largo = Math.hypot(l.x - m.punta.x, l.y - m.punta.y);
     let c = l.costo + largo + (largo < r + 22 ? 400 : 0);
+    if (m.de === 'logo' && pegado?.some((q) => q.id === m.id && dentro(q.caja, l.x, l.y))) c += 400;
     if (c >= tope) return c;
     for (const o of [...puestas, ...fuera]) {
       if (o.id === m.id && o.de === m.de) continue;
@@ -110,7 +126,7 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
     for (const o of faltan) if (o !== m && Math.hypot(o.punta.x - l.x, o.punta.y - l.y) < orilla(m) + 12) return Infinity;
     // Que la línea no pase encima de otro logo.
     const pasos = Math.ceil(largo / 24);
-    for (let i = 1; i < pasos; i++) if (cajas.some((q, n) => plano.logos[n]!.id !== m.id && dentro(q, l.x + ((m.punta.x - l.x) * i) / pasos, l.y + ((m.punta.y - l.y) * i) / pasos))) c += 70;
+    for (let i = 1; i < pasos; i++) if (cajas.some((q, n) => plano.logos[n]!.id !== m.id && dentro(q, l.x + ((m.punta.x - l.x) * i) / pasos, l.y + ((m.punta.y - l.y) * i) / pasos))) c += par ? 70 : 220;
     return c;
   };
   const acomodar = (m: (typeof faltan)[number]) => {
@@ -135,6 +151,21 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
     const otras = [...puestas, ...fuera].filter((o) => o !== f), libre = (p: Punto) => otras.every((o) => seg(o, f, p) >= orilla(o) + 7 && !(o.punta && seCruzan(f, p, o, o.punta)));
     trazos.sort((a, b) => lejos(a) - lejos(b));
     if (!trazos.length) continue;
+    const suya = f.de === 'logo' ? sinTapar?.find((l) => l.id === f.id)?.caja : undefined;
+    if (suya) {
+      // Desde la marca, justo antes de entrar a su caja o de acercarse a un trazo: en una curva, el logo se sale de sus cuatro esquinas. El punto tampoco cae sobre otro logo.
+      const llega = (p: Punto) => {
+        const l = lejos(p);
+        for (let d = Math.min(r + 14, l); d < l; d += 2) {
+          const q = { x: f.x + ((p.x - f.x) * d) / l, y: f.y + ((p.y - f.y) * d) / l };
+          if (dentro(suya, q.x, q.y) || trazos.some((t) => Math.hypot(t.x - q.x, t.y - q.y) < 20)) return q;
+        }
+        return p;
+      };
+      const solo = (p: Punto) => libre(p) && !sinTapar!.some((o) => o.id !== f.id && dentro(o.caja, p.x, p.y)), puntos = trazos.map(llega).sort((a, b) => lejos(a) - lejos(b));
+      f.punta = puntos.find(solo) ?? puntos.find(libre) ?? puntos[0]!;
+      continue;
+    }
     const p = trazos.find(libre) ?? (libre(f.punta!) ? f.punta! : trazos[0]!), antes = Math.max(0, Math.min(ORILLA, lejos(p) - r - 14)) / lejos(p);
     f.punta = { x: p.x + (f.x - p.x) * antes, y: p.y + (f.y - p.y) * antes };
   }

@@ -4,7 +4,7 @@ import { claveDeArte, completarConMolde, conLogo, crearDiseno, duplicarDiseno, l
 import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../src/model/estilos';
 import { MoldeSchema } from '../../src/model/molde';
 import type { ArteLogo } from '../../src/engine3d/tipos';
-import { catalogo, leer, molde } from '../helpers/datos';
+import { careta, catalogo, leer, molde } from '../helpers/datos';
 import { imagen, texto } from '../helpers/elementos';
 
 describe('archivos del molde y catálogo', () => {
@@ -50,6 +50,13 @@ describe('diseños', () => {
     expect(d.nombre).toBe('Rojo campeón');
     expect(d.zonas['ribete']).toEqual({ colorId: 'negro', acabadoId: 'regular', materialId: 'piel' });
     expect(Object.keys(d.zonas)).toHaveLength(13);
+  });
+
+  it('lo que no es un guante lleva otra versión: la app de cuando sólo había guantes lo guardaría encima', () => {
+    const d = crearDiseno(careta, catalogo);
+    expect(d.schemaVersion).toBe(2);
+    expect(migrarDiseno(JSON.parse(JSON.stringify(d)))).toEqual({ ok: true, diseno: d });
+    expect(completarConMolde({ ...d, schemaVersion: 1 }, careta, catalogo).schemaVersion).toBe(2);
   });
 
   it('sobrevive a serializar e importar', () => {

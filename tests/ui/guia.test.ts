@@ -22,11 +22,11 @@ describe('la guía habla del producto abierto', () => {
     const textos = (de: typeof molde) => {
       const t = palabras(de.producto), n = Object.keys(calcularRuta(diseno, molde, catalogo, SIN_AVANCE, true)).length;
       expect(n).toBeGreaterThan(0);
-      return [{}, { sabe: ['zona', 'color'] as Leccion[], avance: { zonas: ['dorso'] } }, { sabe: TODO, avance: { ...listo, vistas: vistas.map((v) => v.id) }, pantalla: 'revisar' as const }]
+      return [{}, { sabe: ['zona', 'color'] as Leccion[], avance: { zonas: ['dorso'] } }, { sabe: TODO, avance: { ...listo, vistas: vistas.map((v) => v.id) }, pantalla: 'revisar' as const }, { sabe: TODO, avance: listo }, { sabe: TODO, avance: { ...listo, de: 'otra', vistas: ['dorso'] } }]
         .map((s) => senal({ ...s, t })?.dice ?? '').join(' | ');
     };
-    expect(textos(careta)).not.toMatch(/guante|completo|Mándalo/);
-    expect(textos(molde)).not.toMatch(/careta|completa\b|Mándala/);
+    expect(textos(careta)).not.toMatch(/guante|completo|Mándalo|[Rr]ev[ií]s\w*lo/);
+    expect(textos(molde)).not.toMatch(/careta|completa\b|Mándala|[Rr]ev[ií]s\w*la/);
   });
 });
 

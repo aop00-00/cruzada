@@ -295,7 +295,7 @@
         "barniz": 0,
         "rugosidadBarniz": 0.5,
         "lustre": 0,
-        "relieve": 1.1
+        "relieve": 0.6
       }
     },
     {
@@ -306,12 +306,12 @@
       "tinteBrillo": 0,
       "gradiente": 0,
       "superficie": {
-        "rugosidad": 0.4,
+        "rugosidad": 0.56,
         "metal": 0,
         "barniz": 0,
         "rugosidadBarniz": 0.4,
-        "lustre": 0,
-        "relieve": 1
+        "lustre": 0.2,
+        "relieve": 0.35
       }
     },
     {
@@ -327,7 +327,7 @@
         "barniz": 0.25,
         "rugosidadBarniz": 0.42,
         "lustre": 0.6,
-        "relieve": 0.55
+        "relieve": 0.3
       }
     },
     {
@@ -343,7 +343,7 @@
         "barniz": 1,
         "rugosidadBarniz": 0.06,
         "lustre": 0,
-        "relieve": 0.35
+        "relieve": 0.2
       }
     },
     {
@@ -359,7 +359,7 @@
         "barniz": 0.35,
         "rugosidadBarniz": 0.18,
         "lustre": 0,
-        "relieve": 0.7
+        "relieve": 0.4
       }
     }
   ],
@@ -490,8 +490,8 @@
         "puntadas": "../agujeta/3d/logo-ovalo-puntadas.webp",
         "centro": [
           0.0,
-          9.253,
-          6.164
+          9.254,
+          6.204
         ],
         "eje": [
           0,
@@ -520,14 +520,14 @@
         "relieve": "../agujeta/3d/logo-espada-relieve.webp",
         "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
         "centro": [
-          -6.32,
+          -6.325,
           2.8,
           1.62
         ],
         "eje": [
-          -0.978,
+          -0.971,
           0.0,
-          0.21
+          0.239
         ],
         "medida": [
           0.96,
@@ -549,14 +549,14 @@
         "relieve": "3d/logo-boxing-relieve.webp",
         "puntadas": "3d/logo-boxing-puntadas.webp",
         "centro": [
-          -6.335,
-          6.72,
+          -5.997,
+          6.58,
           -2.25
         ],
         "eje": [
-          -0.849,
+          -0.793,
           0.0,
-          -0.529
+          -0.609
         ],
         "medida": [
           3.6,
@@ -578,14 +578,14 @@
         "relieve": "3d/logo-boxing-relieve.webp",
         "puntadas": "3d/logo-boxing-puntadas.webp",
         "centro": [
-          6.335,
-          6.72,
+          5.997,
+          6.58,
           -2.25
         ],
         "eje": [
-          0.849,
+          0.793,
           0.0,
-          -0.529
+          -0.609
         ],
         "medida": [
           3.6,

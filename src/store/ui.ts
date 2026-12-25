@@ -29,6 +29,8 @@ interface EstadoUI {
   aviso: Aviso | null;
   /** Hay una versión nueva de la app: esto la instala. */
   actualizar: (() => void) | null;
+  /** En la lista: el producto que se carga por detrás para sacar las fotos que faltan. El diseño abierto sigue siendo el mismo. */
+  retratandoDe: string | null;
   /** Se está escribiendo un texto: el elemento que se cambia, o null si es nuevo. */
   escribiendo: { id: string | null } | null;
   /** Se está preparando un logo propio. */
@@ -81,6 +83,7 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   completa: false,
   aviso: null,
   actualizar: null,
+  retratandoDe: null,
   escribiendo: null,
   preparando: false,
   mandando: false,

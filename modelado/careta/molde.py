@@ -1,23 +1,27 @@
 """Escribe public/moldes/careta/molde.json: zonas, piezas y logos con su lugar medido sobre el modelo. uso: molde.py carpeta"""
-import sys, json, pickle, numpy as np
+import sys; sys.path[:0] = [__file__.rsplit('/', 1)[0], __file__.rsplit('/', 2)[0]]
+import json, pickle, numpy as np, forma as F
 R = __file__.rsplit('/', 3)[0]; P = pickle.load(open(sys.argv[1] + '/piezas.pkl', 'rb')); r3 = lambda a: [round(float(x), 3) for x in a]
 def toca(k, o, d, radio=1.1):
     """Punto donde el rayo o + t d pega en la pieza, y la normal promedio de esa parte de la piel."""
     p = P[k]; a, b, c = (p['v'][p['f'][:, i]] for i in range(3)); e1, e2 = b - a, c - a; h = np.cross(d, e2); q = (e1 * h).sum(1); q = np.where(np.abs(q) < 1e-9, 1e-9, q); s = o - a; u = (s * h).sum(1) / q; w = np.cross(s, e1); v = (w @ d) / q; t = (e2 * w).sum(1) / q
     t = t[(u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)].min(); x = o + t * d; m = (np.linalg.norm((p['v'] - x) * [1, .5, 1], axis=1) < radio) & (p['n'] @ d < -.3); n = p['n'][m].mean(0); return x, n / np.linalg.norm(n)
 # espada: medida en la foto de lado, z 1.62 y y 2.80; cintas: a la mitad, de frente a la cinta
-e, ne = toca('ladoder', np.array([-20., 2.80, 1.62]), np.array([1., 0, 0])); ne = np.array([ne[0], 0, ne[2]]) / np.hypot(ne[0], ne[2]); c, nc = toca('cintas', np.array([-20., 6.72, -2.25]), np.array([1., 0, 0]), 1.3); nc = np.array([nc[0], 0, nc[2]]) / np.hypot(nc[0], nc[2])
+e, ne = toca('ladoder', np.array([-20., 2.80, 1.62]), np.array([1., 0, 0])); ne = np.array([ne[0], 0, ne[2]]) / np.hypot(ne[0], ne[2]); c, nc = toca('cintas', np.array([-20., F.CINTA_Y, -2.25]), np.array([1., 0, 0]), 1.3); nc = np.array([nc[0], 0, nc[2]]) / np.hypot(nc[0], nc[2])
 o = P['ovalo']['v'][0]; esp = lambda v: v * [-1, 1, 1]; ANCHO = 3.6
 OVALO = dict(centro=r3([0, o[1], o[2]]), eje=[0, 0, 1], medida=[4.3, 2.07]); ESPADA = dict(centro=r3(e), eje=r3(ne), medida=r3([4.25 * 1.12 / 4.96, 4.25])); CINTA = [dict(centro=r3(f(c)), eje=r3(f(nc)), medida=r3([ANCHO, ANCHO * 240.8 / 603.8])) for f in (np.array, esp)]
 def zona(id, num, nombre, colorId, vistas, color='negro', material='piel', acabados=True): return dict(id=id, numero=num, nombre=nombre, colorId=colorId, vistas=vistas, acabadosPermitidos=['mate', 'regular', 'satinado', 'brillante', 'metalico'] if acabados else ['regular'], colorPorDefecto=color, materialPorDefecto=material, acabadoPorDefecto='regular')
 if __name__ == '__main__':
     G = json.load(open(R + '/public/moldes/agujeta/molde.json')); fr, de, iz, at, tc = 'frente', 'lado-derecho', 'lado-izquierdo', 'atras', 'tres-cuartos'; todas = [fr, de, iz, at, tc]; A = '../agujeta/3d/'
     logo = lambda id, nombre, datos, ap, d=A, zona=None, **k: dict(nombre=nombre, capas=[dict(textura=f'{d}logo-{id}.webp', **(dict(zona=zona) if zona else {}))], relieve=f'{d}logo-{id}-relieve.webp', puntadas=f'{d}logo-{id}-puntadas.webp', **datos, aplicacion=ap, **k)
+    # La piel de las fotos es satinada, casi mate, con brillos anchos: mas rugosa que la del guante. Los otros acabados no cambian y se siguen distinguiendo.
+    # El grano compartido va mas bajo: el de estas pieles ya viene en sus mapas, y a toda fuerza ensucia lo liso.
+    AC = dict(mate=dict(relieve=.6), regular=dict(rugosidad=.56, relieve=.35, lustre=.2), satinado=dict(relieve=.3), brillante=dict(relieve=.2), metalico=dict(relieve=.4)); acabados = [dict(q, superficie=dict(q['superficie'], **AC.get(q['id'], {}))) for q in G['acabados']]
     M = dict(id='careta', nombre='Careta', producto=dict(nombre='careta', genero='f'), provisional=True, notaProvisional='La parte de arriba y la de adentro son inferidas: las referencias sólo muestran frente, lados y espalda. La foto de frente no enseña las correas de arriba, que sí salen en las otras tres.',
         zonas=[zona('frente', 1, 'Frente', '#FF0000', [fr, de, iz, tc]), zona('lado-derecho', 2, 'Pómulo y mentón derecho', '#00FF00', [fr, de, tc]), zona('lado-izquierdo', 3, 'Pómulo y mentón izquierdo', '#0000FF', [fr, iz, tc]), zona('atras', 4, 'Panel de la oreja y nuca', '#FFFF00', [de, iz, at, tc]), zona('orejas', 5, 'Aros de las orejas', '#FF00FF', [de, iz, at, tc]),
             zona('cintas', 6, 'Cintas de las orejas', '#00FFFF', [de, iz, at, tc], 'rojo-ferrari'), zona('tiras', 7, 'Tiras de la agujeta', '#800000', [at, de, iz]), zona('correas', 8, 'Correas de arriba', '#008000', [tc, de, iz, at]), zona('ribete', 9, 'Ribetes', '#000080', todas, 'rojo-ferrari'), zona('ojos', 10, 'Borde de los ojos y las orejas por dentro', '#808000', [fr, de, iz, tc], 'rojo-ferrari'),
             zona('forro', 11, 'Forro', '#800080', [at, fr, tc]), zona('agujetas', 12, 'Agujetas', '#008080', [at, de, iz], 'negro', 'agujeta', False), zona('espada', 13, 'Espada y «HECHO EN MÉXICO»', '#FF8000', [de, tc], 'rojo-ferrari', 'hilo-bordado', False)],
-        acabados=G['acabados'], areasLogo=[])
+        acabados=acabados, areasLogo=[])
     Z = dict(frente='frente', ladoder='lado-derecho', ladoizq='lado-izquierdo', atras='atras', tiras='tiras', orejas='orejas', cintas='cintas', correas='correas'); piezas = {k: dict(zona=z, tipo='piel') for k, z in Z.items()}; piezas |= {k: dict(zona=k, tipo='vivo') for k in ('ribete', 'ojos', 'forro')}; piezas['orejas-tapada'] = dict(zona='orejas', tipo='vivo'); piezas['agujetas'] = dict(zona='agujetas', tipo='agujeta'); piezas['ovalo'] = dict(tipo='hule', textura=A + 'ovalo.webp')
     piezas |= {k: dict(zona=Z[k[5:]], tipo='hilo') for k in P if k.startswith('hilo-')}; assert piezas.keys() == P.keys(), piezas.keys() ^ P.keys(); B = '3d/'
     M['modelo3d'] = dict(glb='3d/careta.glb', ventana=[-7.2, 7.2, 0, 13.2], pielFrente='3d/piel-frente.webp', pielAtras='3d/piel-atras.webp', ventanaLados=[-6.8, 6.8, 0, 13.2], pielDerecha='3d/piel-derecha.webp', pielIzquierda='3d/piel-izquierda.webp', grano=A + 'grano.webp', trenza=A + 'trenza.webp', encuadre=dict(centro=[0, 6.3], alto=16.6, ancho=18.4), piezas=piezas,

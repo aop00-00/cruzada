@@ -7,9 +7,10 @@ export async function exportar(biblioteca: Biblioteca, id?: string): Promise<voi
   const { avisar } = useUI.getState();
   try {
     const r = await biblioteca.exportar(id);
-    if (!r) return avisar('Todavía no hay diseños guardados.', 'mal');
+    if (!r) return avisar(biblioteca.estado.getState().ilegibles ? 'Tus diseños son de una versión más nueva de la app. Actualízala para exportarlos.' : 'Todavía no hay diseños guardados.', 'mal');
     const como = await entregar(new File([r.texto], nombreDeArchivo(r.nombre), { type: 'application/json' }));
-    if (como === 'descargado') avisar('El respaldo quedó en tus descargas.');
+    const { fuera } = r, sinEllos = fuera ? `${fuera === 1 ? 'Un diseño no va' : `${fuera} diseños no van`} en el respaldo: ${fuera === 1 ? 'es' : 'son'} de una versión más nueva de la app.` : '';
+    if (como !== 'cancelado' && (sinEllos || como === 'descargado')) avisar(`${como === 'descargado' ? 'El respaldo quedó en tus descargas. ' : ''}${sinEllos}`.trim(), fuera ? 'mal' : 'bien');
   } catch (e) {
     console.error(e);
     avisar('No se pudo crear el respaldo.', 'mal');

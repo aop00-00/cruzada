@@ -59,8 +59,8 @@ function recorte(e: Element) {
   return c;
 }
 
-/** Le busca su lugar a la señal: el primer blanco que se pueda señalar. */
-function ubicar(s: Senal, visor: Visor3D | null, lo: 'lo' | 'la'): SenalPuesta | null {
+/** Le busca su lugar a la señal: el primer blanco que se pueda señalar. `pendientes`: las partes sin decidir, por si da igual cuál se toque. */
+function ubicar(s: Senal, visor: Visor3D | null, lo: 'lo' | 'la', pendientes: string[]): SenalPuesta | null {
   for (const b of s.blancos) {
     if ('control' in b) {
       const e = [...document.querySelectorAll(`[data-guia="${CSS.escape(b.control)}"]`)].find((x) => seVe(x, true));
@@ -75,8 +75,14 @@ function ubicar(s: Senal, visor: Visor3D | null, lo: 'lo' | 'la'): SenalPuesta |
     const l = document.querySelector('[data-guante]')!.getBoundingClientRect(), punto = (x: number, y: number) => ({ x: l.left + x, y: l.top + y, w: 0, h: 0 });
     if ('guante' in b) return { ...s, caja: punto(l.width / 2, l.height / 2), fuera: null, enGuante: true };
     if (!visor) continue;
-    const p = 'zona' in b ? visor.mapa.dondeEsta(b.zona) : visor.centroEnPantalla(b.logo);
-    if (p) return { ...s, caja: punto(p.x, p.y), fuera: null, enGuante: true, ...('zona' in b ? { zona: b.zona } : {}) };
+    // «Toca la parte que quieras»: en una sola pieza, si la primera está del otro lado sirve otra que se vea bien.
+    const zonas = 'zona' in b ? [b.zona, ...(s.id === 'zona' && visor.unico ? pendientes : [])] : [];
+    for (const zona of zonas) {
+      const p = visor.mapa.dondeSenalar(zona);
+      if (p) return { ...s, caja: punto(p.x, p.y), fuera: null, enGuante: true, zona };
+    }
+    const p = 'logo' in b && visor.centroEnPantalla(b.logo);
+    if (p) return { ...s, caja: punto(p.x, p.y), fuera: null, enGuante: true };
     const giro = 'zona' in b && visor.mapa.haciaDonde(b.zona);
     if (giro) return { ...s, gesto: 'girar', ...(s.discreta ? { de: `${s.de}, del otro lado` } : { dice: `Está del otro lado: gíra${lo}` }), caja: punto(giro > 0 ? l.width - 44 : 44, l.height / 2), fuera: giro > 0 ? 'derecha' : 'izquierda', enGuante: true };
   }
@@ -84,10 +90,10 @@ function ubicar(s: Senal, visor: Visor3D | null, lo: 'lo' | 'la'): SenalPuesta |
 }
 
 /** La señal, ya colocada. Se vuelve a medir sola cuando algo se mueve. */
-function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo, t: { lo } }: EstadoEditor): SenalPuesta | null {
+function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo, ruta, t: { lo } }: EstadoEditor): SenalPuesta | null {
   const visor = useStore(servicios.visor, (v) => v.actual) ?? null, [puesta, setPuesta] = useState<SenalPuesta | null>(null);
-  const clave = s && JSON.stringify(s), ultima = useRef({ s, editado: diseno.editado });
-  ultima.current = { s, editado: diseno.editado };
+  const clave = s && JSON.stringify(s), ultima = useRef({ s, editado: diseno.editado, ruta });
+  ultima.current = { s, editado: diseno.editado, ruta };
   useEffect(() => {
     if (!clave) return setPuesta(null);
     let medida = '', desde: number | null = null;
@@ -106,7 +112,7 @@ function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo, t: { lo } 
         if (medida === `${quieto} ${editado}`) return;
         medida = `${quieto} ${editado}`;
       }
-      const p = ubicar(q, visor, lo);
+      const p = ubicar(q, visor, lo, ultima.current.ruta.faltan.map((z) => z.id));
       setPuesta((a) => (JSON.stringify(a) === JSON.stringify(p) ? a : p));
     };
     medir();

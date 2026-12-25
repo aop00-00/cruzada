@@ -20,9 +20,9 @@ def perfil(p, s=4): p = np.array(sorted(p)); return gaussian_filter1d(PchipInter
 # medio ancho: silueta de frente
 ANCHO = perfil([(-.6, 4.75), (0, 5.05), (.2, 5.22), (.44, 5.42), (.63, 5.62), (1.02, 5.93), (1.4, 6.13), (1.79, 6.27), (2.17, 6.38), (2.94, 6.55), (3.7, 6.67), (4.47, 6.75), (5.24, 6.80), (6., 6.82), (6.8, 6.81), (7.9, 6.75), (8.7, 6.68), (9.5, 6.60), (10.2, 6.50), (11., 6.35), (11.4, 6.22), (11.77, 6.02), (12.1, 5.80), (12.6, 5.45), (13.2, 5.0)])
 # por atras el panel de la oreja abre mas arriba: se ve detras del frente
-ANCHO_A = perfil([(-.6, 4.75), (0, 5.05), (.2, 5.22), (.44, 5.42), (.63, 5.62), (1.02, 5.93), (1.4, 6.13), (1.79, 6.27), (2.17, 6.38), (2.94, 6.55), (3.7, 6.67), (4.47, 6.75), (5.24, 6.80), (6., 6.82), (6.8, 6.81), (7.9, 6.77), (8.7, 6.72), (9.5, 6.66), (10.2, 6.72), (11., 6.72), (11.4, 6.66), (11.77, 6.55), (12.1, 6.40), (12.6, 6.0), (13.2, 5.6)])
+ANCHO_A = perfil([(-.6, 5.2), (0, 5.45), (.2, 5.58), (.44, 5.72), (.63, 5.84), (1.02, 6.04), (1.4, 6.18), (1.79, 6.28), (2.17, 6.38), (2.94, 6.55), (3.7, 6.67), (4.47, 6.75), (5.24, 6.80), (6., 6.82), (6.8, 6.81), (7.9, 6.77), (8.7, 6.72), (9.5, 6.66), (10.2, 6.72), (11., 6.72), (11.4, 6.66), (11.77, 6.55), (12.1, 6.40), (12.6, 6.0), (13.2, 5.6)])
 # fondo hacia el frente: silueta de lado (frente arriba, barra de la cara abajo; en la ventana se continua)
-FRENTE = perfil([(-.6, 4.9), (0, 5.12), (.45, 5.36), (.75, 5.50), (.95, 5.66), (1.27, 5.90), (1.7, 6.10), (2.24, 6.21), (2.72, 6.25), (3.2, 6.25), (4., 6.18), (5.5, 6.02), (7., 6.02), (7.7, 6.04), (8.3, 6.07), (9.2, 6.08), (10., 5.96), (10.5, 5.82), (10.98, 5.58), (11.34, 5.22), (11.67, 4.97), (12.1, 4.72), (13.2, 4.2)])
+FRENTE = perfil([(-.6, 4.9), (0, 5.12), (.45, 5.36), (.75, 5.50), (.95, 5.66), (1.27, 5.90), (1.7, 6.12), (2.24, 6.25), (2.72, 6.31), (3.2, 6.31), (4., 6.20), (5.5, 6.02), (7., 6.04), (7.7, 6.08), (8.3, 6.12), (9.2, 6.12), (10., 5.97), (10.5, 5.82), (10.98, 5.58), (11.34, 5.22), (11.67, 4.97), (12.1, 4.72), (13.2, 4.2)])
 ATRAS = perfil([(-.6, 5.6), (0, 5.75), (1.5, 6.0), (4., 6.2), (11., 6.2), (11.8, 6.12), (13.2, 6.0)])
 PF = perfil([(-.6, 2.15), (1, 2.12), (3, 2.05), (7, 2.0), (13.2, 2.05)]); PB = perfil([(-.6, 1.7), (.5, 1.62), (2.5, 1.4), (5, 1.28), (10, 1.28), (13.2, 1.32)])
 def en(q, y): return np.interp(y, Y_, q)
@@ -37,7 +37,7 @@ def th_de_u(u): return np.interp(u, _U[::-1], TH[::-1])
 EY = 60; NY = int(ALTO * EY) + 1; _yy = np.arange(NY) / EY; _TT, _YY = np.meshgrid(TH, _yy, indexing='ij'); RT = radio(_TT, _YY); RT = np.apply_along_axis(lambda a: gaussian_filter1d(a, 14, mode='mirror'), 0, RT)
 # el panel de la oreja va mas adentro que el pomulo: asi la dona no pasa del ancho de la careta
 _uu, _k = u_de_th(TH)[:, None], lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1)); UL = 10.05
-RT = RT - .62 * _k((UL - _uu) / 1.0) * (.25 + .75 * _k((_uu - 4.2) / 4.5)) * _k((_uu - 2.2) / 2.) * _k((_yy[None] - .9) / 2.2) * _k((10.7 - _yy[None]) / 2.6)
+RT = RT - .52 * _k((UL - _uu) / 1.0) * (.25 + .75 * _k((_uu - 4.2) / 4.5)) * _k((_uu - 2.2) / 2.) * _k((_yy[None] - .9) / 2.2) * _k((10.7 - _yy[None]) / 2.6)
 _dt = np.gradient(RT, TH, axis=0) / RT; _dy = np.gradient(RT, 1 / EY, axis=1); CT = 1 / np.sqrt(1 + _dt ** 2 + _dy ** 2)
 def _t(q, th, y): return map_coordinates(q, [np.asarray(th) / np.pi * (len(TH) - 1), np.asarray(y) * EY], order=1, mode='nearest')
 def d_ext(x, y, z):
@@ -66,13 +66,13 @@ RV = .20       # radio de los vivos
 UE = .42       # del centro de atras al eje del vivo de la abertura
 # centro del vivo: arriba de atras hacia el frente, y abajo del corte diagonal hacia el frente
 _arr = de_lado([(204, 250), (224, 229), (262, 214), (310, 204), (380, 194), (470, 182), (560, 175), (637, 171), (700, 170), (800, 175), (880, 183), (940, 192)]); ARRIBA = np.r_[_arr, [[UF - 1.3, 11.69], [UF, 11.66]]]
-_aba = de_lado([(218, 752), (260, 805), (330, 902), (385, 981), (408, 1010), (430, 1026), (460, 1034), (520, 1035), (637, 1035), (800, 1031), (900, 1026)]); ABAJO = np.r_[_aba, [[UF - 1.5, .42], [UF, .45]]]
+_aba = de_lado([(218, 752), (260, 805), (330, 902), (383, 975), (406, 1001), (430, 1018), (462, 1026), (520, 1031), (637, 1034), (800, 1031), (900, 1026)]); ABAJO = np.r_[_aba, [[UF - 1.5, .42], [UF, .45]]]
 BORDE = np.r_[curva(ABAJO[::-1], 500), curva([[_aba[0, 0], _aba[0, 1]], [UE + .10, 4.62], [UE, 4.95]], 40)[1:], np.stack([np.full(60, UE), np.linspace(5., 10.5, 60)], 1), curva([[UE, 10.6], _arr[0], _arr[1]], 60), curva(ARRIBA[1:], 500)[1:]]
 BORDE = remuestrea(BORDE, .03); _k = np.arange(len(BORDE)); BORDE[1:-1] = gaussian_filter1d(BORDE, 4, axis=0, mode='nearest')[1:-1]
 # ventana de los ojos: costura entre la piel y el borde rojo, de frente
 HV = -.93      # hundimiento donde esta esa costura
 _v = [(629, 846), (560, 844), (500, 838), (440, 826), (375, 801), (318, 766), (270, 714), (243, 660), (232, 602), (236, 556), (256, 514), (290, 491), (340, 486), (420, 488), (520, 490), (629, 491)]
-VENT = toca('frente', _v, HV); VENT[:, 1] += .36 * np.clip((5.2 - VENT[:, 1]) / 1.2, 0, 1); VENT = curva(VENT, 700);      # el labio de abajo, entre lo que dicen la foto de frente y la de lado
+VENT = toca('frente', _v, HV); VENT[:, 1] += .33 * np.clip((5.2 - VENT[:, 1]) / 1.2, 0, 1); VENT = curva(VENT, 700);      # el labio de abajo, entre lo que dicen la foto de frente y la de lado
 VENT[0, 0] = VENT[-1, 0] = UF
 # costuras
 C_LADO = curva(de_lado([(702, 168), (676, 196), (654, 232), (645, 270), (642, 330), (644, 400), (650, 470), (654, 560), (650, 650), (637, 750), (627, 850), (626, 940), (631, 1050)]), 500)     # pomulo con panel de la oreja
@@ -80,5 +80,6 @@ C_FRENTE = curva(np.r_[de_lado([(748, 160), (775, 190), (810, 238), (846, 300), 
 C_TIRA = curva(de_lado([(262, 180), (260, 240), (256, 330), (252, 450), (250, 600), (249, 830)]), 200)     # tira de la agujeta
 C_CORTA = curva(de_lado([(334, 740), (343, 790), (348, 830), (351, 900), (352, 960)]), 80)     # costura corta bajo la oreja
 # oreja en el marco de la foto de lado: dona (contorno de fuera) y hoyo de almendra
-DONA = (de_lado([(483, 575)])[0] - [.16, 0], 2.80, 4.13)      # centro (u, y) y semiejes en u y en y
-HOYO_PX = [(484, 394), (505, 402), (518, 440), (524, 490), (527, 545), (525, 600), (520, 660), (507, 720), (494, 765), (485, 789), (470, 758), (455, 712), (444, 655), (438, 600), (436, 545), (438, 490), (445, 440), (461, 404)]
+DONA = (de_lado([(483, 581)])[0] - [.16, 0], 2.78, 3.93)      # centro (u, y) y semiejes en u y en y
+CINTA_Y = 6.58     # centro de la cinta: entre lo que dicen la foto de lado y la de atras
+HOYO_PX = [(484, 394), (507, 402), (525, 436), (537, 490), (543, 545), (541, 600), (533, 660), (515, 722), (496, 772), (485, 796), (470, 768), (455, 718), (444, 655), (438, 600), (436, 545), (438, 490), (445, 440), (461, 404)]

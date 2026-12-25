@@ -16,6 +16,8 @@ interface EstadoBiblioteca {
   guardado: EstadoGuardado;
   /** Diseños que esta versión de la app no pudo leer. No se borran. */
   ilegibles: number;
+  /** Diseños de un producto que hoy no se pudo bajar. Con volver a abrir la app basta. */
+  sinBajar: number;
 }
 
 export interface ResumenImportacion {
@@ -30,6 +32,8 @@ interface Origen {
   almacen: Almacen;
   /** Lo que se puede diseñar. El primero es con el que se empieza. */
   moldes: Molde[];
+  /** Los que no se pudieron bajar: sus diseños no se abren ahora, pero no son de otra versión. */
+  faltan?: string[];
   /** ¿Este equipo puede enseñarlo? Sin WebGL, hay productos que no. */
   seVe?(moldeId: string): boolean;
   catalogo: Catalogo;
@@ -53,9 +57,9 @@ const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.ed
 const porFecha = (a: Diseno, b: Diseno) => b.editado.localeCompare(a.editado);
 
 /** Los diseños guardados en el equipo y el que está abierto (`useDiseno`), que se guarda solo. */
-export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, retratar, aLaMano = () => true, alFallar, espera }: Origen) {
+export function crearBiblioteca({ almacen, moldes, faltan = [], seVe = () => true, catalogo, retratar, aLaMano = () => true, alFallar, espera }: Origen) {
   const moldeDe = (d: { moldeId: string }) => moldes.find((m) => m.id === d.moldeId);
-  const estado: StoreApi<EstadoBiblioteca> = createStore<EstadoBiblioteca>(() => ({ disenos: [], miniaturas: {}, guardado: 'guardado', ilegibles: 0 }));
+  const estado: StoreApi<EstadoBiblioteca> = createStore<EstadoBiblioteca>(() => ({ disenos: [], miniaturas: {}, guardado: 'guardado', ilegibles: 0, sinBajar: 0 }));
   const { getState: leer, setState: poner } = estado;
   const abierto = () => useDiseno.getState().diseno;
   const nombres = () => leer().disenos.map((d) => d.nombre);
@@ -109,11 +113,14 @@ export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, 
     if (d && de[d.id] && decidido(de[d.id]) !== decidido(antes.de[d.id]) && !buscar(d.id)) auto.cambio(d);
   });
 
-  /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. Los de un producto que aquí no está cuentan como ilegibles: no se tocan. */
+  /** Los guardados que se leen bien, pero son de un producto que aquí no está: no se tocan, y van tal cual en el respaldo de todos. */
+  let sinProducto: Diseno[] = [];
+  /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. Los de un producto que esta versión no conoce cuentan como ilegibles. */
   const ponerLeidos = ({ disenos, ilegibles }: { disenos: Diseno[]; ilegibles: number }) => {
-    const suyos = disenos.flatMap((d) => { const m = moldeDe(d); return m ? completarConMolde(d, m, catalogo) : []; }).sort(porFecha), sinMolde = disenos.length - suyos.length;
-    poner({ disenos: suyos, ilegibles: ilegibles + sinMolde });
-    return ilegibles + sinMolde;
+    const suyos = disenos.flatMap((d) => { const m = moldeDe(d); return m ? completarConMolde(d, m, catalogo) : []; }).sort(porFecha);
+    sinProducto = disenos.filter((d) => !moldeDe(d));
+    const sinBajar = sinProducto.filter((d) => faltan.includes(d.moldeId)).length;
+    poner({ disenos: suyos, sinBajar, ilegibles: ilegibles + sinProducto.length - sinBajar });
   };
 
   /** Sin decir de qué, es del mismo producto que el último diseño. */
@@ -163,10 +170,10 @@ export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, 
     async iniciar(): Promise<'editor' | 'disenos' | 'bienvenida'> {
       try {
         const [leido, miniaturas, ultimo] = await Promise.all([almacen.leerDisenos(), almacen.leerMiniaturas(), almacen.leerUltimo()]), { disenos } = leido;
-        const ilegibles = ponerLeidos(leido);
+        ponerLeidos(leido);
         poner({ miniaturas });
         // Los ilegibles pueden usar archivos que aquí no se ven.
-        if (!ilegibles) {
+        if (!leido.ilegibles) {
           almacen.limpiarArchivos(archivosDe(disenos)).catch(() => undefined);
           limpiarAvance((id) => disenos.some((d) => d.id === id));
         }
@@ -176,8 +183,8 @@ export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, 
         alFallar(e);
       }
       nuevo();
-      const { disenos, ilegibles, guardado } = leer();
-      return guardado === 'error' ? 'editor' : disenos.length || ilegibles ? 'disenos' : 'bienvenida';
+      const { disenos, ilegibles, sinBajar, guardado } = leer();
+      return guardado === 'error' ? 'editor' : disenos.length || ilegibles || sinBajar ? 'disenos' : 'bienvenida';
     },
 
     /** Se cerró el editor: la próxima vez la app abre en la lista. */
@@ -222,12 +229,17 @@ export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, 
       nuevo();
     },
 
-    /** Respaldo de un diseño, o de todos. Null si no hay nada que respaldar. */
-    async exportar(id?: string): Promise<{ nombre: string; texto: string } | null> {
+    /** Respaldo de un diseño, o de todos los guardados, se puedan abrir aquí o no. Null si no hay nada que respaldar. `fuera`: los que ni siquiera se entienden, y no van. */
+    async exportar(id?: string): Promise<{ nombre: string; texto: string; fuera: number } | null> {
       await auto.vaciar();
-      const d = id ? alDia(id) : null, lista = d ? [d] : id ? [] : leer().disenos;
+      const d = id ? alDia(id) : null, lista = d ? [d] : id ? [] : [...leer().disenos, ...sinProducto];
       if (!lista.length) return null;
-      return { nombre: d?.nombre ?? `cruzada ${new Date().toISOString().slice(0, 10)}`, texto: await crearRespaldo(lista, (a) => almacen.leerArchivo(a), useAvance.getState().de) };
+      const fuera = id ? 0 : leer().ilegibles + leer().sinBajar - sinProducto.length;
+      return {
+        fuera,
+        nombre: d?.nombre ?? `cruzada ${new Date().toISOString().slice(0, 10)}`,
+        texto: await crearRespaldo(lista, (a) => almacen.leerArchivo(a), useAvance.getState().de),
+      };
     },
 
     /** Agrega los diseños de un respaldo. Nunca encima uno sobre otro. */
@@ -241,7 +253,7 @@ export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, 
       for (const d of r.disenos) {
         const molde = moldeDe(d);
         if (!molde) {
-          errores.push(`«${d.nombre}» es de un producto que esta app no tiene.`);
+          errores.push(faltan.includes(d.moldeId) ? `«${d.nombre}» no se agregó: no se pudo bajar su modelo. Revisa tu conexión y vuelve a abrir la app.` : `«${d.nombre}» es de un producto que esta app no tiene.`);
           continue;
         }
         // La misma versión puede estar con otro id: entró de este mismo respaldo cuando el original ya había cambiado.

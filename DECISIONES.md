@@ -414,10 +414,12 @@ El plan y el contrato entre los modelos y la app están en [docs/PLAN-CARETA-Y-P
 - **Se elige con una foto,** en la portada o en «Nuevo diseño»: un toque más que antes, y sólo si hay varios productos.
   Las fotos son de cada uno como viene de fábrica y salen del motor de la app, no de una imagen aparte ni hecha con IA.
 - **Mis diseños junta los tres.** Las fotos que falten se sacan solas, de un producto a la vez y con la lista ya en
-  pantalla; si una no se puede, no se reintenta sin fin.
+  pantalla; si una no se puede, no se reintenta sin fin. Sacarlas no toca el diseño abierto.
 - **Un solo lienzo 3D vivo.** Al cambiar de producto se suelta la memoria de video del anterior: los celulares cierran
   la página si se juntan varios.
 - **Un producto que esta versión no conoce no se borra:** el diseño se conserva y la lista avisa que no se puede abrir.
+  Si sólo falló la descarga, dice eso. Los dos casos entran al respaldo de «Exportar todos». Los diseños de careta y
+  protector llevan `schemaVersion` 2, para que la versión publicada antes, que sólo sabe de guantes, no los pise.
 - **El guante no cambió.** Se comparó punto por punto con la versión anterior: vistas, logos, miniatura y ficha.
 - **Un logo llega hasta donde hay piel, por los cuatro lados.** Al arrastrarlo a la orilla, el producto gira con él. Al
   traerlo se busca un lugar de frente donde no lo crucen correas, ribetes ni agujetas, y que no quede mitad en una pieza
@@ -429,7 +431,19 @@ El plan y el contrato entre los modelos y la app están en [docs/PLAN-CARETA-Y-P
   reales. Derecha e izquierda son las de quien lo usa, y la ficha lo dice. Las vistas van en las columnas en que salen
   más grandes.
 - **La primera carga no trae el 3D de los otros.** Se guardan con calma cuando ya se ve el primero, para usarlos sin
-  internet; con ahorro de datos, sólo al abrirlos. Cada archivo lleva su versión en la dirección: si cambia, se baja otra
-  vez.
+  internet; con ahorro de datos, sólo al abrirlos. La versión va en el nombre de la carpeta (`3d-<huella>/`), así que una
+  app vieja nunca mezcla su `molde.json` con modelos nuevos. Si ya no encuentra los suyos, ofrece «Actualizar».
+- **Lo que sólo vale para una pieza suelta** (`visor.unico`, o `par` en la ficha). El guante no pasa por nada de esto:
+  - A los costados hay un piso de luz, para que el blanco no se vea gris de un lado. En la tela negra el brillo baja con
+    el color: se lee negra y conserva el tejido.
+  - Un logo nuevo no cae en tiras angostas ni donde va un grabado de la marca, salvo que quien diseña lo arrastre ahí.
+    «Traer aquí» parte del último tamaño elegido, así que no se encoge cada vez; al recargar la página eso se olvida.
+  - Si el dedo falla por 5 px o menos a un ribete, una correa o una agujeta, y tocó un panel grande, se elige la parte
+    delgada. Entre dos partes medianas se le cree al dedo.
+  - La guía no señala un panel que se ve de canto: señala otro pendiente o dice que está del otro lado.
+  - En la ficha, el punto de cada línea se queda fuera del logo, las puntas se apartan entre sí y lo que apenas asoma en
+    una vista se numera sólo en la otra.
+  - Los nombres largos van en dos renglones, porque el final dice de qué lado es la parte.
+- **Con menos de 360 px de ancho,** «Guíame» queda sólo con su ícono, para que quepa el nombre del diseño. Vale para los tres.
 - **Sin WebGL sólo se diseña el guante.** La careta y el protector no tienen respaldo plano: se ven apagados, con la
   razón escrita, y sus diseños guardados no se pierden.

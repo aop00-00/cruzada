@@ -224,12 +224,12 @@
       "tinteBrillo": 0,
       "gradiente": 0,
       "superficie": {
-        "rugosidad": 0.4,
+        "rugosidad": 0.6,
         "metal": 0,
         "barniz": 0,
         "rugosidadBarniz": 0.4,
         "lustre": 0,
-        "relieve": 1
+        "relieve": 0.5
       }
     },
     {
@@ -305,10 +305,10 @@
     "encuadre": {
       "centro": [
         0,
-        7.2
+        7.48
       ],
-      "alto": 14.9,
-      "ancho": 14.5
+      "alto": 17.1,
+      "ancho": 17.4
     },
     "piezas": {
       "z01": {
@@ -409,11 +409,11 @@
         "centro": [
           0.0,
           11.42,
-          5.736
+          5.739
         ],
         "eje": [
           0.0,
-          -0.025,
+          -0.019,
           1.0
         ],
         "medida": [
@@ -438,14 +438,14 @@
         "relieve": "../agujeta/3d/logo-espada-relieve.webp",
         "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
         "centro": [
-          -6.619,
+          -6.669,
           11.2,
-          1.397
+          1.402
         ],
         "eje": [
           -0.959,
-          0.071,
-          0.275
+          0.096,
+          0.267
         ],
         "medida": [
           1.039,
@@ -566,20 +566,20 @@
         "nombre": "Frente",
         "guante": "unico",
         "giro": 0,
-        "inclinacion": 0
+        "inclinacion": 6
       },
       {
         "id": "lado-derecho",
         "nombre": "Derecha",
         "guante": "unico",
-        "giro": 90,
+        "giro": 84,
         "inclinacion": 0
       },
       {
         "id": "lado-izquierdo",
         "nombre": "Izquierda",
         "guante": "unico",
-        "giro": -90,
+        "giro": -84,
         "inclinacion": 0
       },
       {

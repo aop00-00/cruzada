@@ -275,10 +275,10 @@ describe('logos de quien diseña', () => {
 
 describe('un producto que no es un par', () => {
   /** Un cuero plano de 10 × 10, visto de frente. */
-  const plano = (grupos: Group[]) => {
-    const t = new Texture(), pos = new Float32Array([-5, 0, 0, 5, 0, 0, 5, 10, 0, -5, 10, 0]), nor = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const plano = (grupos: Group[], piel = { pos: new Float32Array([-5, 0, 0, 5, 0, 0, 5, 10, 0, -5, 10, 0]), nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), idx: new Uint32Array([0, 1, 2, 0, 2, 3]) }) => {
+    const t = new Texture();
     const l = new Logos(
-      modelo, { pos, nor, idx: new Uint32Array([0, 1, 2, 0, 2, 3]), ao: new Uint8Array(16), zonas: ['z01'] },
+      modelo, { ...piel, ao: new Uint8Array((piel.pos.length / 3) * 4), zonas: ['z01'] },
       { frente: t, atras: t, grano: t, trenza: t, ventana: modelo.ventana }, new Map(), new Texture(), new Map(), grupos, () => Promise.resolve(t), () => undefined,
     );
     const en = (centro: Vec3, giro = 0) => {
@@ -301,6 +301,23 @@ describe('un producto que no es un par', () => {
       expect(parado).toBeGreaterThan(x);
     }
     expect(en([0, 9.9, 0])[1] + h / 2).toBeLessThanOrEqual(10);
+  });
+
+  it('volver a colocarlo donde quedó no lo mueve, tampoco en la orilla de una curva', () => {
+    const R = 6, N = 40, pos: number[] = [], nor: number[] = [], idx: number[] = []; // media lata de 10 de alto
+    for (let i = 0; i <= N; i++) for (const y of [0, 10]) { const a = (i / N - 0.5) * Math.PI; pos.push(R * Math.sin(a), y, R * Math.cos(a)); nor.push(Math.sin(a), 0, Math.cos(a)); }
+    for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 1);
+    const { l } = plano([new Group()], { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint32Array(idx) });
+    let movidos = 0;
+    for (let a = 0; a <= 1.5; a += 0.05) for (const y of [0.8, 5, 9.5]) for (const giro of [0, 30, 90]) {
+      const centro: Vec3 = [R * Math.sin(a), y, R * Math.cos(a)], eje: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+      l.mover('ovalo', { centro, eje, escala: 1, giro });
+      const una = l.pose('ovalo')!;
+      if (Math.hypot(...una.centro.map((v, i) => v - centro[i]!)) > 0.1) movidos++;
+      l.mover('ovalo', una);
+      expect(Math.hypot(...l.pose('ovalo')!.centro.map((v, i) => v - una.centro[i]!)), `${a} ${y} ${giro}`).toBeLessThan(0.02);
+    }
+    expect(movidos).toBeGreaterThan(20); // que sí se haya probado donde hay que correrlo
   });
 
   it('sabe si se apoya: en una tira angosta uno grande no, y uno chico sí', () => {

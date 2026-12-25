@@ -1,8 +1,13 @@
 import { z } from 'zod';
 import type { Molde } from './molde';
 import type { Catalogo } from './catalogo';
+import { esPar } from './producto';
 
-export const ESQUEMA_ACTUAL = 1 as const;
+/**
+ * 1: un guante. 2: cualquier otro producto. Son iguales por dentro, pero la app de cuando sólo había guantes toma por guante todo lo que diga 1 y lo
+ * guardaría encima; el 2 no lo abre ni lo toca, y pide actualizar.
+ */
+export const ESQUEMA_ACTUAL = 2;
 
 export const ZonaDisenoSchema = z.object({
   colorId: z.string().min(1),
@@ -49,7 +54,7 @@ export type ElementoImagen = Extract<ElementoGrafico, { tipo: 'imagen' }>;
 export type ElementoTexto = Extract<ElementoGrafico, { tipo: 'texto' }>;
 
 export const DisenoSchema = z.object({
-  schemaVersion: z.literal(ESQUEMA_ACTUAL),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   id: z.string().min(1),
   nombre: z.string().min(1),
   moldeId: z.string().min(1),
@@ -129,7 +134,7 @@ export function crearDiseno(molde: Molde, catalogo: Catalogo, nombre = 'Nuevo di
   const logos: Record<string, LogoDiseno> = {};
   for (const id of Object.keys(molde.modelo3d?.logos ?? {})) logos[id] = logoOriginal(molde, id)!;
   const iso = ahora.toISOString();
-  return { schemaVersion: ESQUEMA_ACTUAL, id: nuevoId(), nombre, moldeId: molde.id, creado: iso, editado: iso, zonas, logos, elementos: [] };
+  return { schemaVersion: esPar(molde) ? 1 : 2, id: nuevoId(), nombre, moldeId: molde.id, creado: iso, editado: iso, zonas, logos, elementos: [] };
 }
 
 /**
@@ -142,7 +147,7 @@ export function completarConMolde(diseno: Diseno, molde: Molde, catalogo: Catalo
   for (const [id, z] of Object.entries(diseno.zonas)) if (id in zonas) zonas[id] = z;
   const logos = { ...base.logos };
   for (const [id, l] of Object.entries(diseno.logos)) if (id in logos) logos[id] = l;
-  return { ...diseno, zonas, logos };
+  return { ...diseno, schemaVersion: base.schemaVersion, zonas, logos };
 }
 
 export type ResultadoImportacion = { ok: true; diseno: Diseno } | { ok: false; error: string };

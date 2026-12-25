@@ -4,7 +4,7 @@ import numpy as np, cv2, forma as F
 from comun import *
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, distance_transform_edt
 from scipy.spatial import ConvexHull
-SAL = sys.argv[1]; H = float(sys.argv[2]) if len(sys.argv) > 2 else .05; TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 30000
+SAL = sys.argv[1]; H = float(sys.argv[2]) if len(sys.argv) > 2 else .05; TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 28500
 UF, RV = F.UF, F.RV; rng = np.random.default_rng(7); g = lambda d, w: np.exp(-(d / w) ** 2); paso = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
 def smax(a, b, k): h = np.clip(.5 + .5 * (a - b) / k, 0, 1); return b + (a - b) * h + k * h * (1 - h)
 
@@ -36,13 +36,12 @@ C_DONA = region(elipse())      # negativo bajo la dona
 def orilla(w, ancho, hondo): return hondo * (1 - np.sqrt(np.clip(1 - (1 - np.clip((w + .06) / (ancho + .06), .02, 1)) ** 2, 0, 1)))
 _arr = paso((VV - 6.2) / 1.2); _med = paso((UU - 13.) / 4.5)      # arriba (frente) y centro
 _arr = gaussian_filter(_arr, 14); _lad = gaussian_filter(1 - _med, 10); HOJ = 1.05 - .05 * _arr + .38 * _lad; FIL = .88 - .27 * _lad; AOJ = gaussian_filter(1.05 - .10 * _arr, 12) + .35 * _lad
-_hondo = 1 - .35 * paso((VV - 9.8) / 1.6); P_LADO = _hondo * np.where(S_LADO > 0, .30 * (1 - paso(C_LADO / 1.15)) ** 1.5, .20 * (1 - paso(C_LADO / .7)) ** 1.5)
-P_FRENTE = np.where(S_FRENTE > 0, .12 * (1 - paso(C_FRENTE / .60)) ** 1.5, .15 * (1 - paso(C_FRENTE / .60)) ** 1.5) * paso((VV - 6.9) / 1.6) * paso((C_VENT - .35) / .9)
-P_TIRA = .10 * (1 - paso(C_TIRA / .45)) ** 1.5; P_DONA = .24 * (1 - paso(np.abs(C_DONA) / .65)) ** 1.6; P_BORDE = .16 * (1 - paso(-C_BORDE / .55)) ** 1.6
-_mm = paso((3.9 - VV) / .3); P_MENTON = .10 * (1 - paso(C_MENTON / .34)) ** 1.5 * _mm
-SURCO = .055 * (g(C_LADO, .05) + g(C_FRENTE, .05) * paso((VV - 6.6) / .5) * paso((C_VENT - .15) / .6) + g(C_TIRA, .05) + g(C_MENTON, .05) * _mm) + .05 * g(C_CORTA, .05) + .06 * g(C_DONA - .03, .06)
+_hondo = 1 - .35 * paso((VV - 9.8) / 1.6); rollo = lambda d, w, h: h * (1 - np.sqrt(1 - (1 - np.clip(d / w, 0, 1)) ** 2)); P_LADO = _hondo * np.where(S_LADO > 0, rollo(C_LADO, .95, .17), rollo(C_LADO, .60, .10))      # rollo: la piel baja redonda y se junta en la costura, sin valle
+P_FRENTE = rollo(C_FRENTE, .60, .07) * paso((VV - 6.9) / 1.6) * paso((C_VENT - .35) / .9)
+P_TIRA = rollo(C_TIRA, .45, .05); P_DONA = np.where(C_DONA < .34, .15 + .07 * (1 - paso(C_DONA / .16)), rollo(C_DONA - .34, .62, .15)); P_BORDE = .16 * (1 - paso(-C_BORDE / .55)) ** 1.6
+_mm = paso((3.9 - VV) / .3); P_MENTON = rollo(C_MENTON, .45, .10) * _mm
 _fin = .25 + .75 * paso((-C_BORDE - .2) / .55)      # las costuras se aplanan al llegar al ribete
-REC = np.minimum((P_LADO + P_FRENTE + P_TIRA + P_MENTON) * _fin + P_BORDE, .42) + np.maximum(P_DONA - .5 * P_LADO, 0) * (C_DONA > -.1) + SURCO * _fin
+REC = np.minimum((P_LADO + P_FRENTE + P_TIRA + P_MENTON) * _fin + P_BORDE, .42) + np.maximum(P_DONA - .5 * P_LADO, 0)
 # pliegues suaves del panel de la nuca y del pomulo bajo la oreja
 _f = np.sin(((UU - 2.2) * .8 + (VV - 9) * .95) * 2 * np.pi / .95 + .6 * np.sin(VV * 1.7)); REC += .022 * _f * g(np.hypot((UU - 3.3) / 1.2, (VV - 9.4) / 1.5), 1.) * (S_TIRA > 0)
 _f = campo(curva(F.de_lado([(412, 950), (440, 918), (478, 898)]), 40)); REC += .05 * g(_f, .10)
@@ -65,12 +64,13 @@ _m = np.zeros((1200, 600), np.uint8); cv2.fillPoly(_m, [np.round(np.stack([(HOYO
 C_HOYO = np.where(_m > 0, -distance_transform_edt(_m), distance_transform_edt(1 - _m)).astype(np.float32) / 100; C_HOYO = cv2.GaussianBlur(C_HOYO, (0, 0), 2)
 def d_hoyo(x, y, z): a = (x - OC[0]) * LAT[0] + (z - OC[2]) * LAT[2]; return map_coordinates(C_HOYO, [np.clip(y, 0, 11.9) * 100, np.clip(a + 3, 0, 5.99) * 100], order=1, mode='nearest')
 
-LIM = np.minimum((OJO + REC + GRUESO) / 2, FIL * HOJ).astype(np.float32)      # hasta donde llega la piel; de ahi en adelante, borde rojo o forro
+LIM = np.minimum((OJO + REC + GRUESO) / 2, FIL * HOJ); _u = F.toca('frente', [(300, 490)], F.HV)[0, 0]; NEGRO = paso((VV - 6.96 + .36 * paso((UU - _u + .30) / .5)) / .12) * paso((1.5 - C_VENT) / .4) * paso((UU - _u + 1.2) / .3)      # arriba el frente da la vuelta entero: el rojo de los lados topa con el, como en la foto de frente
+LIM = LIM + .28 * paso((UU - F.UF + 4.2) / 3.4) * paso((5.4 - VV) / 1.2); LIM0 = LIM.astype(np.float32); LIM = (LIM + (GRUESO + .3 - LIM) * NEGRO).astype(np.float32)      # hasta donde llega la piel; de ahi en adelante, borde rojo o forro
 def solido(x, y, z):
     x = np.abs(x); d, th = F.d_ext(x, y, z); s = np.maximum(d, .5).astype(np.float32); k = (d < .45) & (d > -2.3); d = d[k].astype(np.float32); u = F.u_de_th(th[k]).astype(np.float32); y_ = y[k]
     ov = lee(OJO, u, y_); a = d + lee(REC, u, y_) + ov; cv = lee(C_VENT, u, y_); b = -(d + lee(GRUESO, u, y_))
-    w = smax(a, b, .10); e = lee(C_BORDE, u, y_); w = smax(w, e - .02, .08); lb, gr = lee(LIM, u, y_), lee(GRUESO, u, y_); t = (-d - lb) / np.maximum(gr - lb, .2)
-    w = smax(w, -(cv + .15 * np.sin(np.pi * np.clip(t, 0, 1)) - .035 * g(t, .10)), .08 + .42 * paso((t - .5) / .4)); q = (u > 3) & (u < 10); w[q] = smax(w[q], -(d_hoyo(x[k][q], y_[q], z[k][q]) - .12 - .30 * np.clip((-d[q] - .15) / .55, 0, 1)), .06); s[k] = w; s[(~k) & (F.d_ext(x, y, z)[0] < -2)] = .5; return s
+    w = smax(a, b, .10); e = lee(C_BORDE, u, y_); w = smax(w, e - .02, .08); lb, gr = lee(LIM0, u, y_), lee(GRUESO, u, y_); t = (-d - lb) / np.maximum(gr - lb, .2)
+    w = smax(w, -(cv + .20 * np.sin(np.pi * np.clip(t, 0, 1)) - .035 * g(t, .10)), .08 + .42 * paso((t - .5) / .4)); q = (u > 3) & (u < 10); w[q] = smax(w[q], -(d_hoyo(x[k][q], y_[q], z[k][q]) - .12 - .30 * np.clip((-d[q] - .15) / .55, 0, 1)), .06); s[k] = w; s[(~k) & (F.d_ext(x, y, z)[0] < -2)] = .5; return s
 class Espejo(Solido):
     """Solo calcula x >= 0 y refleja."""
     def __init__(s, fn, xm, ry, rz, H):

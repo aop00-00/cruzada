@@ -24,11 +24,11 @@ export function BarraArriba({ e: { diseno, ruta } }: { e: EstadoEditor }) {
       <div className="flex h-[60px] items-center gap-0.5 pl-1 pr-2">
         <Redondo etiqueta={corrige ? 'Volver a revisar' : pantalla === 'revisar' ? 'Volver al diseño' : 'Mis diseños'} onClick={() => irA(corrige ? 'revisar' : pantalla === 'revisar' ? 'editor' : 'disenos')}><ChevronLeft size={28} strokeWidth={2.2} /></Redondo>
         <button type="button" onClick={() => setMenu(true)} aria-label={`${diseno.nombre}. Opciones del diseño`} className="flex h-12 min-w-0 flex-1 flex-col justify-center rounded-xl px-1 text-left active:bg-white/10">
-          <span className="flex min-w-0 items-center gap-0.5"><span className="titulo truncate text-[17px] leading-[22px]">{diseno.nombre}</span><ChevronDown size={16} className="shrink-0 opacity-70" aria-hidden /></span>
+          <span className="flex min-w-0 items-center gap-0.5"><span className="titulo truncate text-[17px] leading-[22px] max-[359px]:text-[15px]">{diseno.nombre}</span><ChevronDown size={16} className="shrink-0 opacity-70" aria-hidden /></span>
           <span className={`truncate text-[13px] leading-4 ${guardado === 'error' ? 'font-semibold text-[#ffd0c7]' : 'text-white/75'}`}>{GUARDADO[guardado]}</span>
         </button>
-        <button type="button" data-guia="guiame" onClick={() => { cerrarPasos(); encenderGuia(); }} className="flex h-12 w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[13px] font-medium leading-4 active:bg-white/15">
-          <Signpost size={20} strokeWidth={2} aria-hidden />Guíame
+        <button type="button" data-guia="guiame" aria-label="Guíame" onClick={() => { cerrarPasos(); encenderGuia(); }} className="flex h-12 w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[13px] font-medium leading-4 active:bg-white/15 max-[359px]:w-11">
+          <Signpost size={20} strokeWidth={2} aria-hidden /><span className="max-[359px]:hidden">Guíame</span>
         </button>
         <Pildora ruta={ruta} />
       </div>
@@ -73,7 +73,7 @@ function Pildora({ ruta }: { ruta: Ruta }) {
             })}
           </svg>
         </button>
-        <button type="button" aria-label={directo ? `${arriba}: ${abajo}` : `${abajo}, ${arriba}`} onClick={directo ? () => irAPaso('revisar') : alternar} tabIndex={directo ? undefined : -1} className="-ml-1 flex h-12 flex-col items-start justify-center rounded-r-full pl-1 pr-3.5 text-left active:bg-panel-2">
+        <button type="button" aria-label={directo ? `${arriba}: ${abajo}` : `${abajo}, ${arriba}`} onClick={directo ? () => irAPaso('revisar') : alternar} tabIndex={directo ? undefined : -1} className="-ml-1 flex h-12 flex-col items-start justify-center rounded-r-full pl-1 pr-3.5 text-left max-[359px]:pr-2 active:bg-panel-2">
           {directo ? <><span className="block text-[13px] leading-4 text-texto-2">{arriba}</span><span className="block text-[15px] font-semibold leading-[18px]">{abajo}</span></>
             : <><span className="block text-[15px] font-semibold leading-[18px]">{abajo}</span><span className="block whitespace-nowrap text-[13px] leading-4 tabular-nums text-texto-2">{arriba}</span></>}
         </button>
@@ -119,8 +119,8 @@ export const BarraAbajo = forwardRef<HTMLDivElement, PropsBarra>(function BarraA
 });
 
 /** `cede`: es lo único del renglón que se aparta cuando la frase de la guía cae ahí; los botones se quedan. */
-export const Titulo = ({ titulo, detalle, cede = true }: { titulo: ReactNode; detalle: ReactNode; cede?: boolean }) => (
-  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="titulo block truncate text-[16px] leading-[22px] tracking-[-0.02em] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
+export const Titulo = ({ titulo, detalle, cede = true, largo = false }: { titulo: ReactNode; detalle: ReactNode; cede?: boolean; /** Puede ocupar dos renglones. */ largo?: boolean }) => (
+  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className={`titulo ${largo ? 'line-clamp-2 leading-[17px]' : 'block truncate leading-[22px]'} text-[16px] tracking-[-0.02em] max-[389px]:text-[15px]`}>{titulo}</span><span className={`block truncate text-sm text-texto-2 ${largo ? 'leading-4' : 'leading-[18px]'}`}>{detalle}</span></span>
 );
 
 /** Qué parte o qué logo se está cambiando. */
@@ -128,7 +128,7 @@ export function RenglonEditor({ e, modo }: { e: EstadoEditor; modo: Modo }) {
   const parada = useCajon((s) => s.parada), abierto = useAbierto(), { logo, ui, zona, ruta } = e;
   if (logo) return (
     <div className="flex w-full items-center gap-1 pl-3 pr-1">
-      <Titulo titulo={logo.nombre} detalle={ui.yaArrastro ? logo.aplicacion?.detalle : 'Arrástralo a donde quieras'} />
+      <Titulo titulo={logo.nombre} detalle={ui.yaArrastro ? logo.aplicacion?.detalle : 'Arrástralo a donde quieras'} largo={e.nombreLargo} />
       {logo.elemento && <Redondo etiqueta={`Quitar ${logo.nombre}`} onClick={() => e.propios.eliminar(logo.elemento!)}><Trash2 size={21} strokeWidth={1.9} /></Redondo>}
       <button type="button" data-guia="listo" onClick={e.soltarLogo} className="h-11 shrink-0 rounded-full bg-marca px-5 text-[15px] font-semibold text-white active:brightness-125">Listo</button>
     </div>
@@ -141,7 +141,7 @@ export function RenglonEditor({ e, modo }: { e: EstadoEditor; modo: Modo }) {
     <div className="flex w-full items-center gap-1 pr-1">
       <button type="button" onClick={() => pararEn(parada === 'completo' ? 'asomado' : 'completo')} aria-label={`${r.nombre}, ${r.color}, ${r.acabado}. Ver todas las partes`} data-cede-aqui className="flex h-[50px] min-w-0 flex-1 items-center gap-2 rounded-2xl pl-2 pr-0.5 text-left active:bg-white/10">
         <Muestra hex={r.hex} className="h-8 w-8" />
-        <Titulo titulo={r.nombre} detalle={`${r.color} · ${r.acabado}`} cede={false} />
+        <Titulo titulo={r.nombre} detalle={`${r.color} · ${r.acabado}`} cede={false} largo={e.nombreLargo} />
         <ChevronsUpDown size={18} className="shrink-0 text-texto-2" aria-hidden />
       </button>
       {/* Pasar a la que sigue es decir que ésta así está bien. */}

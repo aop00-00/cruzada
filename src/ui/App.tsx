@@ -25,9 +25,9 @@ export function App() {
     let vivo = true;
     (async () => {
       const urlCatalogo = `${BASE}catalogo`;
-      const [productos, catalogo] = await Promise.all([cargarProductos(BASE), cargarCatalogo(urlCatalogo)]);
+      const [{ productos, faltan }, catalogo] = await Promise.all([cargarProductos(BASE), cargarCatalogo(urlCatalogo)]);
       if (!vivo) return;
-      const servicios = crearServicios({ productos, catalogo, urlCatalogo }), { biblioteca } = servicios;
+      const servicios = crearServicios({ productos, faltan, catalogo, urlCatalogo }), { biblioteca } = servicios;
       alTerminar.push(biblioteca.liberar);
       const inicio = await biblioteca.iniciar();
       if (!vivo) return;
@@ -73,7 +73,7 @@ export function App() {
 /** Las pantallas trabajan con el producto del diseño abierto: al abrir uno de otro, cambia para todas a la vez. */
 function DelProducto({ servicios, children }: { servicios: Servicios; children: ReactNode }) {
   const actual = servicios.de(useDiseno((s) => s.diseno!.moldeId));
-  // También cambia solo: al eliminar el diseño abierto, o para sacar las fotos de la lista. La vista elegida era del otro.
+  // También cambia solo, al eliminar el diseño abierto. La vista elegida era del otro.
   useLayoutEffect(() => {
     const { vista, vista3d } = useUI.getState(), { modelo, molde } = actual;
     if (!(modelo ?? molde).vistas.some((v) => v.id === (modelo ? vista3d : vista))) deFrente(actual);

@@ -18,19 +18,19 @@ const VERSIONES: Record<string, string> = typeof __VERSIONES__ === 'undefined' ?
 
 export interface ProductoCargado { molde: Molde; urlMolde: string; foto: string | null }
 
-/** Todo lo que se puede diseñar, según `moldes/index.json`. Uno que no se pueda leer no impide usar los demás. */
-export async function cargarProductos(base: string, fetchFn?: typeof fetch): Promise<ProductoCargado[]> {
+/** Todo lo que se puede diseñar, según `moldes/index.json`. Uno que no se pueda leer no impide usar los demás: queda en `faltan`. */
+export async function cargarProductos(base: string, fetchFn?: typeof fetch): Promise<{ productos: ProductoCargado[]; faltan: string[] }> {
   const { moldes } = await cargarJson(`${base}moldes/index.json`, IndiceSchema, fetchFn);
   const leidos = await Promise.allSettled(moldes.map(async ({ id, ruta, foto }): Promise<ProductoCargado> => {
     const urlMolde = `${base}${ruta}`, molde = await cargarMolde(urlMolde, fetchFn), v = VERSIONES[id];
-    // Con su versión en la dirección, al publicar un modelo nuevo no se usa el que ya estaba guardado en el equipo.
-    if (v && molde.modelo3d) molde.modelo3d = conRutas(molde.modelo3d, (r) => (r.startsWith('../') ? r : `${r}?v=${v}`));
+    // Con su versión en la carpeta, al publicar un modelo nuevo nadie recibe archivos de uno con el molde.json de otro: están completos o no están.
+    if (v && molde.modelo3d) molde.modelo3d = conRutas(molde.modelo3d, (r) => r.replace(/^3d\//, `3d-${v}/`));
     return { molde, urlMolde, foto: foto ? `${base}${foto}` : null };
   }));
   for (const r of leidos) if (r.status === 'rejected') console.error(r.reason);
-  const buenos = leidos.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  if (!buenos.length) throw (leidos[0] as PromiseRejectedResult).reason;
-  return buenos;
+  const productos = leidos.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (!productos.length) throw (leidos[0] as PromiseRejectedResult).reason;
+  return { productos, faltan: moldes.flatMap(({ id }, i) => (leidos[i]!.status === 'rejected' ? [id] : [])) };
 }
 
 /**

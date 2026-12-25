@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Plano } from '../../src/engine3d/plano';
 import { componerFicha, componerVista, FICHA, type Ficha } from '../../src/engine/exportFicha';
 import { cortar, enRenglones } from '../../src/engine/ficha/letras';
-import { loQueSeVe, ponerMarcas } from '../../src/engine/ficha/marcas';
+import { loQueSeVe, ponerMarcas, seNumera } from '../../src/engine/ficha/marcas';
 import type { Ctx2D } from '../../src/engine/types';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { datosDeFicha, NOTAS_MAXIMO } from '../../src/model/ficha';
@@ -54,6 +54,38 @@ describe('números sobre el guante', () => {
     const falta = Math.min(...trazos.map(lejos)) - lejos(l.punta!);
     expect(falta).toBeGreaterThanOrEqual(0);
     expect(falta).toBeLessThan(14);
+  });
+
+  it('en un producto que no es un par, la línea a un logo se queda afuera de él y de los demás', () => {
+    // Tres letras sueltas: el primer trazo está adentro de la caja, y otro logo queda pegado a la derecha.
+    const caja = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+    const q: Plano = { ...p, dibujos: [], logos: [
+      { id: 'l1', esquinas: caja(200, 200, 120, 60), punto: { x: 260, y: 230 }, trazos: [{ x: 230, y: 230 }, { x: 260, y: 230 }, { x: 290, y: 230 }] },
+      { id: 'l2', esquinas: caja(330, 190, 120, 80), punto: { x: 390, y: 230 }, trazos: [{ x: 350, y: 230 }, { x: 390, y: 230 }, { x: 430, y: 230 }] },
+    ] };
+    const suyas = ponerMarcas(q, { zonas: new Set(), logos: new Set(['l1', 'l2']) }, FOTO, TAM, CELDA, R, false);
+    expect(suyas).toHaveLength(2);
+    for (const m of suyas) for (const l of q.logos) {
+      const [a, , c] = l.esquinas as [{ x: number; y: number }, unknown, { x: number; y: number }], x = m.punta!.x - FOTO.x, y = m.punta!.y - FOTO.y;
+      expect(Math.max(a.x - x, x - c.x, a.y - y, y - c.y), `${m.id} sobre ${l.id}`).toBeGreaterThan(9); // el punto mide 9 de radio, y su orilla blanca 14
+      if (m.id === l.id) expect(Math.max(a.x - x, x - c.x, a.y - y, y - c.y)).toBeLessThan(40);
+    }
+  });
+
+  it('en un producto que no es un par, las puntas de dos partes angostas no se juntan', () => {
+    const cuadros = new Uint8Array(W * H);
+    for (let y = 10; y < 110; y++) for (let x = 10; x < 50; x++) cuadros[y * W + x] = x < 28 ? 2 : x < 30 ? 3 : x < 32 ? 4 : 2;
+    const q = { ...plano(), cuadros, logos: [], dibujos: [] }, entre = (par: boolean) => {
+      const [a, b] = ponerMarcas(q, { zonas: new Set(q.zonas.slice(1)), logos: new Set() }, FOTO, TAM, CELDA, R, par);
+      return Math.hypot(a!.punta!.x - b!.punta!.x, a!.punta!.y - b!.punta!.y);
+    };
+    expect(entre(true)).toBeLessThan(30);
+    expect(entre(false)).toBeGreaterThan(45);
+  });
+
+  it('lo que apenas asoma se numera sólo donde se ve mejor', () => {
+    expect([seNumera(0.0065, 0.034), seNumera(0.0077, 0.0195), seNumera(0.02, 0.4), seNumera(0.002)]).toEqual([false, true, true, false]);
+    expect(seNumera(0.0065)).toBe(true); // en el par no cambia
   });
 
   it('sabe cuánto se ve de cada parte', () => {

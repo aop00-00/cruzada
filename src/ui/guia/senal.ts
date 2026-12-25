@@ -84,6 +84,6 @@ export function senalDe(s: Situacion): Senal | null {
     if (sigue) return { id: 'sigue', blancos: [...(s.enLista ? [{ control: `parte:${sigue.id}` }] : []), s.con3D ? { zona: sigue.id } : { control: 'siguiente' }], gesto: 'tocar', de: 'Sigue', dice: sigue.nombre, discreta: true };
     if (ruta.faltaLogo) return { id: 'logo', blancos: [{ control: 'paso-logos' }], gesto: 'tocar', dice: 'Ya está pintado. Siguen los logos', discreta: true };
   }
-  if (ruta.actual === 'revisar') return { id: 'revisar', blancos: [{ control: 'paso-revisar' }], gesto: 'tocar', dice: ruta.cambio ? 'Cambiaste algo. Vuelve a revisarlo' : s.con3D ? 'Ya tiene colores y logos. Revísalo' : 'Ya tiene sus colores. Revísalo', discreta: true };
+  if (ruta.actual === 'revisar') return { id: 'revisar', blancos: [{ control: 'paso-revisar' }], gesto: 'tocar', dice: ruta.cambio ? `Cambiaste algo. Vuelve a revisar${s.t.lo}` : `${s.con3D ? 'Ya tiene colores y logos' : 'Ya tiene sus colores'}. Revísa${s.t.lo}`, discreta: true };
   return null; // revisado y sin cambios: no hay nada que pedir
 }

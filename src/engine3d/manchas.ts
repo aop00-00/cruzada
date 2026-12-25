@@ -54,6 +54,21 @@ export function adentro(w: number, h: number, es: EsDe, vale?: (x: number, y: nu
   return null;
 }
 
+/**
+ * Un dedo que falla por poco: la mancha de las que valen que pasa más cerca de (x, y), a no más de `radio` cuadros. Null si no hay, o si es la que se tocó.
+ * `de` dice de qué mancha es cada cuadro, 0 si de ninguna.
+ */
+export function manchaCerca(w: number, h: number, de: (i: number) => number, x: number, y: number, radio: number, vale: (n: number) => boolean): number | null {
+  let cual: number | null = null, menos = radio;
+  if (vale(de(Math.floor(y) * w + Math.floor(x)))) return null;
+  for (let j = Math.max(0, Math.floor(y - radio)); j <= Math.min(h - 1, y + radio); j++)
+    for (let i = Math.max(0, Math.floor(x - radio)); i <= Math.min(w - 1, x + radio); i++) {
+      const n = de(j * w + i), d = Math.hypot(i + 0.5 - x, j + 0.5 - y);
+      if (n && d <= menos && vale(n)) { cual = n; menos = d; }
+    }
+  return cual;
+}
+
 /** Las vueltas que da la orilla de una mancha, en esquinas de la cuadrícula. Sin los huecos de adentro ni las migajas. */
 export function orillas(w: number, h: number, es: EsDe): Punto[][] {
   const en = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && es(y * w + x);

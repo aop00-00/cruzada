@@ -154,6 +154,13 @@ export const constantesDeLados = ({ lados }: TexturasPiel): Record<string, strin
 
 export const FRAG_OCLUSION = /* glsl */ `
 {
+  #ifdef CON_LADOS
+    // El estudio alumbra desde arriba a la izquierda. En un producto que da la vuelta, un letrero blanco se iba haciendo gris hacia la derecha:
+    // lo que recibe menos luz que el frente se acerca a él. Va por el color de la pieza, así que lo negro no se lava, y los brillos no cambian.
+    const vec3 LUZ_ = vec3(0.2126, 0.7152, 0.0722);
+    float recibe = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, LUZ_) / max(dot(material.diffuseColor, LUZ_), 1e-4);
+    reflectedLight.indirectDiffuse += material.diffuseColor * max(0.0, 0.9 - recibe) * 0.6;
+  #endif
   // Oclusión horneada con rebote de color (Jimenez et al. 2016): la piel clara no se ensucia de gris.
   float ao = clamp(vAO, 0.0, 1.0);
   #ifdef ES_SATIN
@@ -235,7 +242,7 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
   };
   if (tipo === 'agujeta' || tipo === 'hule') material.defines = { ...material.defines, CON_UV: '' };
   if (tipo === 'satin') material.defines = { ...material.defines, ES_SATIN: '' };
-  if (esPiel) material.defines = { ...material.defines, ...constantesDeLados(tex) };
+  material.defines = { ...material.defines, ...constantesDeLados(tex) };
   if (tipo === 'tela') {
     material.defines = { ...material.defines, CON_UV: '', ESCALA_TELA: escala.toFixed(4) };
     material.side = DoubleSide; // una cinta puede venir sin grueso
@@ -258,7 +265,9 @@ export function aplicarSuperficie(m: MaterialPieza, tipo: TipoPieza, color: stri
   mat.clearcoatRoughness = s.rugosidadBarniz;
   mat.sheen = Math.max(0.001, s.lustre);
   mat.sheenRoughness = tipo === 'satin' ? 0.3 : 0.45;
-  // El lustre toma el tono de la zona, aclarado.
-  mat.sheenColor.copy(tmp.set(color)).lerp(tmp.clone().setRGB(1, 1, 1), 0.35);
+  // El lustre toma el tono de la zona, aclarado. En una tela, tanto como lo clara que sea: en una negra, un lustre blanquecino la hace verse gris.
+  tmp.set(color);
+  const claro = tipo === 'tela' ? Math.sqrt(0.2126 * tmp.r + 0.7152 * tmp.g + 0.0722 * tmp.b) : 1;
+  mat.sheenColor.copy(tmp).lerp(tmp.clone().setRGB(1, 1, 1), 0.35 * claro);
   m.relieve.value = s.relieve * (tipo === 'vivo' ? 0.5 : 1);
 }

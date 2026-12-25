@@ -1,6 +1,6 @@
 import { Color, Mesh, MeshBasicMaterial, WebGLRenderTarget, type Camera, type Group, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
 import { dot, logoDeZona } from './colocacion';
-import { adentro, dentro, enSuave, ensanchar, medio, orillas, type Punto } from './manchas';
+import { adentro, dentro, enSuave, ensanchar, manchaCerca, medio, orillas, type Punto } from './manchas';
 import type { Logos } from './logos';
 import type { Plano } from './plano';
 import type { Golpe } from './superficie';
@@ -54,6 +54,10 @@ const HONDO = 3;
 const CERCA = 0.6;
 /** Lo que puede fallar un punto de un dibujo al llevarlo a la piel, como parte de su tamaño. */
 const FALLA = 0.05;
+/** Cuánto se le perdona al dedo junto a una parte delgada, en px. Qué tan delgada es ésa y desde cuánto mide un panel, en unidades. */
+const FALLO = 5, DELGADA = 1.8, PANEL = 2.5;
+/** Con menos que esta parte de su ancho, y menos que estas unidades, una zona se está viendo de canto. */
+const DE_CANTO = 0.4, RAYITA = 1.4;
 /** Holgura para el dedo alrededor de un dibujo chico, en px. */
 const HOLGURA = 9;
 /** Cuadros por lado con que se lee el dibujo de una capa. */
@@ -77,6 +81,8 @@ export class MapaDeZonas {
   private tintas = new Map<string, Punto>();
   private vistas: Map<string, string> | null = null;
   private mayor: string | null = null;
+  /** Lo más ancha que se ve cada zona, en unidades, en la vista donde más. */
+  private anchos: Map<string, number> | null = null;
 
   constructor(private v: Interior, private modelo: Modelo3D) {}
 
@@ -91,6 +97,20 @@ export class MapaDeZonas {
     }
     const l = this.leer(undefined, zona).get(zona);
     return l && l.area > SE_VE ? l : null;
+  }
+
+  /**
+   * Lo mismo, para señalarla con una flecha: en una sola pieza, un panel visto de canto es una rayita en la orilla, y señalarla confunde más que
+   * decir que está del otro lado. Las que son delgadas de por sí, sí se señalan.
+   */
+  dondeSenalar(zona: string): Lugar | null {
+    const l = this.dondeEsta(zona), { v } = this;
+    if (!l || !v.unico || logoDeZona(this.modelo, zona)) return l;
+    const m = this.dibujar(PLANO), n = m ? m.zonas.indexOf(zona) + 1 : 0;
+    if (!m || !n) return l;
+    this.anchos ??= this.medirAnchos();
+    const ancho = (2 * (adentro(m.w, m.h, (k) => esDe(m, k, n))?.hondo ?? 0) * v.tam.w) / m.w / v.pxPorUnidad();
+    return ancho < Math.min(RAYITA, DE_CANTO * (this.anchos.get(zona) ?? 0)) ? null : l;
   }
 
   /**
@@ -118,6 +138,32 @@ export class MapaDeZonas {
   }
 
   /**
+   * Qué se quiso tocar con el dedo: lo de `quePinta`, salvo que se haya fallado por poco a un ribete, una correa o una agujeta. En una sola pieza
+   * son delgadas y están rodeadas de paneles grandes: el panel se puede tocar en cualquier otro lado, y ellas no.
+   */
+  tocada(x: number, y: number): { zona: string | null; propio: string | null } {
+    const q = this.quePinta(x, y);
+    if (!this.v.unico || q.propio || (q.zona && logoDeZona(this.modelo, q.zona))) return q;
+    const m = this.dibujar(PLANO);
+    if (!m) return q;
+    // Un panel visto de canto también es una rayita: sólo cuentan las que son delgadas se vean por donde se vean.
+    this.anchos ??= this.medirAnchos();
+    if (q.zona && this.anchos.get(q.zona)! < PANEL) return q; // tampoco le sobra lugar: se le cree al dedo
+    const px = m.w / this.v.tam.w, deUna = m.zonas.map((z) => (this.anchos!.get(z) ?? 0) < DELGADA);
+    const cual = manchaCerca(m.w, m.h, (i) => (m.px[i * 4 + 2]! > 128 ? m.px[i * 4]! : 0), x * px, (1 - y / this.v.tam.h) * m.h, FALLO * px, (n) => !!deUna[n - 1]);
+    return cual ? { zona: m.zonas[cual - 1]!, propio: null } : q;
+  }
+
+  private medirAnchos(): Map<string, number> {
+    const { v } = this, salida = new Map<string, number>(), porUnidad = v.pxPorUnidad() / v.estado.zoom;
+    for (const { giro, inclinacion } of this.modelo.vistas) {
+      const m = this.dibujar(PLANO, { giro, inclinacion, zoom: 1, mx: 0, my: 0 });
+      m?.zonas.forEach((z, i) => salida.set(z, Math.max(salida.get(z) ?? 0, (2 * (adentro(m.w, m.h, (k) => esDe(m, k, i + 1))?.hondo ?? 0) * v.tam.w) / m.w / porUnidad)));
+    }
+    return salida;
+  }
+
+  /**
    * Para poner un logo en una sola pieza: dice si en un punto de la pantalla se ve piel, sin nada que la tape. En la careta y el protector
    * hay ribetes, correas y agujetas por todos lados; en el guante sólo en la abertura, y ésa se reconoce por la forma.
    */
@@ -132,6 +178,15 @@ export class MapaDeZonas {
       const i = Math.floor((x / w) * m.w), j = Math.floor((1 - y / h) * m.h);
       return i < 0 || j < 0 || i >= m.w || j >= m.h || !tapa[j * m.w + i];
     };
+  }
+
+  /** Las zonas que, como se ven ahora, no llegan a tener `ancho` unidades de ancho en ningún lado. */
+  angostas(ancho: number): Set<string> {
+    const m = this.dibujar(PLANO), salida = new Set<string>();
+    if (!m) return salida;
+    const cuadro = this.v.tam.w / m.w / this.v.pxPorUnidad();
+    m.zonas.forEach((id, i) => { if ((adentro(m.w, m.h, (k) => esDe(m, k, i + 1))?.hondo ?? 0) * 2 * cuadro < ancho) salida.add(id); });
+    return salida;
   }
 
   /** Orilla de una zona tal como se ve ahora, como trazo SVG en px del lienzo. Vacío si no se ve. */

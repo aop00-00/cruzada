@@ -5,6 +5,7 @@ import { hexDeColor } from '../../model/catalogo';
 import type { Diseno } from '../../model/diseno';
 import { calcularRuta, type PasoId } from '../../model/ruta';
 import { avanceDe, useAvance } from '../../store/avance';
+import { useUI } from '../../store/ui';
 import { AvisoActualizacion } from '../components/AvisoActualizacion';
 import { BarraAbajo } from '../components/Barras';
 import { pinturaChica } from '../components/Escenario';
@@ -25,7 +26,7 @@ const NOTA = 'mx-auto max-w-[560px] px-3 pt-5 text-sm leading-relaxed text-white
 
 /** Los diseños guardados en este equipo. `tono`: el color de cada uno, para pintar su escenario. */
 export function MisDisenos({ tono }: { tono(d: Diseno): string }) {
-  const servicios = useServicios(), { biblioteca, visor } = servicios, { disenos, guardado, ilegibles } = useStore(biblioteca.estado), cargado = useStore(visor, (s) => !!s.actual);
+  const servicios = useServicios(), { biblioteca, visor } = servicios, { disenos, guardado, ilegibles, sinBajar } = useStore(biblioteca.estado), cargado = useStore(visor, (s) => !!s.actual);
   const [menuDe, setMenuDe] = useState<Diseno | null>(null), [respaldo, setRespaldo] = useState(false), titulo = useRef<HTMLHeadingElement>(null), nuevo = useNuevo();
   useEffect(() => titulo.current?.focus({ preventScroll: true }), []); // con teclado o lector de pantalla se sigue desde aquí
 
@@ -35,12 +36,12 @@ export function MisDisenos({ tono }: { tono(d: Diseno): string }) {
     if (!cargado) return;
     let vivo = true;
     void biblioteca.retratos().then(() => {
-      // Los de otro producto (llegaron en un respaldo) necesitan su modelo: se carga aquí detrás, con un diseño nuevo que no se guarda.
-      const otro = vivo ? biblioteca.porRetratar() : null;
-      if (otro) biblioteca.nuevo(otro);
+      // Los de otro producto necesitan su modelo: se carga aquí detrás, sin tocar el diseño abierto. Al terminar regresa el suyo.
+      if (vivo) useUI.setState({ retratandoDe: biblioteca.porRetratar() });
     });
     return () => { vivo = false; };
   }, [biblioteca, disenos, cargado]);
+  useEffect(() => () => useUI.setState({ retratandoDe: null }), []);
 
   return (
     <div className="mis-disenos absolute inset-0 z-10 flex flex-col">
@@ -59,13 +60,19 @@ export function MisDisenos({ tono }: { tono(d: Diseno): string }) {
           <ul className="mx-auto grid max-w-[1100px] grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-2.5">
             {disenos.map((d) => <li key={d.id}><Banda d={d} hex={tono(d)} onAbrir={() => void abrirDiseno(servicios, d)} onMenu={() => setMenuDe(d)} /></li>)}
           </ul>
-        ) : (
+        ) : !ilegibles && !sinBajar && (
           <div className="grid h-full place-content-center justify-items-center gap-5 text-center">
             <img src={PORTADA} alt="" className="h-[38dvh]" />
             <p className="max-w-[260px] text-balance text-[17px] leading-snug text-white/85">Tu primer diseño va a aparecer aquí.</p>
           </div>
         )}
         {EN_SAFARI && disenos.length > 0 && <p className={NOTA}>Agrega Cruzada a tu pantalla de inicio (Compartir → Agregar a inicio) y úsala desde ahí: Safari puede borrar los diseños si pasa una semana sin abrirla. Para llevarte los que ya tienes, expórtalos e impórtalos allá.</p>}
+        {sinBajar > 0 && (
+          <div className={NOTA}>
+            <p>{sinBajar === 1 ? 'Falta un diseño' : `Faltan ${sinBajar} diseños`} en la lista: no se pudo bajar el modelo de su producto. {sinBajar === 1 ? 'Sigue guardado' : 'Siguen guardados'} en este equipo. Revisa tu conexión.</p>
+            <button type="button" onClick={() => location.reload()} className="mt-3 h-12 rounded-xl bg-white px-6 text-[15px] font-semibold text-tinta">Volver a intentar</button>
+          </div>
+        )}
         {ilegibles > 0 && <p className={NOTA}>{ilegibles === 1 ? 'Hay un diseño' : `Hay ${ilegibles} diseños`} que esta versión de la app no puede abrir. No se {ilegibles === 1 ? 'borró' : 'borraron'}: actualiza la app.</p>}
       </main>
       <BarraAbajo renglon={<p data-cede-aqui className="w-full px-3 text-[15px] text-texto-2">{disenos.length === 0 ? 'Se guardan solos en este equipo' : disenos.length === 1 ? '1 diseño guardado en este equipo' : `${disenos.length} diseños guardados en este equipo`}</p>}>

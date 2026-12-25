@@ -520,10 +520,11 @@ export class Logos {
     return Math.max(Math.abs(x) - (l.def.medida[0] * l.pose.escala) / 2, Math.abs(y) - (l.def.medida[1] * l.pose.escala) / 2);
   }
 
-  /** Nueve puntos repartidos por el logo, en espacio del guante. */
-  repartido(id: string): Vec3[] {
+  /** Nueve puntos repartidos por el logo, en espacio del guante; con `cada`, los que hagan falta para que no queden más lejos que eso. */
+  repartido(id: string, cada = Infinity): Vec3[] {
     const { marco: { c, t, b }, def: { medida: [w, h] }, pose: { escala } } = this.vivos.get(id)!;
-    return [-0.4, 0, 0.4].flatMap((x) => [-0.4, 0, 0.4].map((y): Vec3 => {
+    const en = (largo: number) => { const n = Math.max(2, Math.ceil((0.8 * largo * escala) / cada)); return Array.from({ length: n + 1 }, (_, i) => (0.8 * i) / n - 0.4); };
+    return en(w).flatMap((x) => en(h).map((y): Vec3 => {
       const u = x * w * escala, v = y * h * escala;
       return [c[0] + t[0] * u + b[0] * v, c[1] + t[1] * u + b[1] * v, c[2] + t[2] * u + b[2] * v];
     }));
@@ -579,12 +580,15 @@ export class Logos {
     });
   }
 
-  /** Lo mismo en todas las orillas de un producto que no es un par: si un extremo queda en el aire y el otro no, se recorre hasta apoyar los dos. */
+  /**
+   * Lo mismo en todas las orillas de un producto que no es un par: si un extremo queda en el aire y el otro no, se recorre hasta apoyar los dos.
+   * Se mueve a dejarle `HOLGURA`, pero sólo cuando ya le queda menos de `JUSTO`: donde quedó una vez, ahí se queda al volver a colocarlo.
+   */
   private sinColgar({ medida }: DatosLogo, pose: PoseLogo): Vec3 {
-    const m = marcoDe(pose), { c, t, b } = m, HOLGURA = 0.15, hayPiel = (eje: Vec3, a: number) => this.hayPiel(m, eje, a);
+    const m = marcoDe(pose), { c, t, b } = m, HOLGURA = 0.15, JUSTO = 0.05, hayPiel = (eje: Vec3, a: number) => this.hayPiel(m, eje, a);
     let centro = c;
     [t, b].forEach((eje, i) => {
-      const medio = medida[i]! * 0.5 * pose.escala + HOLGURA, [mas, menos] = [hayPiel(eje, medio), hayPiel(eje, -medio)];
+      const mitad = medida[i]! * 0.5 * pose.escala, medio = mitad + HOLGURA, [mas, menos] = [hayPiel(eje, mitad + JUSTO), hayPiel(eje, -mitad - JUSTO)];
       if (mas === menos) return;
       const s = mas ? -1 : 1;
       let si = 0, no = medio;
@@ -599,12 +603,17 @@ export class Logos {
     const base = esOriginal(pose, l.def);
     let centro = pose.centro;
     if (!base) {
-      const piso = this.piso(l.def, pose);
-      if (centro[1] < piso) centro = [centro[0], piso, centro[2]];
-      if (this.grupos.length === 1) centro = this.sinColgar(l.def, { ...pose, centro });
-      // También si el modelo cambió de forma desde que se guardó el diseño, vuelve a apoyarse en la piel.
-      const g = this.superficie.cercano(centro, pose.eje, 1.5);
-      if (g && g.t > 0.03) centro = g.punto;
+      const piso = this.piso(l.def, pose), unico = this.grupos.length === 1;
+      // Al apoyarse en una piel curva puede volver a colgar un poco: se repite hasta que ya no se mueve. Si no, cada vez que se soltara caminaría.
+      for (let i = 0; i < (unico ? 6 : 1); i++) {
+        const antes = centro;
+        if (centro[1] < piso) centro = [centro[0], piso, centro[2]];
+        if (unico) centro = this.sinColgar(l.def, { ...pose, centro });
+        // También si el modelo cambió de forma desde que se guardó el diseño, vuelve a apoyarse en la piel.
+        const g = this.superficie.cercano(centro, pose.eje, 1.5);
+        if (g && g.t > 0.03) centro = g.punto;
+        if (Math.hypot(centro[0] - antes[0], centro[1] - antes[1], centro[2] - antes[2]) < 0.01) break;
+      }
     }
     l.pose = { centro: [...centro], eje: [...pose.eje], escala: pose.escala, giro: pose.giro };
     l.marco = marcoDe(l.pose);

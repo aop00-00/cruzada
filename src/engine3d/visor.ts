@@ -25,6 +25,8 @@ const CERCA = 12;
 const ENTERO = 1.35;
 /** Lo menos que se enseña al retratar un logo de cerca: de uno chico se ve también lo que tiene alrededor. */
 const CERCANO = 3.2;
+/** Lo menos que mide de ancho (en unidades) una parte donde se pone solo un logo. */
+const TIRA = 2.3;
 
 interface PiezaViva extends MaterialPieza {
   def: Pieza3D;
@@ -97,6 +99,8 @@ export class Visor3D {
   private logosActuales: EstilosLogos3D | null = null;
   private seleccionado: string | null = null;
   private tomado: Tomado | null = null;
+  /** Los logos que «Traer aquí» achicó para que cupieran: el tamaño que se le pidió y con el que quedaron. */
+  private traidos = new Map<string, { pedia: number; quedo: number }>();
   private previo = 0;
   private tam = { w: 1, h: 1 };
   /** Milisegundos del último cuadro (CPU). */
@@ -472,8 +476,14 @@ export class Visor3D {
 
   /** Coloca el logo en el mejor espacio libre de lo que se está viendo, lo más al centro posible. Null si de ese lado no hay. */
   traerLogo(id: string): PoseLogo | null {
-    const pose = this.logos?.pose(id), nueva = pose && this.buscarLugar(this.logos!.def(id)!, pose, id);
+    const pose = this.logos?.pose(id);
+    if (!pose) return null;
+    // Si se achicó al traerlo y nadie le ha cambiado el tamaño, se parte del que tenía: si no, cada vez quedaría más chico.
+    const antes = this.unico ? this.traidos.get(id) : undefined;
+    if (antes && Math.abs(antes.quedo - pose.escala) < 1e-4) pose.escala = antes.pedia;
+    const nueva = this.buscarLugar(this.logos!.def(id)!, pose, id);
     if (!nueva) return null;
+    this.traidos.set(id, { pedia: pose.escala, quedo: nueva.escala });
     this.logos!.mover(id, nueva);
     this.pedir();
     return this.logos!.pose(id);
@@ -493,6 +503,9 @@ export class Visor3D {
     this.acomodar();
     const logos = this.logos!, otros = logos.ids.filter((o) => o !== id), libreDePiezas = this.unico ? this.mapa.despejada() : null;
     const px = this.pxPorUnidad(), { foco } = this.estado;
+    /** En una sola pieza: las tiras, y donde la marca ya va grabada. Ahí un logo queda apretado aunque quepa. */
+    const apretadas = this.unico ? this.mapa.angostas(TIRA) : new Set<string>();
+    if (this.unico) for (const l of Object.values(this.modelo.logos)) if (l.aplicacion === 'grabado') apretadas.add(logos.zonaEn(l.centro, l.eje) ?? '');
     /** Orillas en pantalla de lo que se alcanza a ver de un guante. */
     const aLaVista = (g: Group) => {
       const { x } = this.aPantalla(g, [this.medidas.x, this.medidas.y, 0]), medio = (this.unico ? this.medidas.ancho / 3 : 3) * px;
@@ -527,7 +540,7 @@ export class Visor3D {
     };
     const verlos = (ps: Vec3[]) => ps.map((p) => ({ p, ...this.aPantalla(grupo, p) }));
     // Un logo chico cabe entero entre dos de los puntos con que se revisa el nuevo: se ve también al revés, cuánto de él quedaría debajo.
-    const hilos = verlos(this.costuras), ajenos = verlos(otros.flatMap((o) => logos.repartido(o)));
+    const hilos = verlos(this.costuras), ajenos = verlos(otros.flatMap((o) => logos.repartido(o, this.unico ? 0.3 : undefined))); // un letrero delgado pasaba entre dos puntos de la espada
     /** Con qué tamaño empezaría a tapar cada uno de esos puntos si se pusiera ahí. */
     const alcances = (puntos: typeof hilos, x: number, y: number, { punto, normal }: Golpe) => puntos.flatMap(({ p, x: hx, y: hy }) => {
       const dx = hx - x, dy = hy - y;
@@ -545,12 +558,12 @@ export class Visor3D {
         const g = this.enPantalla(x, y) ? this.golpeEn(grupo, x, y) : null;
         if (!g || g.frente < 0.6 || (libreDePiezas && !libreDePiezas(x, y))) continue;
         const lejos = Math.hypot(x - c.x, y - c.y) / px;
-        const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + lejos * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
-        const libre = Math.min(...alcances(hilos, x, y, g)), debajo = alcances(ajenos, x, y, g); // sin tapar el hilo de una costura ni un orificio
+        const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + lejos * 0.35 + (apretadas.has(zona ?? '') ? ESTORBA : 0); // de frente pesa más que centrado: en la orilla casi no se ve
+        const libre = Math.min(...alcances(hilos, x, y, g)), debajo = alcances(ajenos, x, y, g), tope = this.unico ? 9 : Infinity; // sin tapar el hilo de una costura ni un orificio
         for (const { k, puntos } of opciones) {
           if (g.punto[1] < logos.piso(def, { ...pose, eje: g.normal, escala: pose.escala * k })) continue; // se subiría solo, quizá encima de otro
           let estorba = k > libre;
-          let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0) + CORTADO * debajo.filter((d) => d < k).length; // achicarlo un poco casi no se nota; mucho, sí
+          let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0) + CORTADO * Math.min(tope, debajo.filter((d) => d < k).length); // achicarlo un poco casi no se nota; mucho, sí
           for (const [ox, oy] of puntos) {
             if (mejor && total >= mejor.costo) break;
             const X = ox * (w * k + aire), Y = oy * (h * k + aire), dx = X * cos - Y * sen, dy = X * sen + Y * cos;
@@ -584,7 +597,7 @@ export class Visor3D {
         const X = ox * w * k, Y = oy * h * k, px = x + X * cos - Y * sen, py = y + X * sen + Y * cos, q = this.golpeEn(grupo, px, py);
         return !q || !libreDePiezas!(px, py) || escalon(q, g);
       });
-      if (mal.length > puntos.length * 0.12) return null;
+      if (mal.length > puntos.length * 0.12 || (id === null && apretadas.has(logos.zonaDe(g.tri) ?? ''))) return null;
     }
     if (mejor) {
       // Si por eso no queda peor, alineado con los logos de la marca, que van sobre el eje de la mano.

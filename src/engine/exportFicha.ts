@@ -333,7 +333,7 @@ function lasVistas(x: Ctx2D, f: Ficha, m: Marco, t: Tipo) {
   redondo(x, m.x, m.y, m.w, m.h, 34);
   x.fill();
   const n = f.vistas.length, cols = columnas(f, m), filas = Math.ceil(n / cols), w = m.w / cols, R = cols > 3 ? 28 : 33, colorDe = new Map(f.datos.zonas.map((z) => [z.id, z])), letras = new Map(f.datos.logos.flatMap((l) => (l.letra ? [[l.id, l.letra] as const] : [])));
-  // Cada parte se numera donde se ve bien, y al menos una vez: donde más se vea.
+  // Cada parte se numera donde se ve bien, y al menos una vez: donde más se vea. Si no es un par, lo que en una vista apenas asoma se queda en la otra.
   const partes = f.vistas.map((v) => loQueSeVe(v.plano)), mejor = new Map<string, number>();
   for (const { id } of f.datos.zonas) partes.forEach((p, i) => { if ((p.get(id) ?? 0) > (partes[mejor.get(id)!]?.get(id) ?? 0)) mejor.set(id, i); });
   // Lo que no sale en ningún lado se dice: el proveedor no tiene cómo saber que falta.
@@ -365,8 +365,8 @@ function lasVistas(x: Ctx2D, f: Ficha, m: Marco, t: Tipo) {
     x.fillStyle = TINTA;
     x.fillText(titulo, izq, techo + 53);
     x.drawImage(v.foto.imagen, 0, 0, v.foto.ancho, v.foto.alto, foto.x, foto.y, foto.w, foto.h);
-    const zonas = new Set(f.datos.zonas.filter((z) => seNumera(partes[i]!.get(z.id) ?? 0) || mejor.get(z.id) === i).map((z) => z.id));
-    const marcas = ponerMarcas(v.plano, { zonas, logos: new Set(letras.keys()) }, foto, { w: v.foto.ancho, h: v.foto.alto }, celda, R);
+    const zonas = new Set(f.datos.zonas.filter((z) => seNumera(partes[i]!.get(z.id) ?? 0, f.datos.par ? 0 : partes[mejor.get(z.id)!]?.get(z.id)) || mejor.get(z.id) === i).map((z) => z.id));
+    const marcas = ponerMarcas(v.plano, { zonas, logos: new Set(letras.keys()) }, foto, { w: v.foto.ancho, h: v.foto.alto }, celda, R, f.datos.par);
     for (const q of marcas) if (q.punta) linea(x, q, q.punta);
     for (const q of marcas) {
       if (q.de === 'logo') letraDeLogo(x, q.x, q.y, R, letras.get(q.id)!, t);

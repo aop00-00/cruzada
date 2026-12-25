@@ -100,9 +100,12 @@ function Tarjeta({ diseno: d, onAbrir, onMenu }: { diseno: Diseno; onAbrir(): vo
         <span className="mt-2 line-clamp-2 pl-1 pr-11 text-sm font-semibold wrap-anywhere">{d.nombre}</span>
         <span className="block pl-1 pr-11 text-xs text-texto-2">{hace(d.editado)}</span>
       </button>
-      <button aria-label={`Opciones de ${d.nombre}`} onClick={onMenu} className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-full">
-        <Icono nombre="puntos" />
-      </button>
+      {/* Colgado de la foto, para que quede en el primer renglón aunque el nombre ocupe dos. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[1.07]">
+        <button aria-label={`Opciones de ${d.nombre}`} onClick={onMenu} className="pointer-events-auto absolute right-0 top-full grid h-11 w-11 place-items-center rounded-full">
+          <Icono nombre="puntos" />
+        </button>
+      </div>
     </div>
   );
 }

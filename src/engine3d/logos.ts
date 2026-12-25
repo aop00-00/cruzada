@@ -246,7 +246,7 @@ interface LogoVivo {
   geo: BufferGeometry;
   region: { c: Vec3; r: number; n: Vec3; enMano: boolean } | null;
   piso: CapaDelLogo;
-  alfa: Alfa;
+  alfa: () => Alfa;
   malla: MallaCurva | null;
 }
 
@@ -269,7 +269,7 @@ export class Logos {
   private salida: Uint32Array<ArrayBuffer>;
   private extras = new Map<string, Extra>();
   /** Texturas de los logos de quien diseña, de la que lleva más tiempo a la más nueva. */
-  private dibujos = new Map<string, { textura: Texture; alfa: Alfa }>();
+  private dibujos = new Map<string, { textura: Texture; alfa: () => Alfa }>();
   private atributos: Record<string, BufferAttribute>;
   private marcado: { id: string | null; fuerza: number } = { id: null, fuerza: 1 };
   private vivo = true;
@@ -307,11 +307,11 @@ export class Logos {
     for (const [id, def] of Object.entries(modelo.logos)) {
       const t = def.capas.map((c) => capas.get(c.textura) ?? vacia), pieza = def.malla ? mallas.get(def.malla) : undefined;
       const datos = { medida: def.medida, escala: def.escala, base: { centro: def.centro, eje: def.eje }, zona: def.capas.find((c) => c.zona)?.zona ?? null, malla: def.malla };
-      this.agregar(id, datos, null, t, unirAlfas(t.filter((x) => x !== vacia)), { ...datos.base, escala: 1, giro: 0 }, pieza ? new MallaCurva(pieza.geo, pieza.mallas, datos) : null);
+      this.agregar(id, datos, null, t, unaVez(() => unirAlfas(t.filter((x) => x !== vacia))), { ...datos.base, escala: 1, giro: 0 }, pieza ? new MallaCurva(pieza.geo, pieza.mallas, datos) : null);
     }
   }
 
-  private agregar(id: string, def: DatosLogo, arte: ArteLogo | null, capas: Texture[], alfa: Alfa, pose: PoseLogo, malla: MallaCurva | null): LogoVivo {
+  private agregar(id: string, def: DatosLogo, arte: ArteLogo | null, capas: Texture[], alfa: () => Alfa, pose: PoseLogo, malla: MallaCurva | null): LogoVivo {
     const { vacia } = this;
     const u: Uniformes = {
       uCapa0: { value: capas[0]! }, uCapa1: { value: capas[1] ?? vacia },
@@ -398,7 +398,7 @@ export class Logos {
   }
 
   private conArte(id: string, arte: ArteLogo, pose: PoseLogo): LogoVivo {
-    const d = this.dibujos.get(arte.clave) ?? { textura: aTextura(voltear({ ...arte.color, datos: arte.color.datos.slice() }), true, this.aniso), alfa: alfaDe(arte.color) };
+    const d = this.dibujos.get(arte.clave) ?? { textura: aTextura(voltear({ ...arte.color, datos: arte.color.datos.slice() }), true, this.aniso), alfa: unaVez(() => alfaDe(arte.color)) };
     this.dibujos.delete(arte.clave);
     this.dibujos.set(arte.clave, d); // al final de la fila: es el que se acaba de usar
     return this.agregar(id, { medida: arte.medida, escala: arte.escala, base: null, zona: null }, arte, [d.textura], d.alfa, pose, null);
@@ -434,6 +434,15 @@ export class Logos {
     for (const l of this.vivos.values()) l.u.uMarco.value = l.id === id ? fuerza : 0;
   }
 
+  /** Lee las máscaras de toque de una en una. Son lentas: se llama cuando el guante ya se ve. */
+  async prepararToque() {
+    for (const l of [...this.vivos.values()]) {
+      await new Promise((r) => setTimeout(r));
+      if (!this.vivo) return;
+      l.alfa();
+    }
+  }
+
   /** Logo cuya pieza con volumen es esta malla y se está usando. */
   deMalla(pieza: string): string | null {
     for (const l of this.vivos.values()) if (l.def.malla === pieza && l.malla?.visible) return l.id;
@@ -447,7 +456,7 @@ export class Logos {
       const [x, y] = aLogo(p, l.marco, l.curva);
       const w = l.def.medida[0] * l.pose.escala, h = l.def.medida[1] * l.pose.escala;
       // De un logo propio cuenta todo lo que se alcanza a ver, aunque sea a medias.
-      if (alfaCerca(l.alfa, (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h, l.arte ? 12 : 110)) return l.id;
+      if (alfaCerca(l.alfa(), (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h, l.arte ? 12 : 110)) return l.id;
     }
     return null;
   }
@@ -936,6 +945,12 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
   m.defines = { ...m.defines, ZONAS: Math.max(1, zonaColor.length) };
   m.customProgramCacheKey = () => 'cruzada-logo';
   return m;
+}
+
+/** La cuenta se hace la primera vez que se pide. */
+function unaVez<T>(f: () => T): () => T {
+  let v: T | undefined;
+  return () => (v ??= f());
 }
 
 /** Máscara de toque de un dibujo en memoria: el punto más opaco de cada cuadro. */

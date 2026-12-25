@@ -95,6 +95,9 @@ equipo a otro, o tener una copia, está «Exportar» (un archivo `.cruzada.json`
 diseños y las imágenes originales de sus logos). Borrar los datos del navegador borra
 los diseños.
 
+Cada dirección web guarda los suyos: los que se hagan en una vista previa no aparecen en la
+página final. Conviene tener el dominio definitivo antes de diseñar en serio.
+
 ## Despliegue (Cloudflare Pages)
 
 - Comando de compilación: `npm run build`

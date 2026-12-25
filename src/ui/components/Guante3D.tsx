@@ -33,6 +33,8 @@ interface Props {
 
 /** Lo que tarda en ofrecerse «Traer aquí»: más que la animación de cambio de vista. */
 const ESPERA_TRAER = 700;
+/** Hasta dónde baja (px) la indicación de arrastrar cuando va arriba. */
+const FIN_PISTA = 52;
 
 /** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige zona o logo; el logo elegido se mueve con el dedo. */
 export default function Guante3D(props: Props) {
@@ -44,7 +46,7 @@ export default function Guante3D(props: Props) {
   ultimo.current = props;
   const [estado, setEstado] = useState<'cargando' | 'listo' | { error: string }>('cargando');
   const [moviendo, setMoviendo] = useState(false);
-  const [oculto, setOculto] = useState(false);
+  const [donde, setDonde] = useState<'libre' | 'arriba' | 'oculto'>('libre');
   const colocada = useRef(false);
   const enfocado = useRef(0);
 
@@ -78,11 +80,11 @@ export default function Guante3D(props: Props) {
     gestos.current = g;
 
     // Se revisa en cada cuadro, pero React sólo se entera cuando cambia.
-    let antes = false;
+    let antes: typeof donde = 'libre';
     v.alDibujar = () => {
-      const id = ultimo.current.logoSeleccionado;
-      const ahora = !!id && !v.logoALaVista(id);
-      if (ahora !== antes) setOculto((antes = ahora));
+      const id = ultimo.current.logoSeleccionado, techo = id ? v.techoLogo(id) : Infinity;
+      const ahora = techo === null ? 'oculto' : techo < FIN_PISTA ? 'arriba' : 'libre';
+      if (ahora !== antes) setDonde((antes = ahora));
     };
 
     const medir = () => v.redimensionar(c.clientWidth, c.clientHeight);
@@ -139,7 +141,7 @@ export default function Guante3D(props: Props) {
     if (listo && pulso > 0 && zona) visor.current?.resaltar(zona);
   }, [pulso, listo]);
 
-  const fuera = oculto && !!logoSeleccionado && !moviendo;
+  const fuera = donde === 'oculto' && !!logoSeleccionado && !moviendo;
   const [ofrecerTraer, setOfrecerTraer] = useState(false);
   useEffect(() => {
     if (!fuera) return setOfrecerTraer(false);
@@ -185,8 +187,9 @@ export default function Guante3D(props: Props) {
         onTouchEnd={(e) => e.cancelable && e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
       />
-      {listo && logoSeleccionado && pista && !moviendo && !oculto && (
-        <p className="aparece pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[13px] font-medium text-white" role="status">
+      {listo && logoSeleccionado && pista && !moviendo && donde !== 'oculto' && (
+        // Donde no tape al logo que hay que arrastrar.
+        <p className={`aparece pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-4 py-2 text-[13px] font-medium text-white ${donde === 'arriba' ? 'bottom-2' : 'top-3'}`} role="status">
           Arrástralo a donde quieras
         </p>
       )}

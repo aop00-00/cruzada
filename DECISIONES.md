@@ -163,7 +163,8 @@ El pellizco para zoom queda para H3.
   menos tiempo, quien quería girar el guante movía el logo sin querer.
 - **Dos dedos sobre el logo elegido** cambian su tamaño y giro; fuera de él acercan la
   vista hacia donde están los dedos.
-- **«Traer aquí» puede achicar el logo** para que quepa completo en la parte que se ve.
+- **«Traer aquí» busca lugar igual que un logo nuevo** (ver «Logos y textos propios»), pero
+  nunca lo deja a menos de la mitad del tamaño que tenía.
 - **Encimar logos se permite.** Manda el orden del molde, salvo la pieza de hule, que
   siempre queda arriba. Si un logo queda escondido debajo, la app ofrece «Traer aquí».
 - **Un logo no baja de la orilla del puño:** el hule colgaría en el aire.
@@ -180,20 +181,36 @@ El pellizco para zoom queda para H3.
 - **Un segundo después del último cambio**, y de inmediato al salir de la app o cambiar
   de diseño. Un diseño nuevo se guarda hasta su primer cambio, para no llenar la lista de
   guantes en blanco.
+- **Cada escritura se cierra al momento** (`transaction.commit()`). Si no, el navegador tira
+  la que siga abierta al recargar o cerrar la página, y se perdía el último cambio.
 - **Qué se guarda:** el diseño en JSON, una miniatura JPG y los archivos originales de los
   logos. La imagen del guante, el relieve y los hilos se vuelven a calcular.
 - **Los archivos se guardan una sola vez** aunque se usen en varios diseños (su id es el
-  SHA-256 del contenido). Se borran un día después de que ningún diseño los usa.
+  SHA-256 del contenido). Se borran un día después de que ningún diseño los usa: en otra
+  ventana todavía se puede deshacer.
 - **La fecha `editado` distingue versiones.** Al importar, el mismo diseño con la misma
   fecha se salta; con otra fecha entra como diseño aparte. Importar nunca encima ni borra.
 - **Lo que no se puede leer no se borra:** se avisa que hay diseños de una versión más
   nueva.
-- **Sin espacio o sin permiso para guardar,** la app avisa, lo sigue intentando y deja
-  exportar lo que está en pantalla.
+- **Sin espacio o sin permiso para guardar,** la app avisa, lo intenta otra vez cada 5
+  segundos y deja exportar. Lo que no se pudo guardar sigue en la lista mientras la app esté
+  abierta. El aviso nombra las dos causas porque un iPhone lleno no dice cuál es.
+- **Dos ventanas de la app se ponen al día entre ellas.** Manda el último cambio; si las dos
+  cambian el mismo diseño en el mismo segundo, el de la última que guarda. Un diseño que se
+  eliminó en la otra ventana sigue a la vista en ésta y sólo regresa si aquí se cambia.
+- **Al navegador se le pide conservar los datos** una vez por sesión, después de guardar.
+  Al principio suele decir que no.
+- **Cada dirección web guarda los suyos.** Los diseños de la vista previa no aparecen en la
+  página final: se pasan con un respaldo.
 - **iPhone:** Safari borra lo guardado por un sitio si pasan siete días sin usarlo, y la
   app instalada en la pantalla de inicio no comparte sus datos con Safari. Por eso la
   lista recomienda instalarla y pasar los diseños con un respaldo.
 - **Android no comparte archivos `.json`** desde la web: ahí el respaldo se descarga.
+- **Un duplicado se llama «Copia de …».** Con «(copia)» al final, un nombre largo se cortaba
+  y los dos se veían iguales.
+- **La app abre en el último diseño, pero «atrás» lleva primero a la lista** y después sale.
+- **La app funciona sin internet desde la primera visita** (`clientsClaim`). Una versión nueva
+  se ofrece con un aviso; con «Después» entra sola la próxima vez que se abra.
 
 ## Logos y textos propios (diciembre)
 
@@ -202,19 +219,34 @@ El pellizco para zoom queda para H3.
   abertura de las agujetas.
 - **Se comportan como los de la marca:** mismos gestos, mismas seis aplicaciones y también
   salen en los dos guantes. Van encima de los de la marca, en el orden en que se agregan.
-- **PNG, JPG, WebP o SVG de hasta 8 MB.** Se revisa el contenido, no el nombre. Un SVG se
-  abre como imagen: no puede ejecutar código ni pedir nada a internet.
-- **El fondo blanco se quita solo;** uno de otro color liso se puede quitar con un botón.
-  «Quitar huecos» quita también el que quedó encerrado, como el centro de una «O». No usa
-  IA: compara colores.
-- **Una imagen llega con sus colores** y se puede pintar de uno solo. Un texto llega en el
-  color del catálogo que más se nota sobre la zona donde cae.
+- **PNG, JPG, WebP o SVG de hasta 8 MB** y 64 millones de puntos: con más, un celular se
+  queda sin memoria. Se revisa el contenido, no el nombre. Un SVG se abre como imagen: no
+  puede ejecutar código ni pedir nada a internet. Si trae texto sin convertir a curvas o una
+  imagen ligada, la app lo avisa, porque se vería distinto que en la computadora.
+- **La imagen se lee a 1600 puntos.** Si el dibujo ocupa poco de una hoja grande, se lee otra
+  vez sólo esa parte, para que no llegue borroso.
+- **Un fondo blanco se quita solo** si rodea casi todo el dibujo u ocupa las cuatro esquinas.
+  Uno de otro color, o el de una foto, lo decide quien diseña con un botón. «Quitar huecos»
+  quita también el que quedó encerrado, como el centro de una «O». No usa IA: compara colores.
+- **Una imagen llega con sus colores** y se puede pintar de uno solo. Entonces cada color del
+  dibujo lleva tinta o deja ver la piel, según lo que mejor se lea: un escudo no queda como
+  una mancha. Un texto llega en el color del catálogo que más se nota sobre su zona.
+- **Una imagen toda translúcida** (marca de agua) se vuelve opaca: no hay hilo ni tinta a medias.
 - **Ocho letras** con licencia libre (OFL), incluidas en la app para que funcionen sin
   internet. Un renglón de hasta 32 caracteres y sólo signos que traen todas; un emoji lo
   dibujaría distinto cada celular.
 - **El bordado es una simulación,** no un archivo para la máquina: puntada satinada en los
-  trazos angostos y relleno en lo ancho, hasta 8 colores de hilo. El proveedor hace su
+  trazos angostos y relleno en lo ancho, hasta 8 colores de hilo. Lo más grande se cose
+  primero y lo chico encima, para que se vean los contornos delgados. El proveedor hace su
   propio ponchado a partir del archivo original.
-- **Un logo nuevo llega al mejor espacio libre de lo que se está viendo.** Prefiere llegar
-  más chico que encimado, cortado por la abertura o partido por una costura.
+- **Un logo nuevo llega al mejor espacio libre de lo que se está viendo,** también con
+  acercamiento. Prefiere llegar más chico que cortado, encimado o sobre una costura; el hilo y
+  los orificios los lee del modelo. En el par usa el guante que más se ve y, si ahí no hay
+  lugar, el otro.
+- **«Al 100 %, sin giro» no lo mueve:** un logo propio no tiene un lugar original.
+- **Los dibujos se preparan de uno en uno,** fuera de la pantalla (Web Worker). Los que se están
+  agregando van antes que los de las miniaturas, y cancelar un texto deja pasar al siguiente.
+  El diseño cambia hasta que el dibujo está listo: nunca se ve a medias.
 - **Hasta ocho por diseño** (`maximo` en `molde.json`), por la memoria de los celulares.
+- **Falta probar en un iPhone** los SVG que traen una foto adentro. Safari la abre hasta que se
+  dibuja por primera vez; por eso se dibujan dos veces.

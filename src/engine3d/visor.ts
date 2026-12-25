@@ -194,6 +194,7 @@ export class Visor3D {
     for (const g of [this.izq, this.der]) sombraDePiso(g);
     for (const [, p] of this.piezas) if (!p.def.zona) aplicarSuperficie(p, p.def.tipo, p.def.tipo === 'hule' ? '#FFFFFF' : (p.def.color ?? '#222222'), null);
     this.pedir();
+    setTimeout(() => void this.logos?.prepararToque(), 400);
   }
 
   aplicar(estilos: EstilosZonas3D) {
@@ -461,31 +462,49 @@ export class Visor3D {
       return k;
     };
     // Más chico es mejor que cortado o encimado. A uno que ya tenía tamaño no se le baja de la mitad.
-    const tallas: { k: number; puntos: [number, number][] }[] = [];
-    for (let k = 1; k >= Math.max(min, id === null ? 0.3 : 0.5); k -= 0.15) tallas.push({ k, puntos: repartir(def.medida[0] * pose.escala * k, def.medida[1] * pose.escala * k) });
-    let mejor: { g: Golpe; k: number; costo: number } | null = null;
-    for (let i = 0; i < 390; i++) { // hasta 7.5 unidades del centro: todo el alto del guante
-      const r = 0.38 * Math.sqrt(i), a = i * 2.39996, x = c.x + r * px * Math.cos(a), y = c.y - r * px * Math.sin(a);
-      const g = this.enPantalla(x, y) ? this.golpeEn(grupo, x, y) : null;
-      if (!g || g.frente < 0.6) continue;
-      const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + r * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
-      const libre = sinTapar(x, y, g);
-      for (const { k, puntos } of tallas) {
-        if (g.punto[1] < logos.piso(def, { ...pose, eje: g.normal, escala: pose.escala * k })) continue; // se subiría solo, quizá encima de otro
-        let estorba = k > libre;
-        let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0); // achicarlo un poco casi no se nota; mucho, sí
-        for (const [ox, oy] of puntos) {
-          if (mejor && total >= mejor.costo) break;
-          const X = ox * (w * k + aire), Y = oy * (h * k + aire), dx = X * cos - Y * sen, dy = X * sen + Y * cos;
-          const c = costo(x + dx, y + dy, Math.max(Math.abs(ox), Math.abs(oy)) === 1 ? Math.sign(dx) : 0, g, zona);
-          total += (9 / puntos.length) * c;
-          if (!estorba && (c === CORTADO || c === OTRA_ZONA)) {
-            estorba = true;
-            total += ESTORBA;
+    const tallas = (cada?: number, tope?: number) => {
+      const t: { k: number; puntos: [number, number][] }[] = [];
+      for (let k = 1; k >= Math.max(min, id === null ? 0.3 : 0.5); k -= 0.15) t.push({ k, puntos: repartir(def.medida[0] * pose.escala * k, def.medida[1] * pose.escala * k, cada, tope) });
+      return t;
+    };
+    type Lugar = { x: number; y: number; g: Golpe; k: number; costo: number };
+    const mejorDe = (lugares: [number, number][], opciones: ReturnType<typeof tallas>, mejor: Lugar | null = null) => {
+      for (const [x, y] of lugares) {
+        const g = this.enPantalla(x, y) ? this.golpeEn(grupo, x, y) : null;
+        if (!g || g.frente < 0.6) continue;
+        const lejos = Math.hypot(x - c.x, y - c.y) / px;
+        const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + lejos * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
+        const libre = sinTapar(x, y, g);
+        for (const { k, puntos } of opciones) {
+          if (g.punto[1] < logos.piso(def, { ...pose, eje: g.normal, escala: pose.escala * k })) continue; // se subiría solo, quizá encima de otro
+          let estorba = k > libre;
+          let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0); // achicarlo un poco casi no se nota; mucho, sí
+          for (const [ox, oy] of puntos) {
+            if (mejor && total >= mejor.costo) break;
+            const X = ox * (w * k + aire), Y = oy * (h * k + aire), dx = X * cos - Y * sen, dy = X * sen + Y * cos;
+            const este = costo(x + dx, y + dy, Math.max(Math.abs(ox), Math.abs(oy)) === 1 ? Math.sign(dx) : 0, g, zona);
+            total += (9 / puntos.length) * este;
+            if (!estorba && (este === CORTADO || este === OTRA_ZONA)) {
+              estorba = true;
+              total += ESTORBA;
+            }
           }
+          if (!mejor || total < mejor.costo) mejor = { x, y, g, k, costo: total };
         }
-        if (!mejor || total < mejor.costo) mejor = { g, k, costo: total };
       }
+      return mejor;
+    };
+    const espiral = Array.from({ length: 390 }, (_, i): [number, number] => { // hasta 7.5 unidades del centro: todo el alto del guante
+      const r = 0.38 * Math.sqrt(i) * px, a = i * 2.39996;
+      return [c.x + r * Math.cos(a), c.y - r * Math.sin(a)];
+    });
+    let mejor = mejorDe(espiral, tallas());
+    // Esos lugares van salteados: se acomoda alrededor del mejor (un texto largo, centrado en el puño), ya revisándolo más a detalle.
+    const finas = tallas(0.28, 10);
+    mejor &&= mejorDe([[mejor.x, mejor.y]], finas);
+    for (let paso = 0.32 * px; mejor && paso > 0.05 * px; paso /= 2) {
+      const { x, y }: Lugar = mejor;
+      mejor = mejorDe([[x + paso, y], [x - paso, y], [x, y + paso], [x, y - paso]], finas, mejor);
     }
     if (mejor) return this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
     return alOtro || Math.abs(foco) > 0.5 ? null : this.buscarLugar(def, pose, id, true); // muy cerca del par puede verse sólo el otro
@@ -507,8 +526,16 @@ export class Visor3D {
 
   /** ¿Se ve el centro del logo desde el ángulo actual? */
   logoALaVista(id: string): boolean {
+    return this.techoLogo(id) !== null;
+  }
+
+  /** Altura en el lienzo (px) a la que empieza el logo; null si su centro no se ve desde el ángulo actual. */
+  techoLogo(id: string): number | null {
     this.acomodar();
-    return !!this.guanteALaVista(id) && !this.logos!.tapado(id);
+    const grupo = this.guanteALaVista(id);
+    if (!grupo || this.logos!.tapado(id)) return null;
+    const { centro, escala } = this.logos!.pose(id)!;
+    return this.aPantalla(grupo, centro).y - (this.logos!.def(id)!.medida[1] * escala * this.pxPorUnidad()) / 2;
   }
 
   resaltar(zona: string) {
@@ -858,8 +885,8 @@ function mismaCara(p: Vec3, centro: Vec3, normal: Vec3): boolean {
 }
 
 /** Puntos repartidos por la caja de un logo (-1 a 1), para ver si cabe. Van más juntos que lo ancho de la abertura de la agujeta. */
-function repartir(ancho: number, alto: number): [number, number][] {
-  const [nx, ny] = [ancho, alto].map((v) => Math.max(2, Math.min(5, Math.ceil(v / 0.55)))) as [number, number], p: [number, number][] = [];
+function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, number][] {
+  const [nx, ny] = [ancho, alto].map((v) => Math.max(2, Math.min(tope, Math.ceil(v / cada)))) as [number, number], p: [number, number][] = [];
   for (let i = 0; i <= nx; i++)
     for (let j = 0; j <= ny; j++) {
       const x = (2 * i) / nx - 1, y = (2 * j) / ny - 1, k = Math.abs(x) + Math.abs(y) > 1.99 ? 0.8 : 1; // casi ningún dibujo llega a las esquinas

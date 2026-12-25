@@ -22,7 +22,7 @@ export interface ToolbarDockItem {
 const SPRING_CLIP = { type: 'spring' as const, stiffness: 720, damping: 52, mass: 0.7 };
 
 /* Los botones y el riel se reparten igual, para que coincidan. En lo más angosto, según su nombre: por igual, los largos no caben. */
-const LUGAR = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 max-[359px]:min-w-[min(44px,25%)] max-[359px]:flex-auto';
+const LUGAR = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 max-[359px]:min-w-[min(44px,25%)] max-[359px]:flex-[1_0_auto]';
 
 interface ToolbarDockProps {
   items: ToolbarDockItem[];
@@ -79,7 +79,7 @@ export function ToolbarDock({ items, active, pinned, label, className }: Toolbar
       </div>
       <span className="mx-1.5 my-3 w-px bg-white/15" aria-hidden />
       {pinned.map((i) => (
-        <button key={i.id} type="button" aria-label={i.label} aria-disabled={i.disabled} onClick={() => i.disabled || i.onClick()} className="grid h-14 w-11 place-items-center rounded-2xl transition-[background-color,opacity] duration-150 active:bg-white/10 aria-disabled:opacity-35 aria-disabled:active:bg-transparent">
+        <button key={i.id} type="button" aria-label={i.label} aria-disabled={i.disabled} onClick={() => i.disabled || i.onClick()} className="grid h-14 w-11 shrink-0 place-items-center rounded-2xl max-[359px]:w-[44px] transition-[background-color,opacity] duration-150 active:bg-white/10 aria-disabled:opacity-35 aria-disabled:active:bg-transparent">
           <span className="block h-[22px] w-[22px] [&>svg]:h-full [&>svg]:w-full">{i.icon}</span>
         </button>
       ))}

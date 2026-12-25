@@ -116,7 +116,7 @@ function encabezado(x: Ctx2D, { datos, marca, fecha }: Ficha, t: Tipo): number {
     if (nombre.length > 2) nombre = [nombre[0]!, cortar(x, nombre.slice(1).join(' '), cabe)];
   }
   x.fillStyle = '#fff';
-  nombre.forEach((l, i) => x.fillText(l, izq, nombre.length > 1 ? medio - 62 + i * 60 : medio - 30 + (92 - px) / 6));
+  nombre.forEach((l, i) => x.fillText(l, izq, nombre.length > 1 ? medio - 66 + i * 64 : medio - 30 + (92 - px) / 6));
   t(500, 38);
   x.fillStyle = '#b6b9c0';
   x.fillText(cortar(x, `Ficha para el proveedor · ${datos.molde}`, cabe), izq, medio + (nombre.length > 1 ? 66 : 48));

@@ -120,7 +120,7 @@ export const BarraAbajo = forwardRef<HTMLDivElement, PropsBarra>(function BarraA
 
 /** `cede`: es lo único del renglón que se aparta cuando la frase de la guía cae ahí; los botones se quedan. */
 export const Titulo = ({ titulo, detalle, cede = true }: { titulo: ReactNode; detalle: ReactNode; cede?: boolean }) => (
-  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="titulo block truncate text-[16px] leading-[22px] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
+  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="titulo block truncate text-[16px] leading-[22px] tracking-[-0.02em] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
 );
 
 /** Qué parte o qué logo se está cambiando. */

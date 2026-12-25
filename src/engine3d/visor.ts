@@ -506,7 +506,18 @@ export class Visor3D {
       const { x, y }: Lugar = mejor;
       mejor = mejorDe([[x + paso, y], [x - paso, y], [x, y + paso], [x, y - paso]], finas, mejor);
     }
-    if (mejor) return this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
+    if (mejor) {
+      // Si por eso no queda peor, alineado con los logos de la marca, que van sobre el eje de la mano.
+      const { y, k, costo: suma }: Lugar = mejor;
+      let x = mejor.x, g: Golpe | null = mejor.g;
+      for (let i = 0; g && i < 3; i++) {
+        x = this.aPantalla(grupo, [0, g.punto[1], g.punto[2]]).x;
+        g = this.golpeEn(grupo, x, y);
+      }
+      const recto = mejorDe([[x, y]], finas.filter((t) => t.k >= k));
+      if (recto && recto.costo < suma + 0.6) mejor = recto;
+      return this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
+    }
     return alOtro || Math.abs(foco) > 0.5 ? null : this.buscarLugar(def, pose, id, true); // muy cerca del par puede verse sólo el otro
   }
 

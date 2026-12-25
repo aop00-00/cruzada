@@ -241,8 +241,8 @@ El pellizco para zoom queda para H3.
   propio ponchado a partir del archivo original.
 - **Un logo nuevo llega al mejor espacio libre de lo que se está viendo,** también con
   acercamiento. Prefiere llegar más chico que cortado, encimado o sobre una costura; el hilo y
-  los orificios los lee del modelo. En el par usa el guante que más se ve y, si ahí no hay
-  lugar, el otro.
+  los orificios los lee del modelo. Si no pierde tamaño, queda alineado con los logos de la
+  marca. En el par usa el guante que más se ve y, si ahí no hay lugar, el otro.
 - **«Al 100 %, sin giro» no lo mueve:** un logo propio no tiene un lugar original.
 - **Los dibujos se preparan de uno en uno,** fuera de la pantalla (Web Worker). Los que se están
   agregando van antes que los de las miniaturas, y cancelar un texto deja pasar al siguiente.

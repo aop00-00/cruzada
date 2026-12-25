@@ -272,3 +272,43 @@ describe('logos de quien diseña', () => {
     espia.mockRestore();
   });
 });
+
+describe('un producto que no es un par', () => {
+  /** Un cuero plano de 10 × 10, visto de frente. */
+  const plano = (grupos: Group[]) => {
+    const t = new Texture(), pos = new Float32Array([-5, 0, 0, 5, 0, 0, 5, 10, 0, -5, 10, 0]), nor = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const l = new Logos(
+      modelo, { pos, nor, idx: new Uint32Array([0, 1, 2, 0, 2, 3]), ao: new Uint8Array(16), zonas: ['z01'] },
+      { frente: t, atras: t, grano: t, trenza: t, ventana: modelo.ventana }, new Map(), new Texture(), new Map(), grupos, () => Promise.resolve(t), () => undefined,
+    );
+    const en = (centro: Vec3, giro = 0) => {
+      l.aplicar(estilos({ ovalo: { centro, eje: [0, 0, 1], giro } }), null);
+      return l.pose('ovalo')!.centro;
+    };
+    return Object.assign(en, { l });
+  };
+  const [w, h] = modelo.logos.ovalo!.medida;
+
+  it('ningún logo queda colgando de una orilla de la piel', () => {
+    const en = plano([new Group()]);
+    expect(en([1, 5, 0])).toEqual([1, 5, 0]);
+    for (const s of [-1, 1]) {
+      const x = en([s * 4.8, 5, 0])[0] * s;
+      expect(x + w / 2).toBeLessThanOrEqual(5);
+      expect(x + w / 2).toBeGreaterThan(4.7);
+      const parado = en([s * 4.8, 5, 0], 90)[0] * s; // de pie cabe más cerca
+      expect(parado + h / 2).toBeLessThanOrEqual(5);
+      expect(parado).toBeGreaterThan(x);
+    }
+    expect(en([0, 9.9, 0])[1] + h / 2).toBeLessThanOrEqual(10);
+  });
+
+  it('sabe si se apoya: en una tira angosta uno grande no, y uno chico sí', () => {
+    const { l } = plano([new Group()]), en = (escala: number) => l.seApoya('ovalo', { centro: [0, 5, 0], eje: [0, 0, 1], escala, giro: 0 });
+    expect([en(1), en(0.5), en(14 / w)]).toEqual([true, true, false]);
+  });
+
+  it('en el par todo sigue igual: sólo lo detiene la orilla del puño', () => {
+    expect(plano([new Group(), new Group()])([4.8, 5, 0])).toEqual([4.8, 5, 0]);
+  });
+});

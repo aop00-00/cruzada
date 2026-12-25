@@ -84,14 +84,14 @@ export function Escena() {
   return (
     <LazyMotion features={domMax} strict>
       <div ref={raiz} className="raiz relative h-full overflow-hidden" data-moviendo={moviendo || undefined} data-conpasos={pasos || undefined} data-allado={(enColumna && !completa) || undefined}>
-        <Escenario hex={tono(diseno.zonas)} />
+        <Escenario hex={tono(diseno)} />
 
         {/* Uno solo, siempre montado. Fuera del editor se esconde, pero sigue sacando las fotos de la lista. */}
         <div ref={lienzo.caja} data-guante data-completo={completa || undefined} className={`sobre-guante absolute left-0 ${conGuante ? '' : 'invisible'}`} style={{ top: completa ? 0 : m.techo }}>
           {elGuante && <GuanteVivo e={e} quieto={!enEditor} soloVer={completa ? () => setToques((n) => n + 1) : null} />}
           {!completa && <Contorno elegida={enEditor && abierto && (modo === 'color' || modo === 'acabado') ? ui.zonaSeleccionada : null} />}
           {conGuante && !completa && (
-            <button type="button" data-ampliar aria-label="Ver el guante en pantalla completa" title="Pantalla completa" onClick={ampliar} className={`absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-panel shadow-[0_4px_14px_rgb(0_0_0/0.35)] transition-opacity duration-150 active:bg-panel-2 ${moviendo ? 'opacity-0' : ''}`}><Maximize2 size={21} strokeWidth={2} aria-hidden /></button>
+            <button type="button" data-ampliar aria-label={`Ver ${e.t.el} en pantalla completa`} title="Pantalla completa" onClick={ampliar} className={`absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-panel shadow-[0_4px_14px_rgb(0_0_0/0.35)] transition-opacity duration-150 active:bg-panel-2 ${moviendo ? 'opacity-0' : ''}`}><Maximize2 size={21} strokeWidth={2} aria-hidden /></button>
           )}
         </div>
         {completa && conGuante && <PantallaCompleta e={e} toques={toques} />}

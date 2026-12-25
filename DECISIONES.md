@@ -404,3 +404,32 @@ apartan.
   segundo, que es también el de la foto del guante.
 - **Favicon:** el óvalo no llega a 120 px en la pestaña del navegador. No se recortó la cruz ni la C, porque el manual
   prohíbe separar los elementos.
+
+## Careta y protector (diciembre)
+
+El plan y el contrato entre los modelos y la app están en [docs/PLAN-CARETA-Y-PROTECTOR.md](docs/PLAN-CARETA-Y-PROTECTOR.md).
+
+- **Un producto es una carpeta de `public/moldes/`.** La app no sabe cuál es cuál: nombre, género, partes, logos y
+  vistas salen de su `molde.json`, y las frases se arman en un solo lugar (`src/model/producto.ts`).
+- **Se elige con una foto,** en la portada o en «Nuevo diseño»: un toque más que antes, y sólo si hay varios productos.
+  Las fotos son de cada uno como viene de fábrica y salen del motor de la app, no de una imagen aparte ni hecha con IA.
+- **Mis diseños junta los tres.** Las fotos que falten se sacan solas, de un producto a la vez y con la lista ya en
+  pantalla; si una no se puede, no se reintenta sin fin.
+- **Un solo lienzo 3D vivo.** Al cambiar de producto se suelta la memoria de video del anterior: los celulares cierran
+  la página si se juntan varios.
+- **Un producto que esta versión no conoce no se borra:** el diseño se conserva y la lista avisa que no se puede abrir.
+- **El guante no cambió.** Se comparó punto por punto con la versión anterior: vistas, logos, miniatura y ficha.
+- **Un logo llega hasta donde hay piel, por los cuatro lados.** Al arrastrarlo a la orilla, el producto gira con él. Al
+  traerlo se busca un lugar de frente donde no lo crucen correas, ribetes ni agujetas, y que no quede mitad en una pieza
+  y mitad en la de abajo. Si de ese lado no hay piel, como atrás del protector, la app lo dice. En las orillas se recorre
+  hasta quedar completo sobre la piel, y en una tira angosta sólo entra si cabe. Junto a las agujetas manda quien diseña, como en el guante.
+- **El encuadre se comprueba con el modelo:** si el de `molde.json` queda corto, se usa el que hace falta para que nada
+  se corte al girar.
+- **En la ficha las medidas son un porcentaje del alto del producto,** como en el guante, porque todavía no hay medidas
+  reales. Derecha e izquierda son las de quien lo usa, y la ficha lo dice. Las vistas van en las columnas en que salen
+  más grandes.
+- **La primera carga no trae el 3D de los otros.** Se guardan con calma cuando ya se ve el primero, para usarlos sin
+  internet; con ahorro de datos, sólo al abrirlos. Cada archivo lleva su versión en la dirección: si cambia, se baja otra
+  vez.
+- **Sin WebGL sólo se diseña el guante.** La careta y el protector no tienen respaldo plano: se ven apagados, con la
+  razón escrita, y sus diseños guardados no se pierden.

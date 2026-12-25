@@ -7,7 +7,7 @@ import { huella, loQueSeManda, SIN_AVANCE } from '../../src/model/ruta';
 import { asiVan, avanceDe, marcarMandado, marcarVista, marcarZona, useAvance } from '../../src/store/avance';
 import { crearBiblioteca, type Biblioteca } from '../../src/store/biblioteca';
 import { useDiseno } from '../../src/store/diseno';
-import { catalogo, molde } from '../helpers/datos';
+import { careta, catalogo, molde } from '../helpers/datos';
 import { imagen, PNG, texto } from '../helpers/elementos';
 
 let n = 0, prefijo: string, almacen: Almacen, b: Biblioteca;
@@ -20,7 +20,7 @@ const abrirApp = () => {
   b?.liberar();
   useDiseno.setState({ diseno: null });
   almacen = new Almacen(prefijo);
-  b = crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, espera: 5 });
+  b = crearBiblioteca({ almacen, moldes: [molde, careta], catalogo, retratar, alFallar, espera: 5 });
   return b.iniciar();
 };
 /** Las fechas distinguen versiones: que dos cambios no caigan en el mismo milisegundo. */
@@ -284,7 +284,7 @@ describe('cuando el equipo no deja guardar', () => {
   it('sin acceso a la base la app abre con un diseño nuevo', async () => {
     b.liberar();
     vi.spyOn(almacen, 'leerDisenos').mockRejectedValue(new Error('bloqueada'));
-    b = crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar });
+    b = crearBiblioteca({ almacen, moldes: [molde, careta], catalogo, retratar, alFallar });
     expect(await b.iniciar()).toBe('editor');
     expect(b.estado.getState().guardado).toBe('error');
     expect(abierto().nombre).toBe('Diseño 1');
@@ -358,5 +358,100 @@ describe('importar y exportar', () => {
     expect(r.nuevos).toEqual([]);
     expect(r.errores[0]).toMatch(/Con velcro/);
     expect((await b.importar('basura')).errores).toHaveLength(1);
+  });
+});
+
+describe('varios productos', () => {
+  const abrirCon = (extra: object) => { b.liberar(); b = crearBiblioteca({ almacen, moldes: [molde, careta], catalogo, retratar, alFallar, espera: 5, ...extra }); return b.iniciar(); };
+  const tocar = () => useDiseno.getState().cambiarZona('frente', { colorId: 'rojo-ferrari' });
+
+  it('un diseño conserva su producto, y uno nuevo sin decir de qué es como el último', async () => {
+    pintar('rojo-ferrari');
+    await b.vaciar();
+    await tic();
+    b.nuevo('careta');
+    expect(Object.keys(abierto().zonas)).toEqual(careta.zonas.map((z) => z.id));
+    tocar();
+    await b.vaciar();
+    expect(b.estado.getState().disenos.map((d) => d.moldeId)).toEqual(['careta', 'agujeta']);
+    b.nuevo();
+    expect(abierto().moldeId).toBe('careta');
+    const guante = b.estado.getState().disenos[1]!;
+    expect(await b.abrir(guante.id)).toBe(true);
+    expect(abierto().moldeId).toBe('agujeta');
+    await abrirApp();
+    expect(abierto().moldeId).toBe('agujeta');
+  });
+
+  it('el historial no cruza de un producto a otro', async () => {
+    pintar('rojo-ferrari');
+    b.nuevo('careta');
+    useDiseno.temporal.getState().undo();
+    expect(abierto().moldeId).toBe('careta');
+    tocar();
+    useDiseno.temporal.getState().undo();
+    expect(abierto().zonas['frente']!.colorId).toBe(careta.zonas[0]!.colorPorDefecto);
+  });
+
+  it('respalda y trae los dos; uno de un producto que no existe se explica y no estorba', async () => {
+    pintar('rojo-ferrari');
+    await b.vaciar();
+    await tic(); // en el mismo instante parecerían el mismo
+    b.nuevo('careta');
+    tocar();
+    await b.vaciar();
+    const { texto: respaldo } = (await b.exportar())!;
+    prefijo = `b${n++}`;
+    await abrirApp();
+    const r = await b.importar(respaldo);
+    expect(r.errores).toEqual([]);
+    expect(r.nuevos.map((d) => d.moldeId).sort()).toEqual(['agujeta', 'careta']);
+    const ajeno = { ...crearDiseno(careta, catalogo, 'Bota'), moldeId: 'bota' };
+    const malo = await b.importar(await crearRespaldo([ajeno], async () => null));
+    expect(malo.nuevos).toEqual([]);
+    expect(malo.errores.join()).toMatch(/Bota/);
+  });
+
+  it('los guardados de un producto que aquí no está no se borran ni se abren', async () => {
+    const ajeno = { ...crearDiseno(careta, catalogo, 'Bota'), moldeId: 'bota' };
+    await almacen.guardarDiseno(ajeno);
+    await almacen.guardarUltimo(ajeno.id);
+    expect(await abrirApp()).toBe('disenos');
+    expect(b.estado.getState()).toMatchObject({ disenos: [], ilegibles: 1 });
+    expect(abierto().moldeId).toBe('agujeta');
+    expect((await almacen.leerDisenos()).disenos.map((d) => d.moldeId)).toEqual(['bota']);
+  });
+
+  it('el que este equipo no puede enseñar sigue en la lista, pero no se abre', async () => {
+    b.nuevo('careta');
+    tocar();
+    await b.vaciar();
+    expect(await abrirCon({ seVe: (id: string) => id === 'agujeta' })).toBe('disenos');
+    const [d] = b.estado.getState().disenos;
+    expect(d!.moldeId).toBe('careta');
+    expect(await b.abrir(d!.id)).toBe(false);
+    expect(abierto().moldeId).toBe('agujeta');
+    expect(b.porRetratar()).toBeNull();
+  });
+
+  it('sólo fotografía los del producto cargado, dice cuál falta y no insiste sin fin con uno que falla', async () => {
+    let cargado = 'agujeta';
+    await abrirCon({ aLaMano: (d: Diseno) => d.moldeId === cargado });
+    pintar('rojo-ferrari');
+    await b.vaciar();
+    b.nuevo('careta');
+    tocar();
+    await b.vaciar();
+    await b.retratos();
+    expect(retratar.mock.calls.map(([d]) => d.moldeId)).toEqual(['agujeta']);
+    expect(b.porRetratar()).toBe('careta');
+    cargado = 'careta';
+    retratar.mockClear();
+    retratar.mockResolvedValue(null);
+    for (let i = 0; i < 6; i++) await b.retratos();
+    expect(retratar).toHaveBeenCalledTimes(3);
+    cargado = 'agujeta';
+    expect(b.porRetratar()).toBeNull();
+    retratar.mockImplementation(async (d: Diseno) => `data:,${d.nombre}`);
   });
 });

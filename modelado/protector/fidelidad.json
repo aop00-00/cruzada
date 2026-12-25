@@ -1,0 +1,63 @@
+{
+ "supuestos": "1 unidad = 2 cm. Cada foto con su propia escala; ovalo, espada y ranura de la espalda cuentan como llenos. iou: camara con perspectiva suave cerca del angulo nominal y proporcion alto/ancho libre (hasta 6 %; atras hasta 30 %, porque esa foto esta achatada). De lado la camara puede girar hasta 12 grados hacia el frente (en las fotos la correa cercana sale mas atras que la lejana) y no se cuentan el moño ni las agujetas, que esas fotos no enseñan. iou_sin_aspecto: misma escala en los dos ejes. iou_ortografica_exacta: angulo exacto y sin perspectiva.",
+ "frente-negro": {
+  "iou": 0.9634,
+  "iou_sin_aspecto": 0.9608,
+  "iou_ortografica_exacta": 0.9574,
+  "camara": {
+   "giro": -0.1,
+   "inclinacion": 0.1,
+   "distancia": 613,
+   "px_por_unidad": 86.9,
+   "alto_entre_ancho": 0.985
+  }
+ },
+ "frente-dos-colores": {
+  "iou": 0.9599,
+  "iou_sin_aspecto": 0.9444,
+  "iou_ortografica_exacta": 0.9446,
+  "camara": {
+   "giro": 0.0,
+   "inclinacion": 2.0,
+   "distancia": 3342,
+   "px_por_unidad": 87.4,
+   "alto_entre_ancho": 0.97
+  }
+ },
+ "lado-izquierdo": {
+  "iou": 0.9471,
+  "iou_sin_aspecto": 0.9458,
+  "iou_ortografica_exacta": 0.8751,
+  "camara": {
+   "giro": 81.6,
+   "inclinacion": -2.1,
+   "distancia": 183,
+   "px_por_unidad": 85.1,
+   "alto_entre_ancho": 1.012
+  }
+ },
+ "lado-derecho": {
+  "iou": 0.9458,
+  "iou_sin_aspecto": 0.9378,
+  "iou_ortografica_exacta": 0.8716,
+  "camara": {
+   "giro": -80.6,
+   "inclinacion": 2.4,
+   "distancia": 854,
+   "px_por_unidad": 87.7,
+   "alto_entre_ancho": 1.049
+  }
+ },
+ "atras": {
+  "iou": 0.8682,
+  "iou_sin_aspecto": 0.7749,
+  "iou_ortografica_exacta": 0.7114,
+  "camara": {
+   "giro": 179.4,
+   "inclinacion": 10.5,
+   "distancia": 31,
+   "px_por_unidad": 76.5,
+   "alto_entre_ancho": 0.839
+  }
+ }
+}

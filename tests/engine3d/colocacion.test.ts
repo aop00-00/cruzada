@@ -178,3 +178,24 @@ describe('normalizarGiro', () => {
 });
 
 it('resta y suma son inversas', () => cerca(suma(resta([1, 2, 3], [4, 5, 6]), [4, 5, 6]), [1, 2, 3]));
+
+describe('ejeEstable de una sola pieza', () => {
+  it('de lado también se queda quieto, y en los demás lados es el mismo de siempre', () => {
+    cerca(ejeEstable([-1, 0.1, 0.05], true), [-1, 0, 0]);
+    cerca(ejeEstable([1, -0.08, 0.1], true), [1, 0, 0]);
+    for (const n of direcciones) {
+      const e = ejeEstable(n, true);
+      expect(largo(e)).toBeCloseTo(1, 9);
+      expect(anguloEntre(e, n)).toBeLessThan(41);
+      if (Math.abs(n[0]) <= Math.abs(n[2])) cerca(e, ejeEstable(n));
+    }
+  });
+  it('no salta al pasar de la cara al costado', () => {
+    let antes = ejeEstable([0, 0, 1], true);
+    for (let a = 1; a <= 360; a++) {
+      const e = ejeEstable([Math.sin(a * RAD), 0, Math.cos(a * RAD)], true);
+      expect(anguloEntre(antes, e)).toBeLessThan(8);
+      antes = e;
+    }
+  });
+});

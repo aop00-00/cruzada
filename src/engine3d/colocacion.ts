@@ -50,9 +50,14 @@ export function marcoDe(pose: PoseLogo): Marco {
 /**
  * Eje de proyección mientras se arrastra. De frente a la palma o al dorso es exactamente ±z, para que
  * las arrugas de la piel no hagan temblar el logo; hacia los costados sigue a la normal.
+ * `lados`: el producto también se ve de lado (no es un par), y ahí lo mismo vale para ±x.
  */
-export function ejeEstable(n: Vec3): Vec3 {
+export function ejeEstable(n: Vec3, lados = false): Vec3 {
   const u = unitario(n);
+  if (lados && Math.abs(u[0]) > Math.abs(u[2])) {
+    const [z, y, x] = ejeEstable([u[2], u[1], u[0]]);
+    return [x, y, z];
+  }
   const s = u[2] < 0 ? -1 : 1;
   const k = suave(12, 40, Math.atan2(Math.hypot(u[0], u[1]), Math.abs(u[2])) / RAD);
   return k === 0 ? [0, 0, s] : unitario([u[0] * k, u[1] * k, s + (u[2] - s) * k]);

@@ -4,7 +4,7 @@ import { adentro, dentro, enSuave, ensanchar, medio, orillas, type Punto } from 
 import type { Logos } from './logos';
 import type { Plano } from './plano';
 import type { Golpe } from './superficie';
-import type { Modelo3D, Pieza3D, Vec3 } from './tipos';
+import type { Modelo3D, Pieza3D, TipoPieza, Vec3 } from './tipos';
 
 /** Cómo está puesto el guante: hacia dónde mira y qué tan cerca. `foco`: -1 el izquierdo, 1 el derecho, 0 los dos. */
 export interface Camara3D { giro: number; inclinacion: number; zoom: number; mx: number; my: number; foco: number; sep: number }
@@ -17,6 +17,7 @@ export interface Interior {
   readonly piezas: ReadonlyMap<string, { def: Pieza3D; mallas: Mesh[] }>;
   readonly izq: Group;
   readonly der: Group;
+  readonly unico: boolean;
   readonly logos: Logos | null;
   readonly tam: { w: number; h: number };
   estado: Camara3D;
@@ -57,6 +58,10 @@ const FALLA = 0.05;
 const HOLGURA = 9;
 /** Cuadros por lado con que se lee el dibujo de una capa. */
 const N = 96;
+/** Las piezas que tapan un logo si le pasan por encima. El hilo y los orificios van sobre la piel. */
+const TAPA: ReadonlySet<TipoPieza> = new Set<TipoPieza>(['vivo', 'satin', 'agujeta', 'tela', 'herraje']);
+/** Unidades que se le dejan alrededor a lo que tapa la piel. */
+const AL_LADO = 0.3;
 /** Con menos que esta parte del lienzo, una zona no se da por vista. */
 const SE_VE = 0.0012;
 
@@ -112,6 +117,23 @@ export class MapaDeZonas {
     return { zona: piel ?? q.zona, propio: null };
   }
 
+  /**
+   * Para poner un logo en una sola pieza: dice si en un punto de la pantalla se ve piel, sin nada que la tape. En la careta y el protector
+   * hay ribetes, correas y agujetas por todos lados; en el guante sólo en la abertura, y ésa se reconoce por la forma.
+   */
+  despejada(): ((x: number, y: number) => boolean) | null {
+    const m = this.dibujar(PLANO, undefined, (p) => (p.tipo === 'piel' ? 1 : TAPA.has(p.tipo) ? 2 : 0)), { w, h } = this.v.tam;
+    if (!m) return null;
+    // Lo que tapa se engruesa un poco: entre un cruce y otro de las agujetas no cabe un logo, aunque asome piel.
+    const r = Math.max(1, Math.round((AL_LADO * this.v.pxPorUnidad() * m.w) / w)), tapa = new Uint8Array(m.w * m.h);
+    for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) if (m.px[(j * m.w + i) * 4 + 2]! > 128 && m.px[(j * m.w + i) * 4] === 2)
+      for (let y = Math.max(0, j - r); y <= Math.min(m.h - 1, j + r); y++) tapa.fill(1, y * m.w + Math.max(0, i - r), y * m.w + Math.min(m.w, i + r + 1));
+    return (x, y) => {
+      const i = Math.floor((x / w) * m.w), j = Math.floor((1 - y / h) * m.h);
+      return i < 0 || j < 0 || i >= m.w || j >= m.h || !tapa[j * m.w + i];
+    };
+  }
+
   /** Orilla de una zona tal como se ve ahora, como trazo SVG en px del lienzo. Vacío si no se ve. */
   contorno(zona: string): string {
     const logo = logoDeZona(this.modelo, zona);
@@ -152,11 +174,11 @@ export class MapaDeZonas {
     return null;
   }
 
-  /** La zona que más se ve, sumando los dos guantes de frente. */
+  /** La zona que más se ve de frente, sumando los dos guantes. */
   zonaMayor(): string | null {
     if (this.mayor) return this.mayor;
     const suma = new Map<string, number>();
-    for (const foco of [-1, 1]) for (const [z, { area }] of this.leer({ giro: 0, inclinacion: 0, zoom: 1, mx: 0, my: 0, foco })) suma.set(z, (suma.get(z) ?? 0) + area);
+    for (const foco of this.v.unico ? [1] : [-1, 1]) for (const [z, { area }] of this.leer({ giro: 0, inclinacion: 0, zoom: 1, mx: 0, my: 0, foco })) suma.set(z, (suma.get(z) ?? 0) + area);
     return (this.mayor = [...suma].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null);
   }
 
@@ -208,7 +230,7 @@ export class MapaDeZonas {
   /* ---------- El guante, con cada zona de un color liso ---------- */
 
   /** Dibuja el guante en un lienzo aparte, como está o en otra postura, y lee qué zona cae en cada punto. */
-  private dibujar(w: number, postura?: Partial<Camara3D>): Dibujo | null {
+  private dibujar(w: number, postura?: Partial<Camara3D>, numero?: (p: Pieza3D) => number): Dibujo | null {
     const { v } = this, { renderer, tam, piezas } = v, antes = v.estado;
     if (tam.w < 2 || !piezas.size || renderer.getContext().isContextLost()) return null;
     const h = Math.min(w * 2.8, Math.max(24, Math.round((w * tam.h) / tam.w))) | 0;
@@ -220,7 +242,7 @@ export class MapaDeZonas {
     const zonas = [...new Set([...piezas.values()].flatMap((p) => p.def.zona ?? []))];
     const ropa = new Map<Mesh, Material | Material[]>(), ocultos: Object3D[] = [];
     for (const p of piezas.values()) {
-      const n = p.def.zona ? zonas.indexOf(p.def.zona) + 1 : 0;
+      const n = numero ? numero(p.def) : p.def.zona ? zonas.indexOf(p.def.zona) + 1 : 0;
       if (!this.lisos.has(n)) this.lisos.set(n, new MeshBasicMaterial({ color: new Color().setRGB(n / 255, 0, n ? 1 : 0), toneMapped: false }));
       for (const m of p.mallas) { ropa.set(m, m.material); m.material = this.lisos.get(n)!; }
     }

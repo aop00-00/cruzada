@@ -3,7 +3,20 @@
     {
       "id": "agujeta",
       "nombre": "Guante de agujeta",
-      "ruta": "moldes/agujeta"
+      "ruta": "moldes/agujeta",
+      "foto": "productos/agujeta.webp"
+    },
+    {
+      "id": "careta",
+      "nombre": "Careta",
+      "ruta": "moldes/careta",
+      "foto": "productos/careta.webp"
+    },
+    {
+      "id": "protector",
+      "nombre": "Protector",
+      "ruta": "moldes/protector",
+      "foto": "productos/protector.webp"
     }
   ]
 }

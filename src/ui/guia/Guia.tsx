@@ -36,12 +36,12 @@ export function Guia({ e }: { e: EstadoEditor }) {
   return s && <div className="guia" data-leccion={s.id} data-discreta={s.discreta || undefined}><Reflector s={s} /></div>;
 }
 
-function useSenal({ ui, ruta, zona, logo, modelo, vistas }: EstadoEditor): Senal | null {
-  const guia = useGuia(), turno = useTurno((t) => t.zona), cajon = useCajon(), vista = usePostura((p) => p.vista);
+function useSenal({ ui, ruta, zona, logo, modelo, vistas, t }: EstadoEditor): Senal | null {
+  const guia = useGuia(), turno = useTurno((s) => s.zona), cajon = useCajon(), vista = usePostura((p) => p.vista);
   if (ui.escribiendo || ui.preparando || ui.completa) return null;
   return senalDe({
     activa: guia.activa, pausa: guia.pausa, despedida: guia.despedida, sabe: guia.sabe,
-    pantalla: ui.pantalla, ruta, con3D: !!modelo, vistas, vista, pestana: ui.pestana, viendoVistas: cajon.vistas, enLista: cajon.parada === 'completo',
+    pantalla: ui.pantalla, ruta, con3D: !!modelo, t, vistas, vista, pestana: ui.pestana, viendoVistas: cajon.vistas, enLista: cajon.parada === 'completo',
     zona: zona && { id: zona.id, nombre: zona.nombre, acabados: zona.acabadosPermitidos.length }, turno: !!turno && turno === zona?.id,
     logo: logo && { id: logo.id, nombre: logo.nombre, propio: !!logo.elemento },
   });
@@ -60,7 +60,7 @@ function recorte(e: Element) {
 }
 
 /** Le busca su lugar a la señal: el primer blanco que se pueda señalar. */
-function ubicar(s: Senal, visor: Visor3D | null): SenalPuesta | null {
+function ubicar(s: Senal, visor: Visor3D | null, lo: 'lo' | 'la'): SenalPuesta | null {
   for (const b of s.blancos) {
     if ('control' in b) {
       const e = [...document.querySelectorAll(`[data-guia="${CSS.escape(b.control)}"]`)].find((x) => seVe(x, true));
@@ -78,13 +78,13 @@ function ubicar(s: Senal, visor: Visor3D | null): SenalPuesta | null {
     const p = 'zona' in b ? visor.mapa.dondeEsta(b.zona) : visor.centroEnPantalla(b.logo);
     if (p) return { ...s, caja: punto(p.x, p.y), fuera: null, enGuante: true, ...('zona' in b ? { zona: b.zona } : {}) };
     const giro = 'zona' in b && visor.mapa.haciaDonde(b.zona);
-    if (giro) return { ...s, gesto: 'girar', ...(s.discreta ? { de: `${s.de}, del otro lado` } : { dice: 'Está del otro lado: gíralo' }), caja: punto(giro > 0 ? l.width - 44 : 44, l.height / 2), fuera: giro > 0 ? 'derecha' : 'izquierda', enGuante: true };
+    if (giro) return { ...s, gesto: 'girar', ...(s.discreta ? { de: `${s.de}, del otro lado` } : { dice: `Está del otro lado: gíra${lo}` }), caja: punto(giro > 0 ? l.width - 44 : 44, l.height / 2), fuera: giro > 0 ? 'derecha' : 'izquierda', enGuante: true };
   }
   return null;
 }
 
 /** La señal, ya colocada. Se vuelve a medir sola cuando algo se mueve. */
-function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo }: EstadoEditor): SenalPuesta | null {
+function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo, t: { lo } }: EstadoEditor): SenalPuesta | null {
   const visor = useStore(servicios.visor, (v) => v.actual) ?? null, [puesta, setPuesta] = useState<SenalPuesta | null>(null);
   const clave = s && JSON.stringify(s), ultima = useRef({ s, editado: diseno.editado });
   ultima.current = { s, editado: diseno.editado };
@@ -106,12 +106,12 @@ function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo }: EstadoEd
         if (medida === `${quieto} ${editado}`) return;
         medida = `${quieto} ${editado}`;
       }
-      const p = ubicar(q, visor);
+      const p = ubicar(q, visor, lo);
       setPuesta((a) => (JSON.stringify(a) === JSON.stringify(p) ? a : p));
     };
     medir();
     const t = setInterval(medir, CADA);
     return () => clearInterval(t);
-  }, [clave, visor, modelo]);
+  }, [clave, visor, modelo, lo]);
   return s && puesta;
 }

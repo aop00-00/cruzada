@@ -1,11 +1,15 @@
 import { esColorPersonalizado, hexDeColor, nombreDeColor, type Catalogo } from './catalogo';
 import { logoDe, logoOriginal, mismaPose, nombreDeElemento, type Diseno } from './diseno';
-import type { Molde } from './molde';
+import type { Molde, Producto } from './molde';
+import { esPar } from './producto';
 
 /** Todo lo que la ficha dice con palabras. Aquí no se dibuja nada. */
 export interface DatosFicha {
   nombre: string;
   molde: string;
+  producto: Producto;
+  /** Son dos piezas en espejo. */
+  par: boolean;
   zonas: ZonaDeFicha[];
   logos: LogoDeFicha[];
   notas: string;
@@ -46,7 +50,7 @@ export interface LogoDeFicha {
   color: ColorDeFicha;
   /** Está donde lo trae el modelo, y de su tamaño. */
   original: boolean;
-  /** Grados, en sentido horario, visto de frente en el guante derecho. El izquierdo es un espejo: ahí va al revés. */
+  /** Grados, en sentido horario, visto de frente. En un par, en el guante derecho: el izquierdo es un espejo y ahí va al revés. */
   giro: number;
 }
 
@@ -56,7 +60,7 @@ export const NOTAS_MAXIMO = 600;
 const SIN_COLOR: ColorDeFicha = { nombre: 'Sin color, marcado en la piel', hex: null, personalizado: false };
 const varios = (nombre: string): ColorDeFicha => ({ nombre, hex: null, personalizado: false });
 
-/** Lo que hay que decirle al proveedor para que haga este guante. */
+/** Lo que hay que decirle al proveedor para que haga este diseño. */
 export function datosDeFicha(d: Diseno, molde: Molde, catalogo: Catalogo): DatosFicha {
   const m = molde.modelo3d, aplicacion = (id: string) => m?.aplicaciones.find((a) => a.id === id);
   const colorDe = (id: string): ColorDeFicha => {
@@ -93,5 +97,5 @@ export function datosDeFicha(d: Diseno, molde: Molde, catalogo: Catalogo): Datos
       return { ...c, letra: entero ? null : letra(), numero: entero ? suyas[0]!.numero : null, nombre: l.nombre, propio: false, color };
     }),
   ];
-  return { nombre: d.nombre, molde: molde.nombre, zonas, logos, notas: (d.notas ?? '').trim(), provisional: catalogo.colores.provisional };
+  return { nombre: d.nombre, molde: molde.nombre, producto: molde.producto, par: esPar(molde), zonas, logos, notas: (d.notas ?? '').trim(), provisional: catalogo.colores.provisional };
 }

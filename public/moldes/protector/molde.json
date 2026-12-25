@@ -1,0 +1,609 @@
+{
+  "id": "protector",
+  "nombre": "Protector",
+  "producto": {
+    "nombre": "protector",
+    "genero": "m"
+  },
+  "provisional": true,
+  "notaProvisional": "La parte de adentro y el fondo de la copa son inferidos: las referencias sólo muestran frente, lados y espalda. Las fotos no coinciden en las hebillas; va una de cada lado.",
+  "zonas": [
+    {
+      "id": "frente-derecho",
+      "numero": 1,
+      "nombre": "Frente derecho",
+      "colorId": "#FF0000",
+      "vistas": [
+        "frente",
+        "lado-derecho",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "frente-izquierdo",
+      "numero": 2,
+      "nombre": "Frente izquierdo",
+      "colorId": "#00FF00",
+      "vistas": [
+        "frente",
+        "lado-izquierdo",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "ribete",
+      "numero": 3,
+      "nombre": "Ribetes",
+      "colorId": "#0000FF",
+      "vistas": [
+        "frente",
+        "lado-derecho",
+        "lado-izquierdo",
+        "atras",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "rojo-ferrari",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "lenguetas",
+      "numero": 4,
+      "nombre": "Lengüetas y remates de las correas",
+      "colorId": "#FFFF00",
+      "vistas": [
+        "frente",
+        "lado-derecho",
+        "lado-izquierdo",
+        "atras",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "correas",
+      "numero": 5,
+      "nombre": "Correas de las piernas",
+      "colorId": "#FF00FF",
+      "vistas": [
+        "frente",
+        "lado-derecho",
+        "lado-izquierdo",
+        "atras",
+        "tres-cuartos"
+      ],
+      "acabadosPermitidos": [
+        "regular"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "sintetico",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "resorte",
+      "numero": 6,
+      "nombre": "Resorte de la espalda",
+      "colorId": "#00FFFF",
+      "vistas": [
+        "atras"
+      ],
+      "acabadosPermitidos": [
+        "regular"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "sintetico",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "tiras",
+      "numero": 7,
+      "nombre": "Tiras de la espalda",
+      "colorId": "#800000",
+      "vistas": [
+        "atras"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "agujetas",
+      "numero": 8,
+      "nombre": "Agujetas",
+      "colorId": "#008000",
+      "vistas": [
+        "atras"
+      ],
+      "acabadosPermitidos": [
+        "regular"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "agujeta",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "forro",
+      "numero": 9,
+      "nombre": "Forro",
+      "colorId": "#FF8000",
+      "vistas": [
+        "atras"
+      ],
+      "acabadosPermitidos": [
+        "mate",
+        "regular",
+        "satinado",
+        "brillante",
+        "metalico"
+      ],
+      "colorPorDefecto": "negro",
+      "materialPorDefecto": "piel",
+      "acabadoPorDefecto": "regular"
+    },
+    {
+      "id": "espada",
+      "numero": 10,
+      "nombre": "Espada y «HECHO EN MÉXICO»",
+      "colorId": "#808000",
+      "vistas": [
+        "lado-derecho"
+      ],
+      "acabadosPermitidos": [
+        "regular"
+      ],
+      "colorPorDefecto": "rojo-ferrari",
+      "materialPorDefecto": "hilo-bordado",
+      "acabadoPorDefecto": "regular"
+    }
+  ],
+  "acabados": [
+    {
+      "id": "mate",
+      "nombre": "Mate",
+      "brillo": 0.12,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0,
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.88,
+        "metal": 0,
+        "barniz": 0,
+        "rugosidadBarniz": 0.5,
+        "lustre": 0,
+        "relieve": 1.1
+      }
+    },
+    {
+      "id": "regular",
+      "nombre": "Regular",
+      "brillo": 0.4,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0,
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.4,
+        "metal": 0,
+        "barniz": 0,
+        "rugosidadBarniz": 0.4,
+        "lustre": 0,
+        "relieve": 1
+      }
+    },
+    {
+      "id": "satinado",
+      "nombre": "Satinado",
+      "brillo": 0.55,
+      "contrasteSombra": 0,
+      "tinteBrillo": 0.2,
+      "gradiente": 0.1,
+      "superficie": {
+        "rugosidad": 0.38,
+        "metal": 0.12,
+        "barniz": 0.25,
+        "rugosidadBarniz": 0.42,
+        "lustre": 0.6,
+        "relieve": 0.55
+      }
+    },
+    {
+      "id": "brillante",
+      "nombre": "Brillante",
+      "brillo": 1,
+      "contrasteSombra": 0.4,
+      "tinteBrillo": 0,
+      "gradiente": 0,
+      "superficie": {
+        "rugosidad": 0.34,
+        "metal": 0,
+        "barniz": 1,
+        "rugosidadBarniz": 0.06,
+        "lustre": 0,
+        "relieve": 0.35
+      }
+    },
+    {
+      "id": "metalico",
+      "nombre": "Metálico",
+      "brillo": 0.8,
+      "contrasteSombra": 0.15,
+      "tinteBrillo": 0.85,
+      "gradiente": 0.3,
+      "superficie": {
+        "rugosidad": 0.33,
+        "metal": 0.92,
+        "barniz": 0.35,
+        "rugosidadBarniz": 0.18,
+        "lustre": 0,
+        "relieve": 0.7
+      }
+    }
+  ],
+  "areasLogo": [],
+  "modelo3d": {
+    "glb": "3d/protector.glb",
+    "ventana": [
+      -7.4,
+      7.4,
+      -0.4,
+      14.8
+    ],
+    "pielFrente": "3d/piel-frente.webp",
+    "pielAtras": "3d/piel-atras.webp",
+    "ventanaLados": [
+      -6.3,
+      6.3,
+      -0.4,
+      14.8
+    ],
+    "pielDerecha": "3d/piel-derecha.webp",
+    "pielIzquierda": "3d/piel-izquierda.webp",
+    "grano": "../agujeta/3d/grano.webp",
+    "trenza": "../agujeta/3d/trenza.webp",
+    "encuadre": {
+      "centro": [
+        0,
+        7.2
+      ],
+      "alto": 14.9,
+      "ancho": 14.5
+    },
+    "piezas": {
+      "z01": {
+        "zona": "frente-derecho",
+        "tipo": "piel"
+      },
+      "z02": {
+        "zona": "frente-izquierdo",
+        "tipo": "piel"
+      },
+      "z03": {
+        "zona": "ribete",
+        "tipo": "vivo"
+      },
+      "z04": {
+        "zona": "lenguetas",
+        "tipo": "piel"
+      },
+      "z05": {
+        "zona": "correas",
+        "tipo": "tela",
+        "textura": "3d/correa.webp",
+        "escalaTextura": 2
+      },
+      "z06": {
+        "zona": "resorte",
+        "tipo": "tela",
+        "textura": "3d/resorte.webp",
+        "escalaTextura": 2
+      },
+      "z07": {
+        "zona": "tiras",
+        "tipo": "piel"
+      },
+      "z08": {
+        "zona": "agujetas",
+        "tipo": "agujeta"
+      },
+      "z09": {
+        "zona": "forro",
+        "tipo": "vivo"
+      },
+      "ovalo": {
+        "tipo": "hule",
+        "textura": "../agujeta/3d/ovalo.webp"
+      },
+      "hebillas": {
+        "tipo": "herraje",
+        "color": "#17171A"
+      },
+      "puntas": {
+        "tipo": "herraje",
+        "color": "#5A5A60"
+      },
+      "orificios": {
+        "tipo": "orificio",
+        "color": "#070707"
+      },
+      "hilo-frente-derecho": {
+        "zona": "frente-derecho",
+        "tipo": "hilo"
+      },
+      "hilo-frente-izquierdo": {
+        "zona": "frente-izquierdo",
+        "tipo": "hilo"
+      },
+      "hilo-ribete": {
+        "zona": "ribete",
+        "tipo": "hilo"
+      },
+      "hilo-lenguetas": {
+        "zona": "lenguetas",
+        "tipo": "hilo"
+      },
+      "hilo-resorte": {
+        "zona": "resorte",
+        "tipo": "hilo"
+      },
+      "hilo-tiras": {
+        "zona": "tiras",
+        "tipo": "hilo"
+      },
+      "hilo-forro": {
+        "zona": "forro",
+        "tipo": "hilo"
+      }
+    },
+    "logos": {
+      "ovalo": {
+        "nombre": "Óvalo Cruzada",
+        "capas": [
+          {
+            "textura": "../agujeta/3d/logo-ovalo.webp"
+          }
+        ],
+        "relieve": "../agujeta/3d/logo-ovalo-relieve.webp",
+        "puntadas": "../agujeta/3d/logo-ovalo-puntadas.webp",
+        "centro": [
+          0.0,
+          11.42,
+          5.736
+        ],
+        "eje": [
+          0.0,
+          -0.025,
+          1.0
+        ],
+        "medida": [
+          4.55,
+          2.19
+        ],
+        "aplicacion": "hule",
+        "escala": [
+          0.3,
+          1.3
+        ],
+        "malla": "ovalo"
+      },
+      "espada": {
+        "nombre": "Espada «Hecho en México»",
+        "capas": [
+          {
+            "textura": "../agujeta/3d/logo-espada.webp",
+            "zona": "espada"
+          }
+        ],
+        "relieve": "../agujeta/3d/logo-espada-relieve.webp",
+        "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
+        "centro": [
+          -6.619,
+          11.2,
+          1.397
+        ],
+        "eje": [
+          -0.959,
+          0.071,
+          0.275
+        ],
+        "medida": [
+          1.039,
+          4.599
+        ],
+        "aplicacion": "impreso",
+        "escala": [
+          0.35,
+          1.5
+        ]
+      }
+    },
+    "aplicaciones": [
+      {
+        "id": "impreso",
+        "nombre": "Impreso",
+        "detalle": "Tinta sobre la piel",
+        "insumo": "Tinta",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.46,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0,
+          "relieve": 0.8
+        }
+      },
+      {
+        "id": "vinil",
+        "nombre": "Vinil",
+        "detalle": "Película lisa y brillante",
+        "insumo": "Vinil",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.35,
+          "metal": 0,
+          "barniz": 0.9,
+          "rugosidadBarniz": 0.08,
+          "lustre": 0,
+          "relieve": 0.15
+        }
+      },
+      {
+        "id": "foil",
+        "nombre": "Metálico",
+        "detalle": "Estampado con brillo de metal",
+        "insumo": "Lámina",
+        "tecnica": "plano",
+        "superficie": {
+          "rugosidad": 0.24,
+          "metal": 1,
+          "barniz": 0,
+          "rugosidadBarniz": 0.2,
+          "lustre": 0,
+          "relieve": 0.35
+        }
+      },
+      {
+        "id": "bordado",
+        "nombre": "Bordado",
+        "detalle": "Hilo cosido sobre la piel",
+        "insumo": "Hilo",
+        "tecnica": "bordado",
+        "materialId": "hilo-bordado",
+        "superficie": {
+          "rugosidad": 0.55,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0.7,
+          "relieve": 0
+        }
+      },
+      {
+        "id": "hule",
+        "nombre": "Hule 3D",
+        "detalle": "Pieza de goma con volumen",
+        "insumo": "Hule",
+        "tecnica": "hule",
+        "superficie": {
+          "rugosidad": 0.42,
+          "metal": 0,
+          "barniz": 0.15,
+          "rugosidadBarniz": 0.3,
+          "lustre": 0,
+          "relieve": 0
+        }
+      },
+      {
+        "id": "grabado",
+        "nombre": "Grabado",
+        "detalle": "Marcado en la piel, sin color",
+        "tecnica": "grabado",
+        "superficie": {
+          "rugosidad": 0.46,
+          "metal": 0,
+          "barniz": 0,
+          "rugosidadBarniz": 0.4,
+          "lustre": 0,
+          "relieve": 1
+        }
+      }
+    ],
+    "propios": {
+      "aplicacion": "impreso",
+      "tamano": 1.9,
+      "largo": 5,
+      "escala": [
+        0.35,
+        2.5
+      ],
+      "maximo": 8
+    },
+    "vistas": [
+      {
+        "id": "frente",
+        "nombre": "Frente",
+        "guante": "unico",
+        "giro": 0,
+        "inclinacion": 0
+      },
+      {
+        "id": "lado-derecho",
+        "nombre": "Derecha",
+        "guante": "unico",
+        "giro": 90,
+        "inclinacion": 0
+      },
+      {
+        "id": "lado-izquierdo",
+        "nombre": "Izquierda",
+        "guante": "unico",
+        "giro": -90,
+        "inclinacion": 0
+      },
+      {
+        "id": "atras",
+        "nombre": "Atrás",
+        "guante": "unico",
+        "giro": 180,
+        "inclinacion": 0
+      },
+      {
+        "id": "tres-cuartos",
+        "nombre": "3/4",
+        "guante": "unico",
+        "giro": 35,
+        "inclinacion": 12
+      }
+    ],
+    "ficha": {
+      "vistas": [
+        "frente",
+        "lado-derecho",
+        "lado-izquierdo",
+        "atras"
+      ]
+    }
+  }
+}

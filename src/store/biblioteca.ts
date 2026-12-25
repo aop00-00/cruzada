@@ -28,10 +28,15 @@ export interface ResumenImportacion {
 
 interface Origen {
   almacen: Almacen;
-  molde: Molde;
+  /** Lo que se puede diseñar. El primero es con el que se empieza. */
+  moldes: Molde[];
+  /** ¿Este equipo puede enseñarlo? Sin WebGL, hay productos que no. */
+  seVe?(moldeId: string): boolean;
   catalogo: Catalogo;
   /** Saca la foto de un diseño (data: URL). Null si ahora no se puede. */
   retratar(d: Diseno): Promise<string | null>;
+  /** ¿Es del producto que está cargado? De los demás no se puede sacar foto ahora. */
+  aLaMano?(d: Diseno): boolean;
   /** El equipo no dejó guardar. */
   alFallar(e: unknown): void;
   espera?: number;
@@ -39,6 +44,8 @@ interface Origen {
 
 export type Biblioteca = ReturnType<typeof crearBiblioteca>;
 
+/** Veces que se intenta la foto de un diseño antes de dejarlo sin ella hasta la próxima vez que se abra la app. */
+const INTENTOS = 3;
 /** Se sube cuando el guante cambia de aspecto aunque el diseño sea el mismo, para volver a tomar las miniaturas. 2: el óvalo con su proporción oficial. */
 const ASPECTO = 2;
 const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.editado && m.aspecto === ASPECTO;
@@ -46,7 +53,8 @@ const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.ed
 const porFecha = (a: Diseno, b: Diseno) => b.editado.localeCompare(a.editado);
 
 /** Los diseños guardados en el equipo y el que está abierto (`useDiseno`), que se guarda solo. */
-export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, espera }: Origen) {
+export function crearBiblioteca({ almacen, moldes, seVe = () => true, catalogo, retratar, aLaMano = () => true, alFallar, espera }: Origen) {
+  const moldeDe = (d: { moldeId: string }) => moldes.find((m) => m.id === d.moldeId);
   const estado: StoreApi<EstadoBiblioteca> = createStore<EstadoBiblioteca>(() => ({ disenos: [], miniaturas: {}, guardado: 'guardado', ilegibles: 0 }));
   const { getState: leer, setState: poner } = estado;
   const abierto = () => useDiseno.getState().diseno;
@@ -101,15 +109,23 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     if (d && de[d.id] && decidido(de[d.id]) !== decidido(antes.de[d.id]) && !buscar(d.id)) auto.cambio(d);
   });
 
-  /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. */
-  const enOrden = (lista: Diseno[]) => lista.map((d) => completarConMolde(d, molde, catalogo)).sort(porFecha);
+  /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. Los de un producto que aquí no está cuentan como ilegibles: no se tocan. */
+  const ponerLeidos = ({ disenos, ilegibles }: { disenos: Diseno[]; ilegibles: number }) => {
+    const suyos = disenos.flatMap((d) => { const m = moldeDe(d); return m ? completarConMolde(d, m, catalogo) : []; }).sort(porFecha), sinMolde = disenos.length - suyos.length;
+    poner({ disenos: suyos, ilegibles: ilegibles + sinMolde });
+    return ilegibles + sinMolde;
+  };
 
-  const nuevo = () => cargar(crearDiseno(molde, catalogo, nombreLibre(nombres(), (n) => `Diseño ${n}`)));
+  /** Sin decir de qué, es del mismo producto que el último diseño. */
+  const nuevo = (moldeId?: string) => {
+    const que = moldes.filter((m) => seVe(m.id)), de = moldeId ?? leer().disenos.find((d) => seVe(d.moldeId))?.moldeId;
+    cargar(crearDiseno(que.find((m) => m.id === de) ?? que[0] ?? moldes[0]!, catalogo, nombreLibre(nombres(), (n) => `Diseño ${n}`)));
+  };
 
   async function abrir(id: string): Promise<boolean> {
     await auto.vaciar();
     const d = buscar(id);
-    if (!d) return false;
+    if (!d || !seVe(d.moldeId)) return false;
     if (abierto()?.id !== id) cargar(d);
     await almacen.guardarUltimo(id).catch(() => undefined);
     return true;
@@ -120,10 +136,10 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   /** Se pone al día con lo que hizo otra ventana. Lo que aquí falte por guardar va primero: es lo último que se hizo. */
   async function refrescar(): Promise<void> {
     if ((atrasada = auto.hayPendiente)) return;
-    const antes = escrituras, { disenos, ilegibles } = await almacen.leerDisenos();
+    const antes = escrituras, leido = await almacen.leerDisenos();
     if ((atrasada = auto.hayPendiente)) return;
     if (escrituras !== antes) return refrescar(); // lo leído ya es viejo
-    poner({ disenos: enOrden(disenos), ilegibles });
+    ponerLeidos(leido);
     const d = abierto(), otro = d && buscar(d.id);
     // Distinta, no más nueva: allá pudieron deshacer. Si allá lo eliminaron, aquí sigue a la vista y sólo vuelve si se cambia.
     if (otro && otro.editado !== d.editado) cargar(otro);
@@ -131,6 +147,10 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   const dejarDeAtender = almacen.alCambiarAfuera(() => void refrescar().catch(() => undefined));
 
   let retratando: Promise<void> | null = null;
+  /** Fotos que no salieron, por diseño y versión. */
+  const fallidas = new Map<string, number>();
+  const clave = (d: Diseno) => `${d.id} ${d.editado}`;
+  const sinFoto = () => leer().disenos.filter((d) => !alCorriente(leer().miniaturas[d.id], d) && (fallidas.get(clave(d)) ?? 0) < INTENTOS && seVe(d.moldeId));
 
   return {
     estado,
@@ -142,8 +162,9 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     /** Lee lo guardado y abre el último diseño, o uno nuevo. Dice con qué se empieza: el diseño, la lista o, si no hay nada, la bienvenida. */
     async iniciar(): Promise<'editor' | 'disenos' | 'bienvenida'> {
       try {
-        const [{ disenos, ilegibles }, miniaturas, ultimo] = await Promise.all([almacen.leerDisenos(), almacen.leerMiniaturas(), almacen.leerUltimo()]);
-        poner({ disenos: enOrden(disenos), miniaturas, ilegibles });
+        const [leido, miniaturas, ultimo] = await Promise.all([almacen.leerDisenos(), almacen.leerMiniaturas(), almacen.leerUltimo()]), { disenos } = leido;
+        const ilegibles = ponerLeidos(leido);
+        poner({ miniaturas });
         // Los ilegibles pueden usar archivos que aquí no se ven.
         if (!ilegibles) {
           almacen.limpiarArchivos(archivosDe(disenos)).catch(() => undefined);
@@ -218,8 +239,9 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
       for (const [id, a] of r.archivos) ids.set(id, await almacen.guardarArchivo(a));
       let repetidos = 0;
       for (const d of r.disenos) {
-        if (d.moldeId !== molde.id) {
-          errores.push(`«${d.nombre}» es de un modelo de guante que esta app no tiene.`);
+        const molde = moldeDe(d);
+        if (!molde) {
+          errores.push(`«${d.nombre}» es de un producto que esta app no tiene.`);
           continue;
         }
         // La misma versión puede estar con otro id: entró de este mismo respaldo cuando el original ya había cambiado.
@@ -244,13 +266,20 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     retratos(): Promise<void> {
       return (retratando ??= (async () => {
         for (;;) {
-          const d = leer().disenos.find((x) => !alCorriente(leer().miniaturas[x.id], x)), imagen = d && (await retratar(d));
-          if (!d || !imagen) return;
+          const d = sinFoto().find(aLaMano), imagen = d && (await retratar(d).catch(() => null));
+          if (!d) return;
+          if (!imagen) { // la próxima puede que sí
+            if (aLaMano(d)) fallidas.set(clave(d), (fallidas.get(clave(d)) ?? 0) + 1); // si no, es que abrieron otro producto
+            return;
+          }
           // Pudieron eliminarlo mientras se le tomaba la foto. Sin espacio, la foto se queda sólo en memoria.
           if (buscar(d.id)) await ponerMiniatura(d, imagen).catch(() => undefined);
         }
       })().catch(() => undefined).finally(() => { retratando = null; }));
     },
+
+    /** Otro producto, que no es el que está cargado, al que le faltan fotos. */
+    porRetratar: (): string | null => sinFoto().find((d) => !aLaMano(d))?.moldeId ?? null,
 
     liberar() {
       dejarDeOir();

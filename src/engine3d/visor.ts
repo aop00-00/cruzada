@@ -1,28 +1,24 @@
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, DirectionalLight, Group, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping,
+  AmbientLight, Box3, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, DirectionalLight, Group, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, NeutralToneMapping,
   NoColorSpace, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Intersection, type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { anguloEntre, ejeEstable, normalizarGiro, suave, unitario } from './colocacion';
+import { anguloEntre, dot, ejeEstable, normalizarGiro, resta, suave, suma, unitario } from './colocacion';
 import { crearEstudio } from './estudio';
 import { Logos, type DatosLogo, type PielUnida } from './logos';
 import { MapaDeZonas, type Camara3D } from './mapa';
 import type { Plano } from './plano';
 import { aplicarSuperficie, crearMaterial, type MaterialPieza, type TexturasPiel } from './materiales';
 import type { Golpe } from './superficie';
-import type { EstilosLogos3D, EstilosZonas3D, Modelo3D, Pieza3D, PoseLogo, Vec3, Vista3D } from './tipos';
+import type { EstilosLogos3D, EstilosZonas3D, Lado, Modelo3D, Pieza3D, PoseLogo, Vec3, Vista3D } from './tipos';
 
 const RAD = Math.PI / 180;
 const FOV = 16;
-/** Centro del cuerpo del guante y tamaño que debe caber en pantalla (unidades del modelo). */
-const CENTRO_Y = 7.25;
-const ALTO = 15.7;
-const ANCHO = 8.9;
+/** Las medidas del guante, para los modelos que no traen `encuadre`: centro del cuerpo y tamaño que debe caber en pantalla (unidades). */
+const GUANTE = { x: 0.55, y: 7.25, alto: 15.7, ancho: 8.9 }; // el eje de giro va al centro de la silueta, no al del puño
 /** Separación entre centros en la vista de par, igual que en la referencia. */
 const SEPARACION = 7.9;
-/** El eje de giro va al centro de la silueta, no al del puño. */
-const EJE_X = 0.55;
 /** Grados que se le perdonan a una vista: más que esto ya enseña otro lado. */
 const CERCA = 12;
 /** Con más acercamiento que éste ya no se ve completo. */
@@ -39,7 +35,7 @@ interface PiezaViva extends MaterialPieza {
  * Qué fotografiar: un lado del guante, completo, o un logo de frente, en el guante que se diga o en el que mejor se ve. `alto` en px. `suelto`: sólo el guante, sin su sombra en el piso, y además
  * dónde quedó cada cosa. `aire`: con espacio alrededor, para que la sombra salga completa.
  */
-export type Toma = { vista: Vista3D; alto: number; suelto?: boolean; aire?: boolean } | { logo: string; alto: number; guante?: 'derecho' | 'izquierdo' };
+export type Toma = { vista: Vista3D; alto: number; suelto?: boolean; aire?: boolean } | { logo: string; alto: number; guante?: Lado };
 export interface Retrato {
   lienzo: HTMLCanvasElement;
   plano: Plano | null;
@@ -64,9 +60,9 @@ interface Tomado {
 }
 
 /**
- * Visor del par de guantes. Dibuja sólo cuando algo cambia (no gasta batería en reposo).
+ * Visor de un producto: el par de guantes, o una sola pieza (careta, protector). Dibuja sólo cuando algo cambia (no gasta batería en reposo).
  * El guante izquierdo es el espejo del derecho; en reposo muestra el dorso y el derecho la palma,
- * tal como la referencia de Cruzada.
+ * tal como la referencia de Cruzada. Una sola pieza ocupa el lugar del guante derecho y se ve por todos lados: no hay espejo.
  */
 export class Visor3D {
   private renderer: WebGLRenderer;
@@ -74,6 +70,11 @@ export class Visor3D {
   private camara = new PerspectiveCamera(FOV, 1, 10, 200);
   private izq = new Group();
   private der = new Group();
+  /** Es una sola pieza, no un par. */
+  readonly unico: boolean;
+  private medidas: typeof GUANTE;
+  /** De abajo a arriba, con todas sus piezas. */
+  private alto = 1;
   private piezas = new Map<string, PiezaViva>();
   /** Por dónde van el hilo de las costuras y los orificios: ahí no se imprime ni se borda. */
   private costuras: Vec3[] = [];
@@ -105,7 +106,11 @@ export class Visor3D {
   /** Dónde está cada zona en la pantalla y cuál es su orilla. */
   readonly mapa: MapaDeZonas;
 
-  constructor(readonly canvas: HTMLCanvasElement, private modelo: Modelo3D, private urlBase: string) {
+  constructor(readonly canvas: HTMLCanvasElement, readonly modelo: Modelo3D, private urlBase: string) {
+    const { encuadre: e } = modelo;
+    this.unico = modelo.vistas[0]?.guante === 'unico';
+    this.medidas = e ? { x: e.centro[0], y: e.centro[1], alto: e.alto, ancho: e.ancho } : GUANTE;
+    if (this.unico) this.estado.foco = 1;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping; // conserva el tono de los colores del catálogo
     this.renderer.toneMappingExposure = 0.86;
@@ -113,7 +118,7 @@ export class Visor3D {
     canvas.addEventListener('webglcontextrestored', this.alRecuperar);
     const v = this;
     this.mapa = new MapaDeZonas({
-      renderer: this.renderer, escena: this.escena, camara: this.camara, piezas: this.piezas, izq: this.izq, der: this.der,
+      renderer: this.renderer, escena: this.escena, camara: this.camara, piezas: this.piezas, izq: this.izq, der: this.der, unico: this.unico,
       get logos() { return v.logos; },
       get tam() { return v.tam; },
       get estado() { return v.estado; },
@@ -154,7 +159,9 @@ export class Visor3D {
       ...Object.values(this.modelo.piezas).flatMap((p) => (p.textura ? [p.textura] : [])),
       ...Object.values(this.modelo.logos).flatMap((l) => l.capas.map((c) => c.textura)),
     ])];
-    const [glb, frente, atras, grano, trenza, ...extra] = await Promise.all([
+    const { pielDerecha, pielIzquierda, ventanaLados } = this.modelo;
+    const [lados, glb, frente, atras, grano, trenza, ...extra] = await Promise.all([
+      pielDerecha && pielIzquierda && ventanaLados ? Promise.all([tex(pielDerecha), tex(pielIzquierda)]).then(([derecha, izquierda]) => ({ derecha, izquierda, ventana: ventanaLados })) : undefined,
       gltf.loadAsync(url(this.modelo.glb)),
       tex(this.modelo.pielFrente),
       tex(this.modelo.pielAtras),
@@ -164,12 +171,15 @@ export class Visor3D {
     ]);
     if (!this.vivo) return;
     const deTextura = new Map(nombres.map((n, i) => [n, extra[i]!]));
-    const piel: TexturasPiel = { frente: frente!, atras: atras!, grano: grano!, trenza: trenza!, ventana: this.modelo.ventana };
+    const piel: TexturasPiel = { frente: frente!, atras: atras!, grano: grano!, trenza: trenza!, ventana: this.modelo.ventana, ...(lados && { lados }) };
 
     const raiz = glb.scene;
     raiz.updateMatrixWorld(true);
+    const caja = new Box3().setFromObject(raiz);
+    this.alto = Math.max(0.1, caja.max.y - caja.min.y);
     const mallas: Mesh[] = [];
     raiz.traverse((o) => { if (o instanceof Mesh) mallas.push(o); });
+    if (this.unico) this.medidas = queQuepa(this.medidas, mallas);
     const mallasDeLogo = new Map<string, { geo: BufferGeometry; mallas: Mesh[] } | null>(Object.values(this.modelo.logos).flatMap((l) => (l.malla ? [[l.malla, null] as const] : [])));
     const pielMallas: Mesh[] = [];
     for (const m of mallas) {
@@ -182,11 +192,11 @@ export class Visor3D {
       geo.setAttribute('aAO', ao ?? new BufferAttribute(new Uint8Array(geo.getAttribute('position').count * 4).fill(245), 4, true));
       geo.deleteAttribute('color');
       const matriz = conVolumen ? new Matrix4() : m.matrixWorld.clone();
-      const mat = crearMaterial(def.tipo, matriz, piel, def.textura ? deTextura.get(def.textura) : undefined);
+      const mat = crearMaterial(def.tipo, matriz, piel, def.textura ? deTextura.get(def.textura) : undefined, def.escalaTextura);
       const viva: PiezaViva = { ...mat, def, mallas: [] };
       if (def.tipo === 'piel') pielMallas.push(m);
       if (def.tipo === 'hilo' || def.tipo === 'orificio') this.costuras.push(...ralos(geo, matriz));
-      for (const grupo of [this.izq, this.der]) {
+      for (const grupo of this.grupos) {
         // El izquierdo es espejo: el óvalo se voltea para que se lea derecho.
         const copia = new Mesh(grupo === this.izq && def.tipo === 'hule' ? conUvVolteada(geo) : geo, mat.material);
         copia.applyMatrix4(matriz);
@@ -198,13 +208,13 @@ export class Visor3D {
       this.piezas.set(nombre, viva);
     }
     // El contenido se desplaza para girar sobre el centro de la silueta.
-    for (const grupo of [this.izq, this.der]) for (const h of grupo.children) h.position.x -= EJE_X;
+    for (const grupo of this.grupos) for (const h of grupo.children) h.position.x -= this.medidas.x;
     const vacia = new DataTexture(new Uint8Array(4), 1, 1);
     vacia.needsUpdate = true;
     this.texturas.push(vacia);
     this.logos = new Logos(
       this.modelo, unirPiel(pielMallas, (n) => this.modelo.piezas[nombrePieza(n, this.modelo.piezas)!]!.zona ?? ''), piel, deTextura, vacia,
-      mallasDeLogo as Map<string, { geo: BufferGeometry; mallas: Mesh[] }>, [this.izq, this.der], (r) => tex(r), () => this.pedir(), EJE_X, aniso,
+      mallasDeLogo as Map<string, { geo: BufferGeometry; mallas: Mesh[] }>, this.grupos, (r) => tex(r), () => this.pedir(), this.medidas.x, aniso,
     );
     this.logos.marcar(this.seleccionado);
     this.izq.scale.x = -1;
@@ -214,7 +224,7 @@ export class Visor3D {
     const clave = new DirectionalLight(0xfffaf2, 1.0);
     clave.position.set(-9, 13, 14);
     this.escena.add(clave, new AmbientLight(0xffffff, 0.06));
-    for (const g of [this.izq, this.der]) sombraDePiso(g);
+    for (const g of this.grupos) sombraDePiso(g, this.medidas.x, this.unico ? this.medidas.ancho * 1.02 : 9.5, this.unico ? this.medidas.ancho * 0.92 : 7.5);
     for (const [, p] of this.piezas) if (!p.def.zona) aplicarSuperficie(p, p.def.tipo, p.def.tipo === 'hule' ? '#FFFFFF' : (p.def.color ?? '#222222'), null);
     this.pedir();
     setTimeout(() => void this.logos?.prepararToque(), 400);
@@ -256,12 +266,15 @@ export class Visor3D {
     this.pedir();
   }
 
+  /** Los grupos que se dibujan: los dos guantes, o la única pieza. */
+  private get grupos() { return this.unico ? [this.der] : [this.izq, this.der]; }
+
   /** Hacia dónde mira el guante, en grados. */
   get giro() { return this.estado.giro; }
 
   /** Qué tan grande se vería el guante, sin acercar, en un lienzo de estas medidas (px por unidad). Para estirar la imagen antes de cambiarlo. */
   escalaEn(w: number, h: number): number {
-    return Math.min(h / ALTO, w / this.anchoVisible());
+    return Math.min(h / this.medidas.alto, w / this.anchoVisible());
   }
 
   /**
@@ -357,12 +370,12 @@ export class Visor3D {
 
   /** Unidades del guante que caben de alto en la pantalla. */
   private altoVisible(): number {
-    return Math.max(ALTO, this.anchoVisible() / (this.tam.w / this.tam.h)) / this.estado.zoom;
+    return Math.max(this.medidas.alto, this.anchoVisible() / (this.tam.w / this.tam.h)) / this.estado.zoom;
   }
 
   /** Lo que debe caber de ancho: un guante, o los dos. */
   private anchoVisible(): number {
-    return ANCHO + (1 - Math.min(1, Math.abs(this.estado.foco))) * SEPARACION;
+    return this.medidas.ancho + (1 - Math.min(1, Math.abs(this.estado.foco))) * SEPARACION;
   }
 
   /**
@@ -457,7 +470,7 @@ export class Visor3D {
     return null;
   }
 
-  /** Coloca el logo en el mejor espacio libre de lo que se está viendo, lo más al centro posible. */
+  /** Coloca el logo en el mejor espacio libre de lo que se está viendo, lo más al centro posible. Null si de ese lado no hay. */
   traerLogo(id: string): PoseLogo | null {
     const pose = this.logos?.pose(id), nueva = pose && this.buscarLugar(this.logos!.def(id)!, pose, id);
     if (!nueva) return null;
@@ -466,23 +479,23 @@ export class Visor3D {
     return this.logos!.pose(id);
   }
 
-  /** Dónde poner un logo que todavía no existe: un espacio libre de lo que se está viendo. Dice también sobre qué zona queda. */
-  lugarNuevo(medida: [number, number], escala: [number, number]): { pose: PoseLogo; zona: string | null } | null {
+  /** Dónde poner un logo que todavía no existe: un espacio libre de lo que se está viendo. Dice también sobre qué zona queda. Null si de ese lado no hay; `aunqueSea`: el menos malo. */
+  lugarNuevo(medida: [number, number], escala: [number, number], aunqueSea = false): { pose: PoseLogo; zona: string | null } | null {
     if (!this.logos) return null;
     const def: DatosLogo = { medida, escala, base: null, zona: null };
-    const pose = this.buscarLugar(def, { centro: [0, 0, 0], eje: [0, 0, -1], escala: 1, giro: 0 }, null);
+    const pose = this.buscarLugar(def, { centro: [0, 0, 0], eje: [0, 0, -1], escala: 1, giro: 0 }, null, aunqueSea);
     return pose && { pose, zona: this.logos.zonaEn(pose.centro, pose.eje) };
   }
 
-  private buscarLugar(def: DatosLogo, pose: PoseLogo, id: string | null, alOtro = false): PoseLogo | null {
+  private buscarLugar(def: DatosLogo, pose: PoseLogo, id: string | null, aunqueSea = false, alOtro = false): PoseLogo | null {
     if (this.meta) this.estado = { ...this.meta }; // a media animación: se coloca en la vista a la que iba
     this.meta = null;
     this.acomodar();
-    const logos = this.logos!, otros = logos.ids.filter((o) => o !== id);
+    const logos = this.logos!, otros = logos.ids.filter((o) => o !== id), libreDePiezas = this.unico ? this.mapa.despejada() : null;
     const px = this.pxPorUnidad(), { foco } = this.estado;
     /** Orillas en pantalla de lo que se alcanza a ver de un guante. */
     const aLaVista = (g: Group) => {
-      const { x } = this.aPantalla(g, [EJE_X, CENTRO_Y, 0]), medio = 3 * px;
+      const { x } = this.aPantalla(g, [this.medidas.x, this.medidas.y, 0]), medio = (this.unico ? this.medidas.ancho / 3 : 3) * px;
       return [Math.max(0, x - medio), Math.min(this.tam.w, x + medio)] as const;
     };
     const cuanto = (g: Group) => { const [a, b] = aLaVista(g); return Math.max(0, b - a); };
@@ -501,6 +514,7 @@ export class Visor3D {
     /** Qué tan malo es que el logo llegue a ese punto. `orilla`: es de los de afuera, que ya llevan el aire. `lado`: hacia dónde queda de su centro. */
     const costo = (x: number, y: number, orilla: boolean, lado: number, centro: Golpe, zona: string | null) => {
       if (!this.enPantalla(x, y)) return CORTADO;
+      if (libreDePiezas && !libreDePiezas(x, y)) return CORTADO; // un ribete, una correa o las agujetas le pasan por encima
       const g = this.golpeEn(grupo, x, y);
       // Las agujetas y el vivo tapan además un poco de la piel que está junto a la abertura.
       if (!g ? this.dentro(grupo, x, y) : orilla && lado && abierto(x + lado * 0.25 * px, y)) return CORTADO;
@@ -508,6 +522,7 @@ export class Visor3D {
       const vecino = Math.min(9, ...otros.map((o) => logos.distanciaACaja(o, g.punto, g.normal)));
       if (vecino < 0.1) return vecino < (orilla ? -AIRE : 0) ? CORTADO : 4; // encimado, o sólo apretado
       if (!mismaCara(g.punto, centro.punto, centro.normal)) return 4; // cruza el pliegue del pulgar
+      if (this.unico && escalon(g, centro)) return CORTADO;
       return logos.zonaDe(g.tri) !== zona ? OTRA_ZONA : g.frente < 0.45 ? 1.5 : 0;
     };
     const verlos = (ps: Vec3[]) => ps.map((p) => ({ p, ...this.aPantalla(grupo, p) }));
@@ -528,7 +543,7 @@ export class Visor3D {
     const mejorDe = (lugares: [number, number][], opciones: ReturnType<typeof tallas>, mejor: Lugar | null = null) => {
       for (const [x, y] of lugares) {
         const g = this.enPantalla(x, y) ? this.golpeEn(grupo, x, y) : null;
-        if (!g || g.frente < 0.6) continue;
+        if (!g || g.frente < 0.6 || (libreDePiezas && !libreDePiezas(x, y))) continue;
         const lejos = Math.hypot(x - c.x, y - c.y) / px;
         const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + lejos * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
         const libre = Math.min(...alcances(hilos, x, y, g)), debajo = alcances(ajenos, x, y, g); // sin tapar el hilo de una costura ni un orificio
@@ -563,28 +578,38 @@ export class Visor3D {
       const { x, y }: Lugar = mejor;
       mejor = mejorDe([[x + paso, y], [x - paso, y], [x, y + paso], [x, y - paso]], finas, mejor);
     }
+    if (mejor && this.unico && !aunqueSea) { // de este lado casi no hay piel: mejor no ponerlo que dejarlo montado en correas y agujetas
+      const { x, y, k, g } = mejor, puntos = finas.find((t) => t.k === k)!.puntos;
+      const mal = puntos.filter(([ox, oy]) => {
+        const X = ox * w * k, Y = oy * h * k, px = x + X * cos - Y * sen, py = y + X * sen + Y * cos, q = this.golpeEn(grupo, px, py);
+        return !q || !libreDePiezas!(px, py) || escalon(q, g);
+      });
+      if (mal.length > puntos.length * 0.12) return null;
+    }
     if (mejor) {
       // Si por eso no queda peor, alineado con los logos de la marca, que van sobre el eje de la mano.
       const { y, k, costo: suma }: Lugar = mejor;
       let x = mejor.x, g: Golpe | null = mejor.g;
       for (let i = 0; g && i < 3; i++) {
-        x = this.aPantalla(grupo, [0, g.punto[1], g.punto[2]]).x;
+        const deLado = this.unico && Math.abs(g.normal[0]) > Math.abs(g.normal[2]);
+        x = this.aPantalla(grupo, deLado ? [g.punto[0], g.punto[1], 0] : [0, g.punto[1], g.punto[2]]).x;
         g = this.golpeEn(grupo, x, y);
       }
       const recto = mejorDe([[x, y]], finas.filter((t) => t.k >= k));
       if (recto && recto.costo < suma + 0.6) mejor = recto;
       return this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
     }
-    return alOtro || Math.abs(foco) > 0.5 ? null : this.buscarLugar(def, pose, id, true); // muy cerca del par puede verse sólo el otro
+    return alOtro || Math.abs(foco) > 0.5 ? null : this.buscarLugar(def, pose, id, aunqueSea, true); // muy cerca del par puede verse sólo el otro
   }
 
   /** Gira el guante hasta que el logo quede de frente. Devuelve la vista a la que fue, o null si ya se veía. */
   enfocarLogo(id: string, ms = 650): string | null {
     const pose = this.logos?.pose(id);
     if (!pose || this.logoALaVista(id)) return null;
-    const { guante, giro: g, alto } = haciaElLogo(pose.eje), recto = Math.abs(g) < 30;
-    this.animarA({ giro: recto ? 0 : g, inclinacion: Math.abs(alto) < 30 ? 0 : Math.max(-35, Math.min(75, alto)), zoom: 1, mx: 0, my: 0, foco: guante === 'derecho' ? 1 : -1, sep: 13 }, ms);
-    return this.modelo.vistas.find((v) => v.guante === guante)?.id ?? null;
+    const { guante, giro: g, alto } = this.haciaElLogo(pose.eje), aparte = (v: Vista3D) => Math.abs(normalizarGiro(g - v.giro));
+    const cual = this.unico ? [...this.modelo.vistas].sort((a, b) => aparte(a) - aparte(b))[0]! : this.modelo.vistas.find((v) => v.guante === guante), recto = this.unico ? aparte(cual!) < 24 : Math.abs(g) < 30;
+    this.animarA({ giro: recto ? (this.unico ? cual!.giro : 0) : g, inclinacion: Math.abs(alto) < 30 ? 0 : Math.max(-35, Math.min(75, alto)), zoom: 1, mx: 0, my: 0, foco: focoDe({ guante }), sep: 13 }, ms);
+    return cual?.id ?? null;
   }
 
   /** ¿Se ve el centro del logo desde el ángulo actual? */
@@ -616,7 +641,7 @@ export class Visor3D {
     try {
       if ('vista' in toma) {
         this.estado = { ...estadoDeVista(toma.vista), ...(toma.aire && { zoom: 0.9 }) };
-        this.tam = { w: Math.round((alto * (this.anchoVisible() + (toma.aire ? 2.4 : 0))) / ALTO), h: alto };
+        this.tam = { w: Math.round((alto * (this.anchoVisible() + (toma.aire ? 2.4 : 0))) / this.medidas.alto), h: alto };
       } else {
         this.tam = { w: alto, h: alto };
         this.estado = this.deCerca(toma.logo, toma.guante);
@@ -641,7 +666,7 @@ export class Visor3D {
   }
 
   private conPiso(si: boolean) {
-    for (const g of [this.izq, this.der]) for (const c of g.children) if (c.name === 'sombra') c.visible = si;
+    for (const g of this.grupos) for (const c of g.children) if (c.name === 'sombra') c.visible = si;
   }
 
   /** Dibuja lo que se ve ahora al tamaño de `tam`, por partes del tamaño del lienzo. Si cabe de sobra, se dibuja más grande y se reduce. */
@@ -666,10 +691,19 @@ export class Visor3D {
   }
 
   /** La cámara de frente a un logo, con algo del guante alrededor para que se vea dónde va. */
-  private deCerca(id: string, en?: 'derecho' | 'izquierdo'): Camara3D {
-    const { eje, centro, escala } = this.logos!.pose(id)!, { medida } = this.logos!.def(id)!, { guante, giro, alto } = haciaElLogo(eje, en);
-    const grupo = guante === 'derecho' ? this.der : this.izq, cabe = Math.max(CERCANO, (Math.max(...medida) * escala) / 0.7);
-    this.estado = { giro, inclinacion: Math.max(-35, Math.min(75, alto)), zoom: ALTO / cabe, mx: 0, my: 0, foco: guante === 'derecho' ? 1 : -1, sep: 13 };
+  private deCerca(id: string, en?: Lado): Camara3D {
+    const { eje, centro, escala } = this.logos!.pose(id)!, { medida } = this.logos!.def(id)!, { guante, giro, alto } = this.haciaElLogo(eje, en);
+    const grupo = guante === 'izquierdo' ? this.izq : this.der, cabe = Math.max(CERCANO, (Math.max(...medida) * escala) / 0.7);
+    this.estado = { giro, inclinacion: Math.max(-35, Math.min(75, alto)), zoom: Math.max(this.medidas.alto, this.medidas.ancho) / cabe, mx: 0, my: 0, foco: focoDe({ guante }), sep: 13 };
+    if (this.unico) { // un logo puede quedar muy cerca de la cámara: también se corrige lo que lo agranda
+      const { b } = this.logos!.marco(id)!;
+      for (let i = 0; i < 8; i++) {
+        this.acomodar();
+        const p = this.aPantalla(grupo, centro), q = this.aPantalla(grupo, suma(centro, b)), px = Math.hypot(q.x - p.x, q.y - p.y);
+        this.estado = { ...this.estado, zoom: this.estado.zoom * (this.tam.h / cabe / px) ** 0.7, mx: this.estado.mx + (p.x - this.tam.w / 2) / px, my: this.estado.my + (this.tam.h / 2 - p.y) / px };
+      }
+      return this.estado;
+    }
     for (let i = 0; i < 3; i++) { // de cerca la perspectiva pesa: se apunta, se mide y se corrige
       this.acomodar();
       const p = this.aPantalla(grupo, centro), k = this.altoVisible() / this.tam.h;
@@ -678,20 +712,29 @@ export class Visor3D {
     return this.estado;
   }
 
-  /** Un lado del guante que enseña un logo de frente, para cuando ninguno del molde lo hace. */
-  vistaHacia(id: string, estilos: EstilosLogos3D): (Vista3D & { guante: 'derecho' | 'izquierdo' }) | null {
+  /** Un lado del producto que enseña un logo de frente, para cuando ninguno del molde lo hace. */
+  vistaHacia(id: string, estilos: EstilosLogos3D): (Vista3D & { guante: Lado }) | null {
     const eje = estilos[id]?.pose.eje;
     if (!eje) return null;
-    const { guante, giro, alto } = haciaElLogo(eje);
+    const { guante, giro, alto } = this.haciaElLogo(eje);
     return { id: `hacia-${id}`, nombre: 'Otro lado', guante, giro, inclinacion: Math.max(-35, Math.min(75, alto)) };
   }
 
-  /** Ancho y alto de un logo como parte del largo del guante, y la zona de piel sobre la que va. */
+  /** Ancho y alto de un logo como parte del alto del producto (el largo del guante), y la zona de piel sobre la que va. */
   sobreElGuante(id: string, estilos: EstilosLogos3D): { ancho: number; alto: number; zona: string | null } | null {
     const e = estilos[id], medida = e?.arte?.medida ?? this.modelo.logos[id]?.medida;
     if (!e || !medida || !this.logos) return null;
-    const k = e.pose.escala / this.logos.largo;
+    const k = e.pose.escala / (this.unico ? this.alto : this.logos.largo);
     return { ancho: medida[0] * k, alto: medida[1] * k, zona: this.logos.zonaEn(e.pose.centro, e.pose.eje) };
+  }
+
+  /** Qué guante enseña un logo de frente (o la única pieza) y cuánto hay que girarlo e inclinarlo, en grados. */
+  private haciaElLogo([nx, ny, nz]: Vec3, en?: Lado): { guante: Lado; giro: number; alto: number } {
+    const guante = this.unico ? 'unico' : (en ?? (nz >= 0 ? 'derecho' : 'izquierdo'));
+    return {
+      guante, alto: Math.asin(Math.max(-1, Math.min(1, ny))) / RAD,
+      giro: normalizarGiro(guante === 'izquierdo' ? -Math.atan2(-nx, nz) / RAD - 180 : -Math.atan2(nx, nz) / RAD),
+    };
   }
 
   get triangulos() { return this.renderer.info.render.triangles; }
@@ -709,9 +752,16 @@ export class Visor3D {
     this.mapa.liberar();
     this.tomado = null;
     this.alDibujar = null;
+    for (const g of this.grupos) for (const h of g.children) if (h instanceof Mesh && h.name === 'sombra') {
+      h.geometry.dispose();
+      (h.material as MeshBasicMaterial).map?.dispose();
+      (h.material as MeshBasicMaterial).dispose();
+    }
     for (const t of this.texturas) t.dispose();
     this.escena.environment?.dispose();
     this.renderer.dispose();
+    // Al cambiar de producto llega otro lienzo: la memoria de éste se regresa ya, sin esperar a que el navegador lo recoja.
+    setTimeout(() => { if (!this.canvas.isConnected) this.renderer.forceContextLoss(); });
   }
 
   private alPerder = (e: Event) => { e.preventDefault(); cancelAnimationFrame(this.raf); this.sucio = false; };
@@ -810,7 +860,7 @@ export class Visor3D {
   /** El mismo logo, apoyado en otro punto de la piel. */
   private poseEn(def: DatosLogo, p: PoseLogo, g: Golpe): PoseLogo {
     const r = Math.max(0.45, Math.min(1.3, Math.min(...def.medida) * 0.5 * p.escala));
-    const n = ejeEstable(this.logos!.superficie.normalSuave(g.punto, r, g.normal));
+    const n = ejeEstable(this.logos!.superficie.normalSuave(g.punto, r, g.normal), this.unico);
     // Cerca de su lugar original conserva el eje de la foto: así no da un tirón al empezar a moverlo.
     const b = def.base, k = b ? suave(0, 1.5, Math.hypot(g.punto[0] - b.centro[0], g.punto[1] - b.centro[1], g.punto[2] - b.centro[2])) : 1;
     return { ...p, centro: g.punto, eje: b && k < 1 ? mezclaEje(b.eje, n, k) : n };
@@ -822,6 +872,7 @@ export class Visor3D {
    */
   private apoyar(t: Tomado, g: Golpe, ms: number): boolean {
     const antes = this.logos!.pose(t.id)!, p = this.poseEn(this.logos!.def(t.id)!, antes, g);
+    if (this.unico && !this.logos!.seApoya(t.id, p) && this.logos!.seApoya(t.id, antes)) return false; // ahí no cabe: se queda donde iba
     t.volteando = ms > 0 && anguloEntre(antes.eje, p.eje) > 1;
     if (t.volteando) p.eje = mezclaEje(antes.eje, p.eje, 1 - Math.exp(-ms / 70));
     this.logos!.mover(t.id, p);
@@ -835,7 +886,7 @@ export class Visor3D {
 
   /** Punto del espacio del guante → px CSS en el canvas. */
   private aPantalla(grupo: Group, p: Vec3) {
-    const v = grupo.localToWorld(new Vector3(p[0] - EJE_X, p[1], p[2])).project(this.camara);
+    const v = grupo.localToWorld(new Vector3(p[0] - this.medidas.x, p[1], p[2])).project(this.camara);
     return { x: ((v.x + 1) / 2) * this.tam.w, y: ((1 - v.y) / 2) * this.tam.h };
   }
 
@@ -844,7 +895,7 @@ export class Visor3D {
     this.rayo.setFromCamera(this.ndc(x, y), this.camara);
     const inv = new Matrix4().copy(grupo.matrixWorld).invert();
     const o = this.rayo.ray.origin.clone().applyMatrix4(inv), d = this.rayo.ray.direction.clone().transformDirection(inv);
-    return { o: [o.x + EJE_X, o.y, o.z], d: [d.x, d.y, d.z] };
+    return { o: [o.x + this.medidas.x, o.y, o.z], d: [d.x, d.y, d.z] };
   }
 
   /** Piel bajo el punto en un guante. `frente`: 1 = mira a la cámara, 0 = de canto. */
@@ -864,24 +915,39 @@ export class Visor3D {
   }
 
   /** ¿Al llevar el logo ahí quedaría en la abertura de la agujeta, o tan pegado que se lo comerían las cintas? */
-  private enAbertura(id: string, grupo: Group, x: number, y: number, g: Golpe | null): boolean {
+  private enAbertura(id: string, grupo: Group, x: number, y: number, g: (Golpe & { frente: number }) | null): boolean {
     if (!g) return this.dentro(grupo, x, y);
+    const porDetras = (h: { frente: number } | null) => this.unico && !!h && h.frente <= 0; // por el hueco se alcanza a ver el otro lado, por dentro
+    if (porDetras(g)) return true;
     const { t } = this.logos!.marco(id)!, d = Math.min(0.75, 0.3 + 0.5 * this.logos!.def(id)!.medida[0] * this.logos!.pose(id)!.escala);
-    return [-d, d].some((k) => {
+    return (this.unico ? [-d, -d / 2, d / 2, d] : [-d, d]).some((k) => {
       const q = this.aPantalla(grupo, [g.punto[0] + t[0] * k, g.punto[1] + t[1] * k, g.punto[2] + t[2] * k]);
-      return !this.golpeEn(grupo, q.x, q.y) && this.dentro(grupo, q.x, q.y);
+      const h = this.golpeEn(grupo, q.x, q.y);
+      return h ? porDetras(h) : this.dentro(grupo, q.x, q.y);
     });
   }
 
   /** El lugar más cercano, a la misma altura, donde el logo cabe junto a la abertura. */
   private junto(t: Tomado, x: number, y: number): Golpe | null {
     const paso = 0.05 * this.pxPorUnidad();
+    if (this.unico) return this.cercaDe(t, x, y);
     for (let i = 1; i <= 32; i++) {
       for (const s of [-1, 1]) {
         const g = this.golpeEn(t.grupo, x + s * i * paso, y);
         if (g && g.frente > 0.2 && !this.enAbertura(t.id, t.grupo, x + s * i * paso, y, g)) return g;
       }
     }
+    return null;
+  }
+
+  /** Lo mismo, hacia cualquier lado: la abertura de la cara es ancha, y arriba o abajo puede haber piel más cerca. */
+  private cercaDe(t: Tomado, x: number, y: number): Golpe | null {
+    const paso = 0.14 * this.pxPorUnidad();
+    for (let i = 1; i <= 34; i++)
+      for (let k = 0, n = Math.min(20, 6 + i); k < n; k++) {
+        const a = (k / n) * 2 * Math.PI, px = x + Math.cos(a) * i * paso, py = y + Math.sin(a) * i * paso, g = this.golpeEn(t.grupo, px, py);
+        if (g && g.frente > 0.2 && !this.enAbertura(t.id, t.grupo, px, py, g)) return g;
+      }
     return null;
   }
 
@@ -893,7 +959,8 @@ export class Visor3D {
 
   /** Último punto de piel que se ve bien, yendo del dedo hacia el centro del guante. */
   private orilla(grupo: Group, x: number, y: number): { x: number; y: number; g: Golpe } | null {
-    const arriba = this.aPantalla(grupo, [EJE_X, 13.2, 0]), abajo = this.aPantalla(grupo, [EJE_X, 0.9, 0]);
+    const { x: ex, y: ey, alto } = this.medidas, [sube, baja] = this.unico ? [alto * 0.34, alto * 0.38] : [5.95, 6.35];
+    const arriba = this.aPantalla(grupo, [ex, ey + sube, 0]), abajo = this.aPantalla(grupo, [ex, ey - baja, 0]);
     const ay = Math.max(Math.min(arriba.y, abajo.y), Math.min(Math.max(arriba.y, abajo.y), y)), ax = (arriba.x + abajo.x) / 2;
     const en = (k: number) => {
       const px = x + (ax - x) * k, py = y + (ay - y) * k, g = this.golpeEn(grupo, px, py);
@@ -942,11 +1009,11 @@ export class Visor3D {
     const e = this.estado;
     const { w, h } = this.tam;
     const giro = e.giro * RAD;
-    this.izq.position.set(-e.sep / 2, -CENTRO_Y, 0);
-    this.der.position.set(e.sep / 2, -CENTRO_Y, 0);
+    this.izq.position.set(-e.sep / 2, -this.medidas.y, 0);
+    this.der.position.set(e.sep / 2, -this.medidas.y, 0);
     this.izq.rotation.y = Math.PI + giro; // dorso al frente
     this.der.rotation.y = giro; // palma al frente
-    this.izq.visible = e.foco < 0.98;
+    this.izq.visible = !this.unico && e.foco < 0.98;
     this.der.visible = e.foco > -0.98;
     this.camara.aspect = w / h;
     const d = this.altoVisible() / 2 / Math.tan((FOV / 2) * RAD);
@@ -978,6 +1045,29 @@ function mismaCara(p: Vec3, centro: Vec3, normal: Vec3): boolean {
   return Math.abs(dx * normal[0] + dy * normal[1] + dz * normal[2]) <= 0.25 + 0.3 * Math.hypot(dx, dy, dz);
 }
 
+/** El encuadre, o más si no alcanza: girando, lo que queda cerca de la cámara se ve más grande de lo que mide. */
+function queQuepa(m: typeof GUANTE, mallas: Mesh[]): typeof GUANTE {
+  const AIRE = 0.35, t = Math.tan((FOV / 2) * RAD), v = new Vector3();
+  let arriba = m.y + m.alto / 2, abajo = m.y - m.alto / 2, radio = 0;
+  for (const { geometry, matrixWorld } of mallas) {
+    const pos = geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
+      const r = Math.hypot(v.x - m.x, v.z);
+      radio = Math.max(radio, r);
+      arriba = Math.max(arriba, v.y + r * t + AIRE);
+      abajo = Math.min(abajo, v.y - r * t - AIRE);
+    }
+  }
+  return { x: m.x, y: (arriba + abajo) / 2, alto: arriba - abajo, ancho: Math.max(m.ancho, 2 * (radio + AIRE)) };
+}
+
+/** ¿Uno está en una pieza y el otro en la que tiene abajo (una cinta y su panel)? Entre las dos hay un escalón. */
+function escalon(g: Golpe, centro: Golpe): boolean {
+  const d = resta(g.punto, centro.punto), sube = dot(d, centro.normal), r2 = dot(d, d);
+  return sube > 0.3 + 0.05 * r2 || sube < -0.3 - 0.14 * r2;
+}
+
 /** Puntos repartidos por la caja de un logo (-1 a 1), para ver si cabe. Van más juntos que lo ancho de la abertura de la agujeta. */
 function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, number][] {
   const [nx, ny] = [ancho, alto].map((v) => Math.max(2, Math.min(tope, Math.ceil(v / cada)))) as [number, number], p: [number, number][] = [];
@@ -989,16 +1079,7 @@ function repartir(ancho: number, alto: number, cada = 0.55, tope = 5): [number, 
   return p;
 }
 
-/** Qué guante enseña un logo de frente y cuánto hay que girarlo e inclinarlo, en grados. */
-function haciaElLogo([nx, ny, nz]: Vec3, en?: 'derecho' | 'izquierdo'): { guante: 'derecho' | 'izquierdo'; giro: number; alto: number } {
-  const guante = en ?? (nz >= 0 ? 'derecho' : 'izquierdo');
-  return {
-    guante, alto: Math.asin(Math.max(-1, Math.min(1, ny))) / RAD,
-    giro: normalizarGiro(guante === 'derecho' ? -Math.atan2(nx, nz) / RAD : -Math.atan2(-nx, nz) / RAD - 180),
-  };
-}
-
-const focoDe = (v: Vista3D) => (v.guante === 'izquierdo' ? -1 : v.guante === 'derecho' ? 1 : 0);
+export const focoDe = ({ guante }: Pick<Vista3D, 'guante'>) => (guante === 'izquierdo' ? -1 : guante === 'par' ? 0 : 1);
 
 function estadoDeVista(v: Vista3D): Camara3D {
   const foco = focoDe(v);
@@ -1077,7 +1158,7 @@ function mismaPose(a: PoseLogo, b: PoseLogo): boolean {
   return cerca(a.escala, b.escala) && cerca(a.giro, b.giro) && a.centro.every((v, i) => cerca(v, b.centro[i]!)) && a.eje.every((v, i) => cerca(v, b.eje[i]!));
 }
 
-function sombraDePiso(grupo: Group) {
+function sombraDePiso(grupo: Group, ejeX: number, ancho: number, fondo: number) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const x = c.getContext('2d')!;
@@ -1087,10 +1168,9 @@ function sombraDePiso(grupo: Group) {
   g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, 128, 128);
-  const m = new Mesh(new PlaneGeometry(9.5, 7.5), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }));
+  const m = new Mesh(new PlaneGeometry(ancho, fondo), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }));
   m.rotation.x = -Math.PI / 2;
-  m.position.set(-EJE_X, -0.02, 0);
+  m.position.set(-ejeX, -0.02, 0);
   m.name = 'sombra';
   grupo.add(m);
-
 }

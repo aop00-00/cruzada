@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { EstilosZonas, RenderizadorVista } from '../../engine';
 
 interface Props {
+  /** Qué dice mientras llega. */
+  cargando: string;
   renderizador: RenderizadorVista | null;
   estilos: EstilosZonas;
   zonaSeleccionada: string | null;
@@ -20,7 +22,7 @@ const MARGEN = 0.94;
  * Muestra el guante compuesto por el motor. Tocar selecciona la zona bajo el
  * dedo; deslizar horizontalmente cambia de vista.
  */
-export function GuanteCanvas({ renderizador, estilos, zonaSeleccionada, pulso, onTocarZona, onDeslizar, onTiempo, etiqueta }: Props) {
+export function GuanteCanvas({ cargando, renderizador, estilos, zonaSeleccionada, pulso, onTocarZona, onDeslizar, onTiempo, etiqueta }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const capaContorno = useRef<HTMLCanvasElement>(null);
@@ -129,7 +131,7 @@ export function GuanteCanvas({ renderizador, estilos, zonaSeleccionada, pulso, o
       <canvas ref={capaContorno} className="pointer-events-none absolute inset-0 h-full w-full" />
       {!renderizador && (
         <div className="absolute inset-0 grid place-items-center text-sm text-neutral-500" aria-live="polite">
-          Cargando guante…
+          {cargando}
         </div>
       )}
     </div>

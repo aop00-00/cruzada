@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import type { ElementoTexto } from '../../model/diseno';
 import { resolverEstilos, resolverEstilos3D } from '../../model/estilos';
 import { pararEn } from '../../store/cajon';
@@ -14,21 +14,22 @@ const traer3D = () => import('./Guante3D');
 const Guante3D = lazy(traer3D);
 const Guante2D = lazy(() => import('./Guante2D'));
 
-const Cargando = () => <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando guante…</p>;
+const Cargando = ({ que }: { que: string }) => <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando {que}…</p>;
 
 /**
- * El guante del diseño abierto: girar, acercar, tocar partes y arrastrar logos. Llena a su contenedor. `quieto`: se está revisando; tocar
+ * El guante (o la careta, o el protector) del diseño abierto: girar, acercar, tocar partes y arrastrar logos. Llena a su contenedor. `quieto`: se está revisando; tocar
  * algo lo abre para corregirlo. `soloVer`: ni eso, sólo se gira y se acerca; avisa si se tocó algo.
  */
 export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: boolean; soloVer: (() => void) | null }) {
-  const { modelo, logos, ui, logo, diseno, molde, catalogo, servicios: { urlMolde, artes, visor } } = e;
+  const { modelo, logos, ui, logo, diseno, molde, catalogo, t, servicios: { urlMolde, artes, visor } } = e;
   const { zonas } = diseno, estilos = useMemo(() => modelo && resolverEstilos3D({ zonas }, molde, catalogo), [zonas, modelo, molde, catalogo]);
-  useState(() => {
+  useMemo(() => {
     if (!modelo) return;
     precargarModelo(modelo, urlMolde);
     if (HAY_WEBGL) traer3D().catch(() => undefined); // si falla, lazy lo reintenta y muestra el error
-  });
+  }, [modelo, urlMolde]);
   useEffect(() => void artes?.mostrar(diseno.elementos), [artes, diseno.elementos]);
+  useEffect(() => () => artes?.soltar(), [artes]); // al pasar a otro producto
 
   const tocar = ({ zona, logo: tocado, x, y }: Toque) => {
     if (soloVer) return zona || tocado ? soloVer() : undefined;
@@ -52,9 +53,11 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
   };
 
   return (
-    <Suspense fallback={<Cargando />}>
+    <Suspense fallback={<Cargando que={t.nombre} />}>
       {modelo && estilos ? (
+        // Un lienzo por producto: así la memoria de video del anterior se regresa completa.
         <Guante3D
+          key={molde.id} nombre={t}
           modelo={modelo} urlBase={urlMolde} estilos={estilos} logos={logos} vista={ui.vista3d} pulsoVista={ui.pulsoVista}
           zonaSeleccionada={ui.zonaSeleccionada} pulso={ui.pulsoSeleccion} logoSeleccionado={!quieto && !soloVer && logo && logo.id in logos ? logo.id : null} pulsoEnfocar={ui.pulsoEnfocar}
           onTocar={tocar}
@@ -68,14 +71,14 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
             if (logos[id]?.pose.centro.some((v, i) => v !== pose.centro[i])) ui.marcarArrastre();
             useDiseno.getState().cambiarLogo(id, pose);
           }}
-          onTraerLogo={(id, pose) => useDiseno.getState().cambiarLogo(id, pose)}
+          onTraerLogo={(id, pose) => pose ? useDiseno.getState().cambiarLogo(id, pose) : ui.avisar(`De este lado no hay lugar para el logo. Gira ${t.el} un poco.`, 'mal')}
           onVista={ui.marcarVista3d}
           onVisor={(actual) => visor.setState({ actual })}
           soloVer={!!soloVer}
-          etiqueta={soloVer ? 'Guante en 3D, en pantalla completa. Arrastra para girarlo y pellizca para acercarlo. Con teclado, las flechas lo giran. Para cambiar algo, reduce la pantalla.' : 'Guante en 3D. Arrastra para girarlo, pellizca para acercarlo y toca una parte para pintarla. Con Logos abierto, toca un logo para moverlo. Con teclado, las flechas mueven el logo elegido o giran el guante.'}
+          etiqueta={soloVer ? `${t.Nombre} en 3D, en pantalla completa. Arrastra para girar${t.lo} y pellizca para acercar${t.lo}. Con teclado, las flechas ${t.lo} giran. Para cambiar algo, reduce la pantalla.` : `${t.Nombre} en 3D. Arrastra para girar${t.lo}, pellizca para acercar${t.lo} y toca una parte para pintarla. Con Logos abierto, toca un logo para moverlo. Con teclado, las flechas mueven el logo elegido o giran ${t.el}.`}
         />
       ) : (
-        <Guante2D molde={molde} urlMolde={urlMolde} estilos={resolverEstilos(diseno, molde, catalogo)} onTocar={(zona) => soloVer ? void (zona && soloVer()) : (!quieto ? (zona ? elegirZona(zona) : pararEn('cerrado')) : zona && ui.pantalla === 'revisar' && corregir(e, { zona }))} />
+        <Guante2D nombre={t} molde={molde} urlMolde={urlMolde} estilos={resolverEstilos(diseno, molde, catalogo)} onTocar={(zona) => soloVer ? void (zona && soloVer()) : (!quieto ? (zona ? elegirZona(zona) : pararEn('cerrado')) : zona && ui.pantalla === 'revisar' && corregir(e, { zona }))} />
       )}
     </Suspense>
   );

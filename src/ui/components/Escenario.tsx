@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { hexDeColor } from '../../model/catalogo';
+import type { Diseno } from '../../model/diseno';
 import { useServicios } from '../servicios';
 
 /* ---------- El color del escenario ---------- */
@@ -31,16 +32,20 @@ export const pinturaChica = (hex: string) => { const a = ambiente(hex); return `
 /* ---------- De qué zona se toma ---------- */
 
 const NEUTRO = '#4A4D52';
-let mayor: string | null = null;
+/** Por molde. */
+const mayores = new Map<string, string>();
 /** El color de un diseño: el de la zona que más se ve, medida sobre el guante. Antes de que cargue, la primera del molde. */
-export function useTono(): (zonas: Record<string, { colorId: string }>) => string {
-  const { molde, catalogo, visor: caja } = useServicios(), visor = useStore(caja, (s) => s.actual), [zona, setZona] = useState(mayor ?? molde.zonas[0]!.id);
+export function useTono(): (d: Pick<Diseno, 'moldeId' | 'zonas'>) => string {
+  const { productos, catalogo, visor: caja } = useServicios(), visor = useStore(caja, (s) => s.actual), [, otraVez] = useState(0);
   useEffect(() => {
-    if (!visor || mayor) return;
-    mayor = visor.mapa.zonaMayor();
-    if (mayor) setZona(mayor);
-  }, [visor]);
-  return (zonas) => hexDeColor(catalogo, zonas[zona]?.colorId ?? '') ?? NEUTRO;
+    const suyo = productos.find((p) => visor && p.modelo === visor.modelo)?.molde.id;
+    if (!visor || !suyo || mayores.has(suyo)) return;
+    const mayor = visor.mapa.zonaMayor();
+    if (!mayor) return;
+    mayores.set(suyo, mayor);
+    otraVez((n) => n + 1);
+  }, [visor, productos]);
+  return ({ moldeId, zonas }) => hexDeColor(catalogo, zonas[mayores.get(moldeId) ?? productos.find((p) => p.molde.id === moldeId)?.molde.zonas[0]!.id ?? '']?.colorId ?? '') ?? NEUTRO;
 }
 
 /** Luz de ring: el color del diseño detrás del guante. Al cambiar, la nueva entra encima; no se repinta en cada cuadro. */

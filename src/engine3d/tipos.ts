@@ -1,6 +1,7 @@
 /** Tipos del motor 3D. No depende de React ni del store: se puede llevar tal cual al sitio público. */
 
-export type TipoPieza = 'piel' | 'vivo' | 'satin' | 'agujeta' | 'hule' | 'hilo' | 'orificio';
+/** `vivo`: piel que no recibe logos. `tela`: resorte y correas. `herraje`: hebillas. */
+export type TipoPieza = 'piel' | 'vivo' | 'satin' | 'agujeta' | 'hule' | 'hilo' | 'orificio' | 'tela' | 'herraje';
 
 export interface Pieza3D {
   /** Zona a la que pertenece. Sin zona = pieza fija (hilo, óvalo, orificios). */
@@ -8,8 +9,10 @@ export interface Pieza3D {
   tipo: TipoPieza;
   /** Color de las piezas fijas. */
   color?: string;
-  /** Textura propia de la pieza (óvalo de hule). */
+  /** Textura propia de la pieza: el óvalo de hule, o el tejido de una tela (RG normal, B altura). */
   textura?: string;
+  /** Tela: cuántas veces se repite su textura en cada unidad. */
+  escalaTextura?: number;
 }
 
 export type Vec3 = [number, number, number];
@@ -32,7 +35,7 @@ export interface CapaLogo3D {
   zona?: string;
 }
 
-/** Logo que se puede mover por la piel del guante. Medidas en unidades del modelo, guante derecho. */
+/** Logo que se puede mover por la piel. Medidas en unidades del modelo; en un par, del guante derecho. */
 export interface Logo3D {
   nombre: string;
   capas: CapaLogo3D[];
@@ -91,12 +94,15 @@ export interface EstiloLogo3D {
 }
 export type EstilosLogos3D = Record<string, EstiloLogo3D>;
 
+/** De qué pieza se habla: una del par, o la única. */
+export type Lado = 'izquierdo' | 'derecho' | 'unico';
+
 export interface Vista3D {
   id: string;
   nombre: string;
-  /** Qué guante del par se muestra al centro. */
-  guante: 'izquierdo' | 'derecho' | 'par';
-  /** Giro en grados respecto a la cara principal de cada guante. */
+  /** Qué guante del par se muestra al centro, o `unico` si el producto es una sola pieza. */
+  guante: Lado | 'par';
+  /** Giro en grados respecto a la cara principal de cada guante. En una sola pieza, 0 es de frente y 180, por atrás. */
   giro: number;
   inclinacion: number;
 }
@@ -107,12 +113,18 @@ export interface Modelo3D {
   ventana: [number, number, number, number];
   pielFrente: string;
   pielAtras: string;
+  /** El relieve de la piel visto de lado, desde -x y desde +x, y el rectángulo z0, z1, y0, y1 que cubre. */
+  pielDerecha?: string;
+  pielIzquierda?: string;
+  ventanaLados?: [number, number, number, number];
   grano: string;
   trenza: string;
   piezas: Record<string, Pieza3D>;
   logos: Record<string, Logo3D>;
   aplicaciones: Aplicacion3D[];
   vistas: Vista3D[];
+  /** Lo que debe caber en pantalla en cualquier giro. Sin él, las medidas del guante. */
+  encuadre?: { centro: [number, number]; alto: number; ancho: number };
 }
 
 /** Propiedades físicas de un acabado. */

@@ -4,7 +4,7 @@
  */
 export type { Plataforma, Superficie, EstiloZona, EstilosZonas, ParametrosAcabado, Resolucion, Caja } from './types';
 export { RenderizadorVista, type Contorno, type DibujarGraficos } from './compose';
-export { cargarMolde, crearRenderizador, rutaCapa } from './loadMolde';
+export { cargarMolde, cargarProductos, crearRenderizador, rutaCapa, type ProductoCargado } from './loadMolde';
 export { construirMapaZonas, mascarasSuaves, bordeDeZona, type MapaZonas } from './zoneMasks';
 export { zonaEnPunto } from './hitTest';
 export { plataformaNavegador } from './plataformaNavegador';

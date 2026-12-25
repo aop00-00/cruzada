@@ -1,3 +1,4 @@
+import type { Palabras } from '../../model/producto';
 import type { Ruta } from '../../model/ruta';
 import type { Pestana } from '../../store/ui';
 import type { Leccion } from './estado';
@@ -27,6 +28,8 @@ export interface Situacion {
   ruta: Ruta;
   /** Sin guante 3D no se gira ni se ponen logos. */
   con3D: boolean;
+  /** Su nombre, para las frases. */
+  t: Pick<Palabras, 'el' | 'lo' | 'o'>;
   vistas: { id: string; nombre: string }[];
   /** La vista que se está viendo ahora. */
   vista: string | null;
@@ -49,20 +52,20 @@ export function senalDe(s: Situacion): Senal | null {
   if (s.despedida && (enEditor || s.pantalla === 'revisar')) return { id: 'adios', blancos: [{ control: 'guiame' }], gesto: 'tocar', dice: 'Aquí la vuelves a prender', discreta: true, fija: true };
   if (!s.activa || s.pausa) return null;
   if (s.pantalla === 'bienvenida') return { id: 'empezar', blancos: [{ control: 'nuevo' }], gesto: 'tocar', dice: 'Empieza por aquí', fija: true };
-  if (s.pantalla === 'disenos') return no('empezar') ? { id: 'empezar', blancos: [{ control: 'nuevo' }], gesto: 'tocar', dice: 'Toca aquí para hacer un guante' } : null;
+  if (s.pantalla === 'disenos') return no('empezar') ? { id: 'empezar', blancos: [{ control: 'nuevo' }], gesto: 'tocar', dice: 'Toca aquí para hacer un diseño' } : null;
 
   if (!enEditor) {
     const falta = s.vistas.find((v) => !ruta.vistasVistas.includes(v.id));
     if (falta) return falta.id === s.vista ? null : { id: 'vistas', blancos: [{ control: `vista:${falta.id}` }], gesto: 'tocar', dice: `Ahora toca «${falta.nombre}»`, discreta: true };
     if (ruta.faltan.length) return { id: 'faltan', blancos: [{ control: 'asi-van' }], gesto: 'tocar', dice: ruta.faltan.length === 1 ? '¿Así va bien? Toca aquí' : '¿Así van bien? Toca aquí', discreta: true };
     if (ruta.faltaLogo) return { id: 'faltan', blancos: [{ control: 'sin-logo' }], gesto: 'tocar', dice: '¿No lleva logo? Toca aquí', discreta: true };
-    return no('mandar') ? { id: 'mandar', blancos: [{ control: 'mandar' }], gesto: 'tocar', dice: 'Ya lo viste completo. Mándalo' } : null;
+    return no('mandar') ? { id: 'mandar', blancos: [{ control: 'mandar' }], gesto: 'tocar', dice: `Ya ${s.t.lo} viste complet${s.t.o}. Mánda${s.t.lo}` } : null;
   }
 
   // Con un logo en la mano
   if (logo) {
     if (logo.propio && no('mover')) return { id: 'mover', blancos: [{ logo: logo.id }], gesto: 'arrastrar', dice: 'Arrástralo a su lugar' };
-    if (no('aplicacion')) return { id: 'aplicacion', blancos: [{ control: 'aplicaciones' }, { control: 'abrir-aplicaciones', dice: 'Aquí eliges cómo va' }], gesto: 'tocar', de: logo.nombre, dice: 'Elige cómo va en el guante' };
+    if (no('aplicacion')) return { id: 'aplicacion', blancos: [{ control: 'aplicaciones' }, { control: 'abrir-aplicaciones', dice: 'Aquí eliges cómo va' }], gesto: 'tocar', de: logo.nombre, dice: `Elige cómo va en ${s.t.el}` };
     return { id: 'listo', blancos: [{ control: 'listo' }], gesto: 'tocar', dice: 'Cuando quede, toca Listo', discreta: true };
   }
   if (s.pestana === 'logos' && !s.viendoVistas) {

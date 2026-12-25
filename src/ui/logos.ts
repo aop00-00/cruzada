@@ -7,7 +7,7 @@ export function zonaDeLogo(modelo: Pick<Modelo3D, 'logos'>, logoId: string): str
 
 /**
  * 1 si un giro positivo se ve horario en pantalla, -1 si se ve al revés.
- * El guante izquierdo es un espejo. En la vista de par, el izquierdo enseña el dorso.
+ * El guante izquierdo es un espejo. En la vista de par, el izquierdo enseña el dorso. Una sola pieza nunca va al revés.
  */
 export function sentidoDeGiro(guante: Vista3D['guante'] | undefined, eje: Vec3): 1 | -1 {
   return guante === 'izquierdo' || (guante === 'par' && eje[2] < 0) ? -1 : 1;

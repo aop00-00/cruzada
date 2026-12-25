@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "molde:provisional": "tsx scripts/placeholder-molde.ts",
-    "iconos": "tsx scripts/iconos.ts"
+    "iconos": "tsx scripts/iconos.ts",
+    "fotos": "tsx scripts/fotos-productos.ts"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

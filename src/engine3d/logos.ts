@@ -3,8 +3,8 @@ import {
   Vector2, Vector3, Vector4, type Group, type Texture,
 } from 'three';
 import { CapaDelLogo } from './capa';
-import { aLogo, curvaturaDe, dot, marcoDe, type Marco } from './colocacion';
-import { FRAG_OCLUSION, fragPiel, type TexturasPiel } from './materiales';
+import { aLogo, curvaturaDe, dot, marcoDe, por, suma, type Marco } from './colocacion';
+import { constantesDeLados, DECL_LADOS, FRAG_OCLUSION, fragPiel, uniformesDeLados, type TexturasPiel } from './materiales';
 import { SuperficiePiel, type DatosPiel } from './superficie';
 import type { ArteLogo, Dibujo, EstiloLogo3D, EstilosLogos3D, EstilosZonas3D, Modelo3D, PoseLogo, Tecnica, Vec3 } from './tipos';
 
@@ -564,6 +564,36 @@ export class Logos {
     return this.suelo + ORILLA + (Math.abs(t[1]) * w + Math.abs(b[1]) * h) * 0.5 * pose.escala;
   }
 
+  /** ¿Hay piel a esa distancia del centro? En una curva queda más abajo que en el centro. */
+  private hayPiel({ c, n }: Marco, eje: Vec3, a: number): boolean {
+    const g = this.superficie.rayo(suma(suma(c, por(eje, a)), por(n, 1.2)), por(n, -1));
+    return !!g && g.t < 3.8 && dot(g.normal, n) > 0;
+  }
+
+  /** ¿Se apoya en la piel? Falso si se saldría por los dos lados, como en una tira angosta, o si quedaría de tira en tira. */
+  seApoya(id: string, pose: PoseLogo): boolean {
+    const m = marcoDe(pose), { medida } = this.vivos.get(id)!.def;
+    return [m.t, m.b].every((eje, i) => {
+      const hay = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((s) => this.hayPiel(m, eje, s * 0.42 * medida[i]! * pose.escala));
+      return (hay[0] || hay[8]) && hay.filter(Boolean).length > 6;
+    });
+  }
+
+  /** Lo mismo en todas las orillas de un producto que no es un par: si un extremo queda en el aire y el otro no, se recorre hasta apoyar los dos. */
+  private sinColgar({ medida }: DatosLogo, pose: PoseLogo): Vec3 {
+    const m = marcoDe(pose), { c, t, b } = m, HOLGURA = 0.15, hayPiel = (eje: Vec3, a: number) => this.hayPiel(m, eje, a);
+    let centro = c;
+    [t, b].forEach((eje, i) => {
+      const medio = medida[i]! * 0.5 * pose.escala + HOLGURA, [mas, menos] = [hayPiel(eje, medio), hayPiel(eje, -medio)];
+      if (mas === menos) return;
+      const s = mas ? -1 : 1;
+      let si = 0, no = medio;
+      for (let k = 0; k < 7; k++) { const x = (si + no) / 2; if (hayPiel(eje, s * x)) si = x; else no = x; }
+      if (hayPiel(eje, -s * (2 * medio - si))) centro = suma(centro, por(eje, -s * (medio - si))); // si del otro lado tampoco cabe, no se mueve
+    });
+    return centro;
+  }
+
   /** `enMano`: lo lleva el dedo y no hace falta afinar la lista de triángulos en cada cuadro. */
   private colocar(l: LogoVivo, pose: PoseLogo, enMano = false) {
     const base = esOriginal(pose, l.def);
@@ -571,6 +601,7 @@ export class Logos {
     if (!base) {
       const piso = this.piso(l.def, pose);
       if (centro[1] < piso) centro = [centro[0], piso, centro[2]];
+      if (this.grupos.length === 1) centro = this.sinColgar(l.def, { ...pose, centro });
       // También si el modelo cambió de forma desde que se guardó el diseño, vuelve a apoyarse en la piel.
       const g = this.superficie.cercano(centro, pose.eje, 1.5);
       if (g && g.t > 0.03) centro = g.punto;
@@ -984,14 +1015,14 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
       uVentana: { value: new Vector4(...tex.ventana) },
       uZonaColor: { value: zonaColor },
       uZonaSup: { value: zonaSup },
-    });
+    }, uniformesDeLados(tex));
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vObjP = position; vObjN = normal; vAO = aAO.r; vZona = aAO.g * 255.0;
         vEspejo = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_DECL}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${tex.lados ? DECL_LADOS : ''}`)
       .replace('#include <map_fragment>', FRAG_COLOR)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         if (uGrabado > 0.5) { vec3 zs = uZonaSup[int(vZona + 0.5)]; roughnessFactor = zs.x; metalnessFactor = zs.y; }`)
@@ -1005,7 +1036,7 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
       .replace('#include <opaque_fragment>', FRAG_SALIDA)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${FRAG_MARCO}`);
   };
-  m.defines = { ...m.defines, ZONAS: Math.max(1, zonaColor.length) };
+  m.defines = { ...m.defines, ...constantesDeLados(tex), ZONAS: Math.max(1, zonaColor.length) };
   m.customProgramCacheKey = () => 'cruzada-logo';
   return m;
 }

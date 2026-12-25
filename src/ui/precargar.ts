@@ -8,7 +8,7 @@ import type { Modelo3D } from '../engine3d/tipos';
  */
 export function precargarModelo(modelo: Modelo3D, urlBase: string): void {
   const texturas = [
-    modelo.pielFrente, modelo.pielAtras, modelo.grano, modelo.trenza,
+    modelo.pielFrente, modelo.pielAtras, ...(modelo.pielDerecha && modelo.pielIzquierda ? [modelo.pielDerecha, modelo.pielIzquierda] : []), modelo.grano, modelo.trenza,
     ...Object.values(modelo.piezas).flatMap((p) => (p.textura ? [p.textura] : [])),
     ...Object.values(modelo.logos).flatMap((l) => {
       const tecnica = modelo.aplicaciones.find((a) => a.id === l.aplicacion)?.tecnica;

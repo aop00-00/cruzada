@@ -1,17 +1,38 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+/** Los productos, en el orden de `moldes/index.json`. */
+const publico = new URL('./public/', import.meta.url), { moldes } = JSON.parse(readFileSync(new URL('moldes/index.json', publico), 'utf8')) as { moldes: { id: string; ruta: string }[] };
+/**
+ * Al abrir la app se guarda el 3D del primero. El de los demás se baja al abrirlos, o con calma cuando el primero ya está (pwa/sinConexion.ts),
+ * y se queda guardado aparte. Su dirección lleva la huella de sus archivos: si cambian, no se usa lo que ya estaba guardado.
+ */
+const aparte = moldes.slice(1).filter((m) => existsSync(new URL(`${m.ruta}/3d`, publico)));
+const huella = (ruta: string) => {
+  const h = createHash('sha256'), carpeta = new URL(`${ruta}/3d/`, publico);
+  for (const f of readdirSync(carpeta).sort()) h.update(f).update(readFileSync(new URL(f, carpeta)));
+  return h.digest('hex').slice(0, 8);
+};
+const JSONS = ['moldes/index.json', ...moldes.map((m) => `${m.ruta}/molde.json`).filter((f) => existsSync(new URL(f, publico)))];
+
+export default defineConfig(({ command }) => ({
+  define: { __VERSIONES__: JSON.stringify(command === 'build' ? Object.fromEntries(aparte.map((m) => [m.id, huella(m.ruta)])) : {}) },
   plugins: [
     react(),
     tailwindcss(),
     {
       name: 'logotipo-inicial',
       transformIndexHtml: (html) => html.replace('<!--logotipo-->', () => readFileSync(new URL('./src/marca/cruzada-boxing.svg', import.meta.url), 'utf8')),
+    },
+    {
+      // Qué productos hay y cómo son se pide junto con el código, no después.
+      name: 'moldes-iniciales',
+      transformIndexHtml: () => JSONS.map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', crossorigin: 'anonymous', href: `/${f}` }, injectTo: 'head' as const })),
     },
     VitePWA({
       registerType: 'prompt',
@@ -20,7 +41,7 @@ export default defineConfig({
       manifest: {
         name: 'Configurador Cruzada Boxing',
         short_name: 'Cruzada',
-        description: 'Diseña tu guante Cruzada zona por zona.',
+        description: 'Diseña tus guantes, tu careta y tu protector Cruzada parte por parte.',
         lang: 'es-MX',
         start_url: '/',
         scope: '/',
@@ -38,7 +59,12 @@ export default defineConfig({
         // Todo el molde y el catálogo quedan guardados para usarse sin conexión.
         globPatterns: ['**/*.{js,css,html,png,json,webmanifest,svg,woff2,glb,webp}'],
         // Las capas 2D sólo se usan si el equipo no tiene WebGL: no ocupan espacio de los demás.
-        globIgnores: ['**/referencia/**', '**/moldes/*/dorso/**', '**/moldes/*/palma/**'],
+        globIgnores: ['**/referencia/**', '**/moldes/*/dorso/**', '**/moldes/*/palma/**', ...aparte.map((m) => `**/${m.ruta}/3d/**`)],
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.searchParams.has('v') && /\/moldes\/[^/]+\/3d\//.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'productos-3d', matchOptions: { ignoreVary: true } },
+        }],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // Desde la primera visita: sin esto, lo guardado se usa hasta la segunda vez que se abre.
         clientsClaim: true,
@@ -49,4 +75,4 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
   },
-});
+}));

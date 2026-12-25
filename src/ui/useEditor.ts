@@ -21,7 +21,7 @@ export type EstadoEditor = ReturnType<typeof useEditor>;
 
 /** Todo lo que un panel necesita: lo elegido, lo que se puede hacer y los datos del molde. Se arma una vez, en la pantalla, y se reparte. */
 export function useEditor() {
-  const servicios = useServicios(), { molde, catalogo, artes, modelo } = servicios;
+  const servicios = useServicios(), { molde, catalogo, artes, modelo, t } = servicios;
   const guardado = useDiseno((s) => s.diseno)!, ui = useUI(), listos = useStore(artes?.estado ?? SIN_ARTES, (s) => s.listos), avance = useAvance((s) => avanceDe(guardado.id, s));
   // Lo que se ve incluye el cambio que un control está haciendo en este momento.
   const diseno = useMemo(() => conLogoEnVivo(guardado, ui.logoEnVivo), [guardado, ui.logoEnVivo]);
@@ -62,7 +62,7 @@ export function useEditor() {
   } : null;
 
   return {
-    servicios, molde, catalogo, modelo, diseno, logos, ruta, ui, zona, zd, logo,
+    servicios, molde, catalogo, modelo, t, diseno, logos, ruta, ui, zona, zd, logo,
     /** Los lados por los que se puede ver. */
     vistas: (modelo ?? molde).vistas as { id: string; nombre: string }[],
     irAVista: (v: string) => irAVista(servicios, v),

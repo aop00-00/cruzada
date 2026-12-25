@@ -7,6 +7,8 @@ export interface TexturasPiel {
   grano: Texture;
   trenza: Texture;
   ventana: [number, number, number, number];
+  /** La piel vista de lado, si el producto la trae: desde -x, desde +x y su ventana (z0, z1, y0, y1). */
+  lados?: { derecha: Texture; izquierda: Texture; ventana: [number, number, number, number] };
 }
 
 /** Material de una pieza, con los controles que cambian al vuelo sin recompilar. */
@@ -23,6 +25,8 @@ const FIJAS: Partial<Record<TipoPieza, Partial<Superficie>>> = {
   hilo: { rugosidad: 0.7, metal: 0, barniz: 0, lustre: 0.3, relieve: 0 },
   hule: { rugosidad: 0.42, metal: 0, barniz: 0.15, lustre: 0, relieve: 0 },
   orificio: { rugosidad: 0.95, metal: 0, barniz: 0, lustre: 0, relieve: 0 },
+  tela: { rugosidad: 0.88, metal: 0, barniz: 0, lustre: 0.45, relieve: 1 },
+  herraje: { rugosidad: 0.34, metal: 0, barniz: 0.3, rugosidadBarniz: 0.18, lustre: 0, relieve: 0 },
 };
 
 const VERT_DECL = /* glsl */ `
@@ -64,14 +68,31 @@ export function fragPiel(relieve = '', arrugas = '1.0') {
   vec3 arruga = nO.z > 0.0 ? texture2D(uFrente, uvP).xyz : texture2D(uAtras, uvP).xyz;
   float cara = smoothstep(0.10, 0.50, abs(nO.z)) * ${arrugas};
   vec2 dA = (arruga.xy - 0.5) * 2.0 * cara;
+  #ifdef CON_LADOS
+    // De frente manda el mapa de frente; de lado, el de lado. En la esquina se reparten: ni se suman ni se nota dónde cambia uno por otro.
+    vec2 uvL_ = vec2((vObjP.z - uVentanaLados.x) / (uVentanaLados.y - uVentanaLados.x), (vObjP.y - uVentanaLados.z) / (uVentanaLados.w - uVentanaLados.z));
+    vec3 deLado = nO.x < 0.0 ? texture2D(uDerecha, uvL_).xyz : texture2D(uIzquierda, uvL_).xyz;
+    vec2 fuerza = smoothstep(vec2(0.10), vec2(0.50), abs(nO.xz)).yx;
+    vec2 cual = nO.zx * nO.zx + 1e-4;
+    cual = pow(cual / (cual.x + cual.y), vec2(3.0));
+    cual = cual / (cual.x + cual.y) * fuerza * ${arrugas};
+    vec3 dLado = vec3(0.0, (deLado.y - 0.5) * 2.0, (deLado.x - 0.5) * 2.0) * cual.y;
+    dA = (arruga.xy - 0.5) * 2.0 * cual.x;
+    float hundido = (arruga.z - 0.5) * cual.x + (deLado.z - 0.5) * cual.y;
+  #endif
   vec3 w = pow(abs(nO), vec3(4.0)); w /= (w.x + w.y + w.z);
   vec3 gX = texture2D(uGrano, vObjP.zy * 0.62).xyz - vec3(0.5);
   vec3 gY = texture2D(uGrano, vObjP.xz * 0.62).xyz - vec3(0.5);
   vec3 gZ = texture2D(uGrano, vObjP.xy * 0.62).xyz - vec3(0.5);
   vec3 dG = vec3(0.0, gX.y, gX.x) * w.x + vec3(gY.x, 0.0, gY.y) * w.y + vec3(gZ.x, gZ.y, 0.0) * w.z;
   altoGrano = (gX.z * w.x + gY.z * w.y + gZ.z * w.z);
+  #ifdef CON_LADOS
+    nO = normalize(nO + (vec3(dA, 0.0) + dLado) * 0.62 + dG * 0.13 * uRelieve);
+    cavidad = clamp(1.0 + hundido * 1.5 + altoGrano * 0.10 * uRelieve, 0.35, 1.2);
+  #else
   nO = normalize(nO + vec3(dA, 0.0) * 0.62 + dG * 0.13 * uRelieve);
   cavidad = clamp(1.0 + (arruga.z - 0.5) * 1.5 * cara + altoGrano * 0.10 * uRelieve, 0.35, 1.2);
+  #endif
   ${relieve}
   normal = normalize(normalMatrix * nO) * faceDirection;
 }
@@ -103,6 +124,33 @@ const FRAG_HULE = /* glsl */ `
   normal = normalize(normal + (T * hx + B * hy) * 0.5);
 }
 `;
+
+/** Tejido del resorte y de las correas, sobre su propio mapeo en unidades. */
+const FRAG_TELA = /* glsl */ `
+{
+  vec3 t = texture2D(uGrano, vUvPieza * ESCALA_TELA).xyz;
+  vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
+  vec2 s0 = dFdx(vUvPieza), s1 = dFdy(vUvPieza);
+  vec3 T = q0 * s1.y - q1 * s0.y, B = -q0 * s1.x + q1 * s0.x;
+  float k = sign(s0.x * s1.y - s1.x * s0.y) / max(max(length(T), length(B)), 1e-9);
+  normal = normalize(normal + (T * (t.x - 0.5) + B * (t.y - 0.5)) * k * 1.6);
+  cavidad = 0.6 + 0.5 * t.z;
+}
+`;
+
+/**
+ * Lo que la piel necesita para verse también de lado. El guante no lo lleva, y su sombreador queda igual que siempre: por eso va con
+ * una constante de compilación y no con un `if`.
+ */
+export const DECL_LADOS = /* glsl */ `
+#ifdef CON_LADOS
+uniform sampler2D uDerecha;
+uniform sampler2D uIzquierda;
+uniform vec4 uVentanaLados;
+#endif
+`;
+export const uniformesDeLados = ({ lados }: TexturasPiel) => (lados ? { uDerecha: { value: lados.derecha }, uIzquierda: { value: lados.izquierda }, uVentanaLados: { value: new Vector4(...lados.ventana) } } : {});
+export const constantesDeLados = ({ lados }: TexturasPiel): Record<string, string> => (lados ? { CON_LADOS: '' } : {});
 
 export const FRAG_OCLUSION = /* glsl */ `
 {
@@ -136,7 +184,8 @@ const FRAG_PULSO = /* glsl */ `
 }
 `;
 
-export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPiel, textura?: Texture): MaterialPieza {
+/** `escala`: repeticiones por unidad de la textura de una tela. */
+export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPiel, textura?: Texture, escala = 1): MaterialPieza {
   const pulso = { value: 0 };
   const relieve = { value: 1 };
   // clearcoat y sheen arrancan en >0 para que three compile una sola variante: cambiar de acabado no recompila.
@@ -151,17 +200,17 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
   if (tipo === 'hule') material.map = textura ?? null;
   const v = tex.ventana;
   const esPiel = tipo === 'piel' || tipo === 'vivo';
-  const detalle = esPiel ? fragPiel() : tipo === 'agujeta' ? FRAG_TRENZA : tipo === 'hule' ? FRAG_HULE : '';
+  const detalle = esPiel ? fragPiel() : tipo === 'agujeta' ? FRAG_TRENZA : tipo === 'hule' ? FRAG_HULE : tipo === 'tela' && textura ? FRAG_TELA : '';
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       uPieza: { value: matriz },
       uFrente: { value: tex.frente },
       uAtras: { value: tex.atras },
-      uGrano: { value: tipo === 'agujeta' ? tex.trenza : tipo === 'hule' ? textura : tex.grano },
+      uGrano: { value: tipo === 'agujeta' ? tex.trenza : tipo === 'hule' || (tipo === 'tela' && textura) ? textura : tex.grano },
       uVentana: { value: new Vector4(...v) },
       uRelieve: relieve,
       uPulso: pulso,
-    });
+    }, esPiel ? uniformesDeLados(tex) : {});
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
       .replace(
@@ -175,7 +224,7 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
         #endif`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_DECL}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${esPiel && tex.lados ? DECL_LADOS : ''}`)
       .replace('#include <map_fragment>', tipo === 'hule' ? 'diffuseColor.rgb *= vec3(texture2D(map, vMapUv).r);' : '#include <map_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${detalle}\ndiffuseColor.rgb *= cavidad;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>')
@@ -186,7 +235,12 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
   };
   if (tipo === 'agujeta' || tipo === 'hule') material.defines = { ...material.defines, CON_UV: '' };
   if (tipo === 'satin') material.defines = { ...material.defines, ES_SATIN: '' };
-  material.customProgramCacheKey = () => `cruzada-${tipo}`;
+  if (esPiel) material.defines = { ...material.defines, ...constantesDeLados(tex) };
+  if (tipo === 'tela') {
+    material.defines = { ...material.defines, CON_UV: '', ESCALA_TELA: escala.toFixed(4) };
+    material.side = DoubleSide; // una cinta puede venir sin grueso
+  }
+  material.customProgramCacheKey = () => `cruzada-${tipo}${textura ? '-t' : ''}`;
   if (tipo === 'vivo') relieve.value = 0.5;
   return { material, pulso, relieve };
 }

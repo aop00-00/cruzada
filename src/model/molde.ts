@@ -1,12 +1,20 @@
 import { z } from 'zod';
 
-export const VISTA_IDS = ['dorso', 'palma', 'tres-cuartos'] as const;
-export const VistaIdSchema = z.enum(VISTA_IDS);
+export const VistaIdSchema = z.string().min(1);
 export type VistaId = z.infer<typeof VistaIdSchema>;
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Debe ser un color hex como #FF0000');
 const dimensiones = z.object({ ancho: z.number().int().positive(), alto: z.number().int().positive() });
 
+/** Cómo se llama lo que se diseña. De aquí salen todos los textos de la app: ver `producto.ts`. */
+export const ProductoSchema = z.object({
+  /** En minúsculas y singular: guante, careta, protector. */
+  nombre: z.string().regex(/^[a-záéíóúñü ]+$/, 'Va en minúsculas: «guante»'),
+  genero: z.enum(['m', 'f']),
+});
+export type Producto = z.infer<typeof ProductoSchema>;
+
+/** Lado del producto con capas 2D. Los productos sólo 3D no llevan ninguno. */
 export const VistaSchema = z.object({
   id: VistaIdSchema,
   nombre: z.string().min(1),
@@ -23,6 +31,7 @@ export const ZonaSchema = z.object({
   nombre: z.string().min(1),
   /** Color plano que identifica la zona en zones.png. */
   colorId: hex,
+  /** Desde dónde se ve: ids de `vistas` (2D) o de `modelo3d.vistas`. */
   vistas: z.array(VistaIdSchema).min(1),
   acabadosPermitidos: z.array(z.string().min(1)).min(1),
   colorPorDefecto: z.string().min(1),
@@ -114,6 +123,11 @@ export const Modelo3DSchema = z.object({
   ventana: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   pielFrente: ruta,
   pielAtras: ruta,
+  /** La piel vista de lado, para lo que se ve por todos lados: desde -x (derecha de quien lo usa) y desde +x. Las tres van juntas. */
+  pielDerecha: ruta.optional(),
+  pielIzquierda: ruta.optional(),
+  /** z0, z1, y0, y1 */
+  ventanaLados: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
   grano: ruta,
   trenza: ruta,
   /** Nombre de la malla en el GLB → zona y tipo de material. */
@@ -121,9 +135,11 @@ export const Modelo3DSchema = z.object({
     z.string(),
     z.object({
       zona: z.string().min(1).optional(),
-      tipo: z.enum(['piel', 'vivo', 'satin', 'agujeta', 'hule', 'hilo', 'orificio']),
+      tipo: z.enum(['piel', 'vivo', 'satin', 'agujeta', 'hule', 'hilo', 'orificio', 'tela', 'herraje']),
       color: hex.optional(),
       textura: ruta.optional(),
+      /** Tela: repeticiones de su textura por unidad. */
+      escalaTextura: z.number().positive().optional(),
     }),
   ),
   /** Logos que se pueden mover por la piel. */
@@ -131,18 +147,35 @@ export const Modelo3DSchema = z.object({
   aplicaciones: z.array(AplicacionSchema).default([]),
   /** Si falta, no se pueden agregar logos ni textos. */
   propios: PropiosSchema.optional(),
-  vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
+  vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par', 'unico']), giro: grados, inclinacion: grados })).min(1),
+  /** Centro y tamaño de lo que debe caber en pantalla en cualquier giro. Sin él, las medidas del guante. */
+  encuadre: z.object({ centro: z.tuple([z.number(), z.number()]), alto: z.number().positive(), ancho: z.number().positive() }).optional(),
   /** La hoja para el proveedor: qué vistas lleva siempre. */
   ficha: z.object({ vistas: z.array(z.string().min(1)).min(1) }).optional(),
+});
+
+/** El mismo modelo con cada ruta de archivo cambiada por `f`. */
+export const conRutas = (m: z.infer<typeof Modelo3DSchema>, f: (ruta: string) => string): z.infer<typeof Modelo3DSchema> => ({
+  ...m, glb: f(m.glb), pielFrente: f(m.pielFrente), pielAtras: f(m.pielAtras), grano: f(m.grano), trenza: f(m.trenza),
+  ...(m.pielDerecha && { pielDerecha: f(m.pielDerecha) }), ...(m.pielIzquierda && { pielIzquierda: f(m.pielIzquierda) }),
+  piezas: Object.fromEntries(Object.entries(m.piezas).map(([k, p]) => [k, p.textura ? { ...p, textura: f(p.textura) } : p])),
+  logos: Object.fromEntries(Object.entries(m.logos).map(([k, l]) => [k, { ...l, capas: l.capas.map((c) => ({ ...c, textura: f(c.textura) })), relieve: f(l.relieve), puntadas: f(l.puntadas) }])),
+});
+
+/** `public/moldes/index.json`: qué se puede diseñar, en el orden en que se ofrece. */
+export const IndiceSchema = z.object({
+  moldes: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), ruta, /** Su foto en blanco, para elegirlo. */ foto: ruta.optional() })).min(1),
 });
 
 export const MoldeSchema = z
   .object({
     id: z.string().min(1),
     nombre: z.string().min(1),
+    producto: ProductoSchema.default({ nombre: 'guante', genero: 'm' }),
     provisional: z.boolean().default(false),
     notaProvisional: z.string().optional(),
-    vistas: z.array(VistaSchema).min(1),
+    /** Capas 2D, para los equipos sin WebGL. */
+    vistas: z.array(VistaSchema).default([]),
     zonas: z.array(ZonaSchema).min(1),
     acabados: z.array(AcabadoSchema).min(1),
     areasLogo: z.array(AreaLogoSchema).default([]),
@@ -160,7 +193,15 @@ export const MoldeSchema = z
     unicos(m.zonas.map((z) => z.id), 'id de zona');
     unicos(m.zonas.map((z) => z.colorId.toUpperCase()), 'colorId de zona');
     unicos(m.vistas.map((v) => v.id), 'vista');
+    if (!m.vistas.length && !m.modelo3d) ctx.addIssue({ code: 'custom', message: 'Sin vistas 2D ni modelo 3D no hay qué enseñar' });
+    const lados = new Set([...m.vistas, ...(m.modelo3d?.vistas ?? [])].map((v) => v.id));
+    for (const { id, vista } of [...m.zonas.flatMap((z) => z.vistas.map((vista) => ({ id: `La zona ${z.id}`, vista }))), ...m.areasLogo.map((a) => ({ id: `El área ${a.id}`, vista: a.vista }))])
+      if (!lados.has(vista)) ctx.addIssue({ code: 'custom', message: `${id} usa una vista que no existe: ${vista}` });
     if (m.modelo3d) {
+      const { vistas, pielDerecha, pielIzquierda, ventanaLados } = m.modelo3d;
+      unicos(vistas.map((v) => v.id), 'vista 3D');
+      if (new Set(vistas.map((v) => v.guante === 'unico')).size > 1) ctx.addIssue({ code: 'custom', message: 'Un producto es un par o una sola pieza: «unico» va en todas sus vistas o en ninguna' });
+      if (new Set([pielDerecha, pielIzquierda, ventanaLados].map((v) => v === undefined)).size > 1) ctx.addIssue({ code: 'custom', message: 'pielDerecha, pielIzquierda y ventanaLados van juntas' });
       const zonas = new Set(m.zonas.map((z) => z.id));
       const conPieza = new Set<string>();
       for (const [nombre, p] of Object.entries(m.modelo3d.piezas)) {

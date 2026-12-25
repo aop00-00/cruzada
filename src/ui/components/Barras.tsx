@@ -133,10 +133,10 @@ export function RenglonEditor({ e, modo }: { e: EstadoEditor; modo: Modo }) {
       <button type="button" data-guia="listo" onClick={e.soltarLogo} className="h-11 shrink-0 rounded-full bg-marca px-5 text-[15px] font-semibold text-white active:brightness-125">Listo</button>
     </div>
   );
-  if (modo === 'logos') return <div className="flex w-full px-3"><Titulo titulo="Logos" detalle="Toca uno en el guante o agrega el tuyo" /></div>;
-  if (modo === 'vistas') return <div className="flex w-full px-3"><Titulo titulo="Vistas" detalle={e.modelo ? 'También lo giras con el dedo' : 'También cambias de lado deslizando el dedo'} /></div>;
+  if (modo === 'logos') return <div className="flex w-full px-3"><Titulo titulo="Logos" detalle={`Toca uno en ${e.t.el} o agrega el tuyo`} /></div>;
+  if (modo === 'vistas') return <div className="flex w-full px-3"><Titulo titulo="Vistas" detalle={e.modelo ? `También ${e.t.lo} giras con el dedo` : 'También cambias de lado deslizando el dedo'} /></div>;
   const r = ruta.zonas.find((z) => z.id === zona?.id), n = ruta.zonas.findIndex((z) => z.id === zona?.id), otras = ruta.faltan.filter((z) => z.id !== zona?.id), sigue = otras.find((z) => ruta.zonas.indexOf(z) > n) ?? otras[0];
-  if (!r || (!abierto && ruta.decididas === 0)) return <div className="flex w-full px-3"><Titulo titulo="Toca una parte del guante" detalle="Aquí le cambias el color y el acabado" /></div>;
+  if (!r || (!abierto && ruta.decididas === 0)) return <div className="flex w-full px-3"><Titulo titulo={`Toca una parte ${e.t.del}`} detalle="Aquí le cambias el color y el acabado" /></div>;
   return (
     <div className="flex w-full items-center gap-1 pr-1">
       <button type="button" onClick={() => pararEn(parada === 'completo' ? 'asomado' : 'completo')} aria-label={`${r.nombre}, ${r.color}, ${r.acabado}. Ver todas las partes`} data-cede-aqui className="flex h-[50px] min-w-0 flex-1 items-center gap-2 rounded-2xl pl-2 pr-0.5 text-left active:bg-white/10">
@@ -171,7 +171,7 @@ export function Dock({ e, modo }: { e: EstadoEditor; modo: Modo }) {
   }
   return (
     <ToolbarDock
-      key="guante" label="Qué cambiar del guante" active={abierto ? modo : null} pinned={fijos}
+      key="guante" label={`Qué cambiar ${e.t.del}`} active={abierto ? modo : null} pinned={fijos}
       items={[
         { id: 'color', label: 'Color', icon: <Palette {...ICONO} />, onClick: () => abrirModo('color'), guia: 'abrir-colores' },
         { id: 'acabado', label: 'Acabado', icon: <Contrast {...ICONO} />, onClick: () => abrirModo('acabado'), guia: 'abrir-acabados' },

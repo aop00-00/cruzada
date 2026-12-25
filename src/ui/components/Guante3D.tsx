@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Visor3D, type EstilosLogos3D, type EstilosZonas3D, type Modelo3D, type PoseLogo } from '../../engine3d';
+import type { Palabras } from '../../model/producto';
 import { duracionCamara } from '../guante';
 import { Gestos, type Toque } from '../gestos';
 import { seguirPostura } from '../postura';
 import { NoSePudo } from './NoSePudo';
 
 interface Props {
+  /** Cómo se llama lo que se enseña. */
+  nombre: Palabras;
   modelo: Modelo3D;
   urlBase: string;
   estilos: EstilosZonas3D;
@@ -23,8 +26,8 @@ interface Props {
   onLevantarLogo(id: string): boolean;
   /** Termina un gesto que movió, escaló o giró un logo. */
   onMoverLogo(id: string, pose: PoseLogo): void;
-  /** «Traer aquí» puso el logo en lo que se está viendo. */
-  onTraerLogo(id: string, pose: PoseLogo): void;
+  /** «Traer aquí» puso el logo en lo que se está viendo; null si de ese lado no hay dónde. */
+  onTraerLogo(id: string, pose: PoseLogo | null): void;
   /** El guante giró solo a esta vista. */
   onVista(id: string): void;
   /** El visor ya cargó, no se pudo (null) o dejó de existir. */
@@ -38,7 +41,7 @@ interface Props {
 const ESPERA_TRAER = 700;
 /** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige zona o logo; el logo elegido se mueve con el dedo. */
 export default function Guante3D(props: Props) {
-  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, soloVer, etiqueta } = props;
+  const { nombre, modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, soloVer, etiqueta } = props;
   const lienzo = useRef<HTMLCanvasElement>(null);
   const visor = useRef<Visor3D | null>(null);
   const gestos = useRef<Gestos | null>(null);
@@ -152,9 +155,10 @@ export default function Guante3D(props: Props) {
   }, [fuera, vista, logoSeleccionado]);
 
   const traer = () => {
-    const pose = logoSeleccionado && visor.current?.traerLogo(logoSeleccionado);
-    if (!pose) return;
+    if (!logoSeleccionado || !visor.current) return;
+    const pose = visor.current.traerLogo(logoSeleccionado);
     props.onTraerLogo(logoSeleccionado, pose);
+    if (!pose) return;
     lienzo.current?.focus({ preventScroll: true }); // el botón desaparece: con teclado se sigue moviendo desde aquí
   };
 
@@ -200,7 +204,7 @@ export default function Guante3D(props: Props) {
       )}
       {!listo && (
         <div className="absolute inset-0" aria-live="polite">
-          {typeof estado === 'object' ? <NoSePudo titulo="No se pudo mostrar el guante" error={estado.error} /> : <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando guante…</p>}
+          {typeof estado === 'object' ? <NoSePudo titulo={`No se pudo mostrar ${nombre.el}`} error={estado.error} /> : <p className="grid h-full place-items-center text-[15px] text-white/80">Cargando {nombre.nombre}…</p>}
         </div>
       )}
     </div>

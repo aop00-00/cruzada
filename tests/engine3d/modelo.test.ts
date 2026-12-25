@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MoldeSchema } from '../../src/model/molde';
+import { conRutas, IndiceSchema, MoldeSchema } from '../../src/model/molde';
 import { RAIZ } from '../helpers/plataformaNode';
 
 const carpeta = join(RAIZ, 'public/moldes/agujeta');
@@ -91,3 +91,29 @@ describe('modelo 3D del guante', () => {
     expect(r.error!.issues.map((i) => i.message).join(' ')).toMatch(/espada/);
   });
 });
+
+const { moldes } = IndiceSchema.parse(JSON.parse(readFileSync(join(RAIZ, 'public/moldes/index.json'), 'utf8')));
+for (const { id, nombre, ruta, foto } of moldes) {
+  const suya = join(RAIZ, 'public', ruta);
+  // Uno que apenas se está haciendo todavía no trae su molde.
+  describe.runIf(existsSync(join(suya, 'molde.json')))(`producto ${nombre}`, () => {
+    it('cumple el contrato y trae todos sus archivos', () => {
+      const m = MoldeSchema.parse(JSON.parse(readFileSync(join(suya, 'molde.json'), 'utf8'))), m3 = m.modelo3d!;
+      expect(m.id).toBe(id);
+      conRutas(m3, (r) => { expect(existsSync(join(suya, r)), r).toBe(true); return r; });
+      if (foto) expect(existsSync(join(RAIZ, 'public', foto)), foto).toBe(true);
+      const g = leerGlb(join(suya, m3.glb)), mallas = new Map(g.meshes.map((x) => [x.name, x.primitives[0]!]));
+      expect([...mallas.keys()].sort()).toEqual(Object.keys(m3.piezas).sort());
+      for (const [pieza, p] of Object.entries(m3.piezas)) {
+        const a = mallas.get(pieza)!.attributes;
+        expect(a, pieza).toHaveProperty('NORMAL');
+        expect(a, pieza).toHaveProperty('COLOR_0');
+        if (p.textura || p.tipo === 'agujeta' || p.tipo === 'tela') expect(a, pieza).toHaveProperty('TEXCOORD_0');
+      }
+      expect(new Set(g.nodes.filter((x) => x.mesh !== undefined).map((x) => JSON.stringify([x.scale, x.translation]))).size).toBe(1);
+      const tri = g.meshes.reduce((s, x) => s + g.accessors[x.primitives[0]!.indices]!.count / 3, 0), unico = m3.vistas[0]!.guante === 'unico';
+      expect(tri).toBeLessThan(unico ? 150_000 : 230_000);
+      expect(m3.vistas.some((v) => v.id === m3.ficha!.vistas[0])).toBe(true);
+    });
+  });
+}

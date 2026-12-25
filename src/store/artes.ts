@@ -84,6 +84,11 @@ export function crearArtes({ propios, catalogo, urlCatalogo, leerArchivo }: Orig
       fijos = new Set(elementos.map(claveDeArte));
       await Promise.allSettled(elementos.map(obtener));
     },
+    /** Se dejó de ver este producto: sus dibujos se vuelven a preparar si regresa. */
+    soltar() {
+      fijos = new Set();
+      estado.setState({ listos: new Map(), fallas: new Map() });
+    },
   };
 }
 

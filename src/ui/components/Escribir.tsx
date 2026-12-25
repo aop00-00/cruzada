@@ -18,7 +18,7 @@ function cuerpo(letra: string, t: string) {
 
 /** Escribir un nombre y escoger su letra sin perder de vista el guante: una hoja abajo, con «Agregar» junto al pulgar. */
 export function Escribir({ actual, onListo, onCerrar }: { actual?: Texto; /** Devuelve false si no se pudo: la hoja sigue abierta. */ onListo(t: Texto): Promise<boolean>; onCerrar(): void }) {
-  const { catalogo, urlCatalogo } = useServicios(), letras = catalogo.tipografias.tipografias, dialogo = useDialogo(onCerrar);
+  const { catalogo, urlCatalogo, t } = useServicios(), letras = catalogo.tipografias.tipografias, dialogo = useDialogo(onCerrar);
   const campo = useRef<HTMLInputElement>(null), fila = useRef<HTMLDivElement>(null), preparando = useUI((s) => s.preparando);
   const [texto, setTexto] = useState(actual?.texto ?? ''), [tipografiaId, setTipografia] = useState(actual?.tipografiaId ?? letras[0]!.id), [cargadas, setCargadas] = useState<ReadonlySet<string>>(new Set());
   const limpio = limpiarTexto(texto).trim(), nuevo = !actual;
@@ -54,7 +54,7 @@ export function Escribir({ actual, onListo, onCerrar }: { actual?: Texto; /** De
         </div>
         <div className="flex gap-2 px-4 pb-1 pt-3">
           <button type="button" onClick={onCerrar} className="h-[54px] rounded-[20px] px-5 text-[17px] font-medium text-white/90 active:bg-white/10">Cancelar</button>
-          <button type="button" onClick={() => void terminar()} aria-disabled={!limpio || preparando} className="h-[54px] flex-1 rounded-[20px] bg-white text-[17px] font-semibold text-tinta transition-[background-color,color] duration-150 active:bg-white/80 aria-disabled:bg-panel-2 aria-disabled:text-white/60">{preparando ? 'Un momento…' : actual ? 'Guardar' : 'Agregar al guante'}</button>
+          <button type="button" onClick={() => void terminar()} aria-disabled={!limpio || preparando} className="h-[54px] flex-1 rounded-[20px] bg-white text-[17px] font-semibold text-tinta transition-[background-color,color] duration-150 active:bg-white/80 aria-disabled:bg-panel-2 aria-disabled:text-white/60">{preparando ? 'Un momento…' : actual ? 'Guardar' : `Agregar ${t.al}`}</button>
         </div>
       </form>
       <Avisos donde="top-[66px]"><AvisoBreve /></Avisos>

@@ -12,6 +12,7 @@ import { Accion, Hoja } from '../components/Hoja';
 import { Logotipo } from '../components/Logotipo';
 import { MenuDiseno } from '../components/MenuDiseno';
 import { Muestra, PRINCIPAL, Redondo } from '../components/Piezas';
+import { useNuevo } from '../components/Productos';
 import { elegirArchivo } from '../elegirArchivo';
 import { exportar, importar } from '../entregar';
 import { abrirDiseno } from '../guante';
@@ -22,15 +23,24 @@ import { PORTADA } from './Bienvenida';
 const EN_SAFARI = (navigator as { standalone?: boolean }).standalone === false;
 const NOTA = 'mx-auto max-w-[560px] px-3 pt-5 text-sm leading-relaxed text-white/75';
 
-/** Los diseños guardados en este equipo. `tono`: el color del guante, para pintar su escenario. */
-export function MisDisenos({ tono }: { tono(zonas: Diseno['zonas']): string }) {
+/** Los diseños guardados en este equipo. `tono`: el color de cada uno, para pintar su escenario. */
+export function MisDisenos({ tono }: { tono(d: Diseno): string }) {
   const servicios = useServicios(), { biblioteca, visor } = servicios, { disenos, guardado, ilegibles } = useStore(biblioteca.estado), cargado = useStore(visor, (s) => !!s.actual);
-  const [menuDe, setMenuDe] = useState<Diseno | null>(null), [respaldo, setRespaldo] = useState(false), titulo = useRef<HTMLHeadingElement>(null);
+  const [menuDe, setMenuDe] = useState<Diseno | null>(null), [respaldo, setRespaldo] = useState(false), titulo = useRef<HTMLHeadingElement>(null), nuevo = useNuevo();
   useEffect(() => titulo.current?.focus({ preventScroll: true }), []); // con teclado o lector de pantalla se sigue desde aquí
 
   // Al salir del editor se guarda lo pendiente; después se actualizan las fotos que hagan falta.
   useEffect(() => void biblioteca.cerrar().catch(() => undefined), [biblioteca]);
-  useEffect(() => { if (cargado) void biblioteca.retratos(); }, [biblioteca, disenos, cargado]);
+  useEffect(() => {
+    if (!cargado) return;
+    let vivo = true;
+    void biblioteca.retratos().then(() => {
+      // Los de otro producto (llegaron en un respaldo) necesitan su modelo: se carga aquí detrás, con un diseño nuevo que no se guarda.
+      const otro = vivo ? biblioteca.porRetratar() : null;
+      if (otro) biblioteca.nuevo(otro);
+    });
+    return () => { vivo = false; };
+  }, [biblioteca, disenos, cargado]);
 
   return (
     <div className="mis-disenos absolute inset-0 z-10 flex flex-col">
@@ -47,21 +57,22 @@ export function MisDisenos({ tono }: { tono(zonas: Diseno['zonas']): string }) {
         {guardado === 'error' && <p className="mx-auto max-w-[560px] px-3 pb-4 text-[15px] font-medium">Este equipo no está dejando guardar. Exporta tus diseños para no perderlos al cerrar la app.</p>}
         {disenos.length ? (
           <ul className="mx-auto grid max-w-[1100px] grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-2.5">
-            {disenos.map((d) => <li key={d.id}><Banda d={d} hex={tono(d.zonas)} onAbrir={() => void abrirDiseno(servicios, d.id)} onMenu={() => setMenuDe(d)} /></li>)}
+            {disenos.map((d) => <li key={d.id}><Banda d={d} hex={tono(d)} onAbrir={() => void abrirDiseno(servicios, d)} onMenu={() => setMenuDe(d)} /></li>)}
           </ul>
         ) : (
           <div className="grid h-full place-content-center justify-items-center gap-5 text-center">
             <img src={PORTADA} alt="" className="h-[38dvh]" />
-            <p className="max-w-[260px] text-balance text-[17px] leading-snug text-white/85">Tu primer guante va a aparecer aquí.</p>
+            <p className="max-w-[260px] text-balance text-[17px] leading-snug text-white/85">Tu primer diseño va a aparecer aquí.</p>
           </div>
         )}
         {EN_SAFARI && disenos.length > 0 && <p className={NOTA}>Agrega Cruzada a tu pantalla de inicio (Compartir → Agregar a inicio) y úsala desde ahí: Safari puede borrar los diseños si pasa una semana sin abrirla. Para llevarte los que ya tienes, expórtalos e impórtalos allá.</p>}
         {ilegibles > 0 && <p className={NOTA}>{ilegibles === 1 ? 'Hay un diseño' : `Hay ${ilegibles} diseños`} que esta versión de la app no puede abrir. No se {ilegibles === 1 ? 'borró' : 'borraron'}: actualiza la app.</p>}
       </main>
       <BarraAbajo renglon={<p data-cede-aqui className="w-full px-3 text-[15px] text-texto-2">{disenos.length === 0 ? 'Se guardan solos en este equipo' : disenos.length === 1 ? '1 diseño guardado en este equipo' : `${disenos.length} diseños guardados en este equipo`}</p>}>
-        <button type="button" data-guia="nuevo" onClick={() => void abrirDiseno(servicios, null)} className={PRINCIPAL}><Plus size={23} strokeWidth={2.4} aria-hidden />Nuevo diseño</button>
+        <button type="button" data-guia="nuevo" onClick={nuevo.empezar} className={PRINCIPAL}><Plus size={23} strokeWidth={2.4} aria-hidden />Nuevo diseño</button>
       </BarraAbajo>
 
+      {nuevo.hoja}
       {menuDe && <MenuDiseno diseno={menuDe} onCerrar={() => setMenuDe(null)} />}
       {respaldo && (
         <Hoja titulo="Respaldo de tus diseños" onCerrar={() => setRespaldo(false)}>
@@ -79,12 +90,12 @@ const QUE_FALTA: Record<PasoId, string> = { colores: 'Falta pintar', logos: 'Fal
 
 /** Cada diseño es su propio escenario: la misma luz con la que se ve al abrirlo, y en qué paso se quedó. */
 function Banda({ d, hex, onAbrir, onMenu }: { d: Diseno; hex: string; onAbrir(): void; onMenu(): void }) {
-  const { biblioteca, catalogo, molde, modelo } = useServicios(), avance = useAvance((s) => avanceDe(d.id, s)), foto = useStore(biblioteca.estado, (s) => s.miniaturas[d.id]?.imagen);
-  const { actual, pasos, cambio, vistasVistas, mandado, fichaVieja } = calcularRuta(d, molde, catalogo, avance, !!modelo), paso = actual === 'mandar' && mandado ? 'Ya tienes la ficha' : QUE_FALTA[actual];
+  const servicios = useServicios(), { biblioteca, catalogo } = servicios, { molde, modelo, negado, t } = servicios.de(d.moldeId), avance = useAvance((s) => avanceDe(d.id, s)), foto = useStore(biblioteca.estado, (s) => s.miniaturas[d.id]?.imagen);
+  const { actual, pasos, cambio, vistasVistas, mandado, fichaVieja } = calcularRuta(d, molde, catalogo, avance, !!modelo || negado), paso = actual === 'mandar' && mandado ? 'Ya tienes la ficha' : QUE_FALTA[actual];
   const detalle = fichaVieja ? 'Ficha sin actualizar' : actual === 'colores' || (actual === 'revisar' && (cambio || vistasVistas.length)) ? pasos.find((p) => p.id === actual)!.detalle : hace(d.editado);
   return (
     <div className="banda relative overflow-hidden rounded-[24px]" style={{ background: pinturaChica(hex) }}>
-      <button type="button" onClick={onAbrir} aria-label={`Abrir ${d.nombre}. ${paso}, ${detalle}`} className="flex h-[136px] w-full text-left active:bg-white/5">
+      <button type="button" onClick={onAbrir} aria-label={`Abrir ${d.nombre}, ${t.nombre}. ${paso}, ${detalle}`} className="flex h-[136px] w-full text-left active:bg-white/5">
         <span className="flex w-[46%] min-w-0 flex-col pb-4 pl-4 pt-4">
           <span className="titulo line-clamp-2 text-[19px] leading-[23px] wrap-anywhere max-[374px]:text-[17px]">{d.nombre}</span>
           <span className="mt-auto block text-[15px] font-medium leading-5">{paso}</span>
@@ -95,7 +106,7 @@ function Banda({ d, hex, onAbrir, onMenu }: { d: Diseno; hex: string; onAbrir():
         </span>
         <span className="relative flex-1">
           {foto ? <img src={foto} alt="" className="aparece absolute right-11 top-2 h-[146px] max-w-none max-[389px]:right-9 max-[389px]:top-3 max-[389px]:h-[128px]" /> : (
-            // Mientras no hay foto: los colores del guante.
+            // Mientras no hay foto: los colores del diseño.
             <span className="absolute inset-y-0 right-14 flex items-center gap-1.5">
               {[...new Set(Object.values(d.zonas).map((z) => hexDeColor(catalogo, z.colorId) ?? '#ffffff'))].slice(0, 5).map((c) => <Muestra key={c} hex={c} className="h-6 w-6" />)}
             </span>

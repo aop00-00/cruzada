@@ -229,10 +229,19 @@ dialog::backdrop {
 
 /* ---------- Bienvenida ---------- */
 /* El guante se desvanece justo donde empieza el logotipo, mida lo que mida la pantalla y la letra. */
-.portada { --frase: calc(74px + 13.5rem + min(22vw, 100px)); height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
+.portada { --frase: calc(74px + 17.75rem + min(22vw, 100px)); height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
 .portada img { position: absolute; top: 1dvh; left: 52%; height: calc((100dvh - var(--frase)) * 1.28); max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bienvenida:has(.no-se-ve) > .portada { --frase: calc(74px + 22.25rem + min(22vw, 100px)); }
 @keyframes llega { from { transform: translateX(-50%) translateY(2.5%) scale(1.035); } }
 .titular { font-size: clamp(2rem, 10.6vw, 3rem); line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+
+/* Lo que se puede diseñar: su foto en blanco y su nombre. Los tres caben en una fila desde 280 px. */
+.productos { display: flex; gap: 8px; }
+.producto { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 11px; border-radius: 20px; background: radial-gradient(90% 75% at 50% 38%, #4b4d56, var(--color-panel-2)); font-size: min(1.0625rem, 5.2vw); font-weight: 600; line-height: 1.25; transition: transform 0.15s; touch-action: manipulation; }
+.producto:active { transform: scale(0.97); }
+.producto:disabled { opacity: 0.45; }
+.producto img { height: min(5rem, 22vw); width: 100%; object-fit: contain; }
+.producto span { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Con lugar a lo ancho: la frase a un lado y el guante al otro. Es la misma medida que usa Escena.tsx. */
 @media (orientation: landscape) and (max-height: 500px), (min-width: 760px) {
@@ -241,11 +250,15 @@ dialog::backdrop {
   .bienvenida > div:last-child { width: min(26rem, 44%); margin-block: auto; margin-left: max(0px, calc(50% - 34rem)); }
   .titular { font-size: clamp(2rem, 11dvh, 4rem); }
 }
-@media (orientation: landscape) and (max-height: 500px) { .titular { font-size: clamp(1.75rem, 9dvh, 2.4rem); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .titular { font-size: clamp(1.75rem, 9dvh, 2.4rem); }
+  .bienvenida .producto { font-size: min(1.0625rem, 2.2vw); }
+  .bienvenida .producto img { height: 3.25rem; }
+}
 /* Donde no caben el logotipo y el guante, basta con el guante: también trae la marca. */
-@media (orientation: portrait) and (max-height: 33.75em), (orientation: landscape) and (max-height: 24em), (orientation: landscape) and (max-height: 500px) and (max-width: 47em) {
+@media (orientation: portrait) and (max-height: 33.75em), (orientation: landscape) and (max-height: 26em), (orientation: landscape) and (max-height: 500px) and (max-width: 47em) {
   .firma { display: none; }
-  .portada { --frase: calc(13px + 13.5rem + min(22vw, 100px)); }
+  .portada { --frase: calc(13px + 17.75rem + min(22vw, 100px)); }
 }
 
 /* ---------- Cajón y barra de abajo ---------- */

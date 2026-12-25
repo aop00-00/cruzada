@@ -32,16 +32,17 @@ export interface Fotos {
 /** Se cerró la hoja o cambió el guante: lo que se estaba haciendo ya no sirve. */
 class Cancelado extends Error {}
 /** El guante 3D no terminó de cargar: hay que abrir la app otra vez, no repetir la foto. */
-class SinGuante extends Error {}
+class SinModelo extends Error {}
 
 /** El guante 3D, en cuanto termine de cargar. */
-async function visorListo({ visor }: Servicios, sigue: () => boolean): Promise<Visor3D> {
-  while (visor.getState().actual === undefined) {
+async function visorListo({ visor, modelo }: Servicios, sigue: () => boolean): Promise<Visor3D> {
+  // El de otro producto todavía puede estar en pantalla.
+  while (visor.getState().actual === undefined || (visor.getState().actual && visor.getState().actual!.modelo !== modelo)) {
     if (!sigue()) throw new Cancelado();
     await espera(120);
   }
   const { actual } = visor.getState();
-  if (!actual) throw new SinGuante('El guante no terminó de cargar');
+  if (!actual) throw new SinModelo('El modelo 3D no terminó de cargar');
   return actual;
 }
 
@@ -63,15 +64,15 @@ async function fotografiar(s: Servicios, d: Diseno, avanzar: (parte: number) => 
       if (r) return r;
       await espera(500); // el equipo le quitó la tarjeta de video a la app por un momento
     }
-    throw new Error('El guante no se dejó fotografiar');
+    throw new Error('El modelo no se dejó fotografiar');
   };
   const listo = async () => { avanzar(++hechos / pasos); await espera(0); };
 
-  const vistas: Fotos['vistas'] = [], cerca: Fotos['logos'] = new Map(), guantes = new Map<string, 'izquierdo' | 'derecho'>();
+  const vistas: Fotos['vistas'] = [], cerca: Fotos['logos'] = new Map(), guantes = new Map<string, Exclude<(typeof modelo.vistas)[number]['guante'], 'par'>>();
   const agregar = async (v: (typeof modelo.vistas)[number]) => {
     const r = await tomar({ vista: v, alto: ALTO_VISTA, suelto: true });
     if (v.guante !== 'par') guantes.set(v.id, v.guante);
-    vistas.push({ id: v.id, nombre: v.nombre, guante: `guante ${v.guante}`, foto: enFoto(r.lienzo), plano: r.plano! });
+    vistas.push({ id: v.id, nombre: v.nombre, guante: v.guante === 'unico' ? '' : `guante ${v.guante}`, foto: enFoto(r.lienzo), plano: r.plano! });
   };
   try {
     for (const id of fijas) {
@@ -115,7 +116,7 @@ async function unaVista(s: Servicios, d: Diseno, id: string, sigue: () => boolea
     if (r) return enFoto(r.lienzo);
     await espera(500);
   }
-  throw sigue() ? new Error('El guante no se dejó fotografiar') : new Cancelado();
+  throw sigue() ? new Error('El modelo no se dejó fotografiar') : new Cancelado();
 }
 
 /** Sin 3D: los lados del guante plano. Ahí los logos van impresos en su lugar de siempre. */
@@ -201,7 +202,7 @@ const FOTOS = 'fotos';
 export function useFicha(servicios: Servicios, diseno: Diseno, cual: string) {
   const [fotos, setFotos] = useState<Fotos | null>(null), [hojas, setHojas] = useState<Record<string, Hoja>>({}), [parte, setParte] = useState(0), [intento, setIntento] = useState(0);
   /** Qué no se pudo hacer: las fotos, o una imagen en particular. Una vista que falla no impide mandar la ficha. */
-  const [fallas, setFallas] = useState<Partial<Record<string, 'otra vez' | 'sin guante'>>>({});
+  const [fallas, setFallas] = useState<Partial<Record<string, 'otra vez' | 'sin modelo'>>>({});
   const clave = loQueSeManda({ ...diseno, notas: undefined }), actual = useRef(diseno), { nombre, notas } = diseno;
   actual.current = diseno;
   // También aquí: al cerrar la hoja ya no hay estado de dónde sacar las direcciones que hay que soltar.
@@ -215,7 +216,7 @@ export function useFicha(servicios: Servicios, diseno: Diseno, cual: string) {
   const fallar = (id: string, e: unknown) => {
     if (e instanceof Cancelado) return;
     console.error(e);
-    setFallas((f) => ({ ...f, [id]: e instanceof SinGuante ? 'sin guante' : 'otra vez' }));
+    setFallas((f) => ({ ...f, [id]: e instanceof SinModelo ? 'sin modelo' : 'otra vez' }));
   };
   const olvidar = (id: string) => setFallas((f) => (f[id] ? { ...f, [id]: undefined } : f));
 
@@ -291,7 +292,7 @@ export function useFicha(servicios: Servicios, diseno: Diseno, cual: string) {
     /** Cuánto lleva la primera vez, de 0 a 1. */
     parte: fotos ? 0.95 : parte * 0.95,
     falla,
-    reintentar: () => falla === 'sin guante' ? location.reload() : fallas[FOTOS] || cual === COMPLETA ? setIntento((n) => n + 1) : setVuelta((n) => n + 1),
+    reintentar: () => falla === 'sin modelo' ? location.reload() : fallas[FOTOS] || cual === COMPLETA ? setIntento((n) => n + 1) : setVuelta((n) => n + 1),
     sinDibujo: fotos?.sinDibujo ?? [], plana: !!fotos?.plana,
   };
 }

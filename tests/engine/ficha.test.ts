@@ -96,6 +96,19 @@ describe('la hoja', () => {
     }
   });
 
+  it('cuatro vistas de un producto ancho van de dos en dos; las del par, en una fila', () => {
+    const titulos = (par: boolean) => {
+      const f = ficha(crearDiseno(molde, catalogo), 4), y = new Set<number>(), ancha = () => { const c = plataformaNode.crearCanvas(1100, 1000); return { imagen: c as unknown as CanvasImageSource, ancho: 1100, alto: 1000 }; };
+      componerFicha({ ...plataformaNode, crearCanvas: (w, h) => {
+        const c = plataformaNode.crearCanvas(w, h), x = c.getContext('2d')!, g = x.fillText.bind(x);
+        x.fillText = (t: string, a: number, b: number) => { if (t === 'DORSO') y.add(b); g(t, a, b); };
+        return c;
+      } }, { ...f, datos: { ...f.datos, par }, vistas: f.vistas.map((v) => (par ? v : { ...v, foto: ancha() })) });
+      return y.size;
+    };
+    expect([titulos(false), titulos(true)]).toEqual([2, 1]);
+  });
+
   it('nada se escribe fuera de la hoja ni encima de otra cosa, ni con todo lleno', () => {
     for (const [d, n] of [[crearDiseno(molde, catalogo), 3], [lleno(), 4], [{ ...lleno(), notas: 'a\n'.repeat(299) }, 4]] as const) {
       const escrito: { t: string; a: number; b: number; y: number }[] = [];

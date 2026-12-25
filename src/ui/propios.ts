@@ -21,7 +21,7 @@ const mientras = (vale: () => boolean, trabajo: Promise<boolean>) => new Promise
 });
 
 /** Lo que se hace con los logos y textos propios. El dibujo se prepara antes de tocar el diseño: nunca se ve a medias. */
-export function accionesPropios({ artes, almacen, visor, modelo, molde, catalogo }: Servicios) {
+export function accionesPropios({ artes, almacen, visor, modelo, molde, catalogo, t }: Servicios) {
   const propios = modelo && molde.modelo3d?.propios;
 
   /** Prepara un dibujo y, si el diseño sigue abierto y no se canceló, hace algo con él. `nuevo`: va a ocupar un lugar más. */
@@ -56,7 +56,7 @@ export function accionesPropios({ artes, almacen, visor, modelo, molde, catalogo
     if (actual === undefined) return new Promise<void>((ok, mal) => {
       const dejar = visor.subscribe(() => { dejar(); guanteListo().then(ok, mal); });
     });
-    if (!actual) throw new ErrorDeImagen('El guante no cargó y no hay dónde poner el logo. Revisa tu conexión y vuelve a abrir la app.');
+    if (!actual) throw new ErrorDeImagen(`${t.El} no cargó y no hay dónde poner el logo. Revisa tu conexión y vuelve a abrir la app.`);
   }
 
   /** Lugar para uno nuevo, en lo que se está viendo. */
@@ -64,11 +64,11 @@ export function accionesPropios({ artes, almacen, visor, modelo, molde, catalogo
     const v = visor.getState().actual!;
     let l = v.lugarNuevo(arte.medida, arte.escala);
     if (!l) {
-      // Se está viendo la abertura, o muy de canto: se pone en la primera vista.
+      // Se está viendo la abertura, muy de canto o por donde no hay piel: se pone en la primera vista.
       const vista = modelo!.vistas[0]!.id;
       v.irAVista(vista, 0);
       useUI.getState().marcarVista3d(vista);
-      l = v.lugarNuevo(arte.medida, arte.escala);
+      l = v.lugarNuevo(arte.medida, arte.escala, true);
     }
     if (!l) throw new Error('No hay lugar para el logo');
     return { ...l.pose, zona: l.zona, aplicacionId: propios!.aplicacion };
@@ -99,7 +99,7 @@ export function accionesPropios({ artes, almacen, visor, modelo, molde, catalogo
     }
   }
   const advertir = (arte: Arte) => {
-    const aviso = arte.aviso ?? (arte.detalle < DETALLE_MINIMO ? 'La imagen es pequeña y puede verse borrosa en el guante. Si tienes una más grande o en SVG, súbela mejor.' : null);
+    const aviso = arte.aviso ?? (arte.detalle < DETALLE_MINIMO ? `La imagen es pequeña y puede verse borrosa en ${t.el}. Si tienes una más grande o en SVG, súbela mejor.` : null);
     if (aviso) useUI.getState().avisar(aviso, 'mal');
   };
 

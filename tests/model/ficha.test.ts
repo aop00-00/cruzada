@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { datosDeFicha } from '../../src/model/ficha';
 import { MoldeSchema } from '../../src/model/molde';
-import { catalogo, leer, molde } from '../helpers/datos';
+import { careta, catalogo, leer, molde } from '../helpers/datos';
 import { imagen, texto } from '../helpers/elementos';
 
 const nuevo = (cambios: Partial<Diseno> = {}): Diseno => ({ ...crearDiseno(molde, catalogo, 'Rojo'), ...cambios });
@@ -77,4 +77,11 @@ describe('la ficha en el molde', () => {
   it('todas las aplicaciones con color dicen de qué es', () => {
     for (const a of molde.modelo3d!.aplicaciones) if (a.tecnica !== 'grabado') expect(a.insumo, a.id).toBeTruthy();
   });
+});
+
+it('dice qué producto es y si va en par', () => {
+  expect(datosDeFicha(nuevo(), molde, catalogo)).toMatchObject({ producto: { nombre: 'guante', genero: 'm' }, par: true });
+  const d = datosDeFicha(crearDiseno(careta, catalogo, 'Azul'), careta, catalogo);
+  expect(d).toMatchObject({ producto: { nombre: 'careta', genero: 'f' }, par: false, molde: 'Careta de prueba' });
+  expect(d.logos.map((l) => l.id).sort()).toEqual(['espada', 'ovalo']);
 });

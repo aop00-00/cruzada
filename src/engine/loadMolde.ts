@@ -1,5 +1,5 @@
 import { cargarJson } from '../model/cargar';
-import { MoldeSchema, type Molde, type VistaId } from '../model/molde';
+import { conRutas, IndiceSchema, MoldeSchema, type Molde, type VistaId } from '../model/molde';
 import { RenderizadorVista } from './compose';
 import type { ImagenFuente, Plataforma, Resolucion } from './types';
 import { ctx2d } from './types';
@@ -10,6 +10,27 @@ export type CapaArchivo = 'base' | 'shading' | 'highlights' | 'zones' | 'fixed';
 /** Carga y valida public/moldes/{id}/molde.json. */
 export function cargarMolde(urlBase: string, fetchFn?: typeof fetch): Promise<Molde> {
   return cargarJson(`${sinBarra(urlBase)}/molde.json`, MoldeSchema, fetchFn);
+}
+
+/** La huella de los archivos 3D de los productos que no van en lo que se guarda al abrir la app (vite.config.ts). */
+declare const __VERSIONES__: Record<string, string>;
+const VERSIONES: Record<string, string> = typeof __VERSIONES__ === 'undefined' ? {} : __VERSIONES__;
+
+export interface ProductoCargado { molde: Molde; urlMolde: string; foto: string | null }
+
+/** Todo lo que se puede diseñar, según `moldes/index.json`. Uno que no se pueda leer no impide usar los demás. */
+export async function cargarProductos(base: string, fetchFn?: typeof fetch): Promise<ProductoCargado[]> {
+  const { moldes } = await cargarJson(`${base}moldes/index.json`, IndiceSchema, fetchFn);
+  const leidos = await Promise.allSettled(moldes.map(async ({ id, ruta, foto }): Promise<ProductoCargado> => {
+    const urlMolde = `${base}${ruta}`, molde = await cargarMolde(urlMolde, fetchFn), v = VERSIONES[id];
+    // Con su versión en la dirección, al publicar un modelo nuevo no se usa el que ya estaba guardado en el equipo.
+    if (v && molde.modelo3d) molde.modelo3d = conRutas(molde.modelo3d, (r) => (r.startsWith('../') ? r : `${r}?v=${v}`));
+    return { molde, urlMolde, foto: foto ? `${base}${foto}` : null };
+  }));
+  for (const r of leidos) if (r.status === 'rejected') console.error(r.reason);
+  const buenos = leidos.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (!buenos.length) throw (leidos[0] as PromiseRejectedResult).reason;
+  return buenos;
 }
 
 /**

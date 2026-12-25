@@ -32,7 +32,7 @@ export function Panel({ e, modo, nivel }: Props & { modo: Modo }) {
 function PanelZona({ e, nivel, primero }: Props & { primero: 'color' | 'acabado' }) {
   const { zona, zd, ruta } = e;
   if (nivel === 'lista') return <ListaPartes e={e} />;
-  if (!zona || !zd) return <p className="px-5 py-4 text-[15px] text-texto-2">Toca una parte del guante para darle color.</p>;
+  if (!zona || !zd) return <p className="px-5 py-4 text-[15px] text-texto-2">Toca una parte {e.t.del} para darle color.</p>;
   const hex = ruta.zonas.find((z) => z.id === zona.id)?.hex ?? '#fff', todo = nivel === 'todo';
   const logo = e.modelo && logoDeZona(e.modelo, zona.id)?.id;
   const color = <Colores key={`${zona.id} ${nivel}`} forma={todo ? 'grid' : 'row'} colores={e.coloresDe(zd.materialId)} colorId={zd.colorId} onElegir={e.ponerColorZona} guia={primero === 'color' ? 'colores' : undefined} />;
@@ -40,9 +40,9 @@ function PanelZona({ e, nivel, primero }: Props & { primero: 'color' | 'acabado'
   return primero === 'color' ? <>{color}{todo && <div className="aparece mt-3">{acabado}</div>}</> : <>{acabado}{todo && <div className="aparece mt-3">{color}</div>}</>;
 }
 
-function ListaPartes({ e: { ruta, zona, servicios } }: { e: EstadoEditor }) {
+function ListaPartes({ e: { ruta, zona, servicios, t } }: { e: EstadoEditor }) {
   return (
-    <ul className="aparece px-2 pb-2" aria-label="Partes del guante">
+    <ul className="aparece px-2 pb-2" aria-label={`Partes ${t.del}`}>
       {ruta.zonas.map((z) => (
         <li key={z.id}>
           <button type="button" aria-pressed={z.id === zona?.id} data-guia={`parte:${z.id}`} onClick={() => { irAZona(servicios, z.id); pararEn('asomado'); }} className="group flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-white/10 aria-pressed:bg-white/10">
@@ -157,7 +157,7 @@ export function pestanaDeLogo(e: EstadoEditor) {
 function TiraVistas({ e, vistas, guia }: { e: EstadoEditor; vistas?: string[]; guia?: boolean }) {
   const { fotos, de } = useFotos(), mias = de.startsWith(`${e.diseno.id} `), actual = usePostura((s) => s.vista);
   return (
-    <div role="group" aria-label="Vistas del guante" className="flex shrink-0 gap-1.5 px-3">
+    <div role="group" aria-label={`Vistas ${e.t.del}`} className="flex shrink-0 gap-1.5 px-3">
       {e.vistas.map((v) => {
         const vista = vistas?.includes(v.id);
         return (

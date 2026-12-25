@@ -3,18 +3,32 @@ import { crearDiseno } from '../../src/model/diseno';
 import { calcularRuta, huella, SIN_AVANCE, type Avance } from '../../src/model/ruta';
 import { aprendio, cerrarSenal, encenderGuia, useGuia, type Leccion } from '../../src/ui/guia/estado';
 import { senalDe, type Situacion } from '../../src/ui/guia/senal';
-import { catalogo, molde } from '../helpers/datos';
+import { palabras } from '../../src/model/producto';
+import { careta, catalogo, molde } from '../helpers/datos';
 
 const diseno = crearDiseno(molde, catalogo, 'Prueba'), vistas = molde.modelo3d!.vistas, dorso = { id: 'dorso', nombre: 'Dorso', acabados: 5 };
 const TODO: Leccion[] = ['empezar', 'zona', 'color', 'acabado', 'girar', 'logo', 'mover', 'aplicacion', 'revisar'];
 const senal = ({ avance = {}, ...s }: Partial<Omit<Situacion, 'ruta'>> & { avance?: Partial<Avance> } = {}) => {
   const con3D = s.con3D ?? true;
   return senalDe({
-    activa: true, pausa: false, despedida: false, sabe: ['empezar'], pantalla: 'editor', con3D, vistas, vista: 'dorso', pestana: 'color', viendoVistas: false, enLista: false,
+    activa: true, pausa: false, despedida: false, sabe: ['empezar'], pantalla: 'editor', con3D, t: palabras(molde.producto), vistas, vista: 'dorso', pestana: 'color', viendoVistas: false, enLista: false,
     zona: dorso, turno: false, logo: null, ruta: calcularRuta(diseno, molde, catalogo, { ...SIN_AVANCE, ...avance }, con3D), ...s,
   });
 };
 const listo = { asiVan: true, sinLogo: true };
+
+describe('la guía habla del producto abierto', () => {
+  it('concuerda con su género', () => {
+    const textos = (de: typeof molde) => {
+      const t = palabras(de.producto), n = Object.keys(calcularRuta(diseno, molde, catalogo, SIN_AVANCE, true)).length;
+      expect(n).toBeGreaterThan(0);
+      return [{}, { sabe: ['zona', 'color'] as Leccion[], avance: { zonas: ['dorso'] } }, { sabe: TODO, avance: { ...listo, vistas: vistas.map((v) => v.id) }, pantalla: 'revisar' as const }]
+        .map((s) => senal({ ...s, t })?.dice ?? '').join(' | ');
+    };
+    expect(textos(careta)).not.toMatch(/guante|completo|Mándalo/);
+    expect(textos(molde)).not.toMatch(/careta|completa\b|Mándala/);
+  });
+});
 
 describe('qué señala la guía', () => {
   it('la primera vez va de empezar a mandar, un paso a la vez', () => {

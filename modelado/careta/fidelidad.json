@@ -1,0 +1,56 @@
+{
+ "frente": {
+  "silueta_iou": 0.9833,
+  "desvio_medio_px": 4.42,
+  "p95_px": 11.0,
+  "alto_px": 1043,
+  "camara": {
+   "centro_x": 627.8,
+   "centro_y": 545.5,
+   "px_por_unidad": 76.3,
+   "distancia": 36.6,
+   "altura": 6.48
+  },
+  "silueta_iou_con_correas": 0.9726,
+  "nota": "La foto de frente no ensena las correas de arriba ni el cordon, que si salen en las otras tres: no cuentan en silueta_iou."
+ },
+ "atras": {
+  "silueta_iou": 0.9554,
+  "desvio_medio_px": 9.23,
+  "p95_px": 27.37,
+  "alto_px": 1056,
+  "camara": {
+   "centro_x": 624.5,
+   "centro_y": 634.0,
+   "px_por_unidad": 72.4,
+   "distancia": 50.0,
+   "altura": 5.95
+  }
+ },
+ "lado-derecho": {
+  "silueta_iou": 0.955,
+  "desvio_medio_px": 6.99,
+  "p95_px": 17.79,
+  "alto_px": 952,
+  "camara": {
+   "centro_x": 631.5,
+   "centro_y": 598.0,
+   "px_por_unidad": 71.9,
+   "distancia": 170.0,
+   "altura": 6.13
+  }
+ },
+ "lado-izquierdo": {
+  "silueta_iou": 0.9583,
+  "desvio_medio_px": 6.48,
+  "p95_px": 18.38,
+  "alto_px": 953,
+  "camara": {
+   "centro_x": 619.5,
+   "centro_y": 597.0,
+   "px_por_unidad": 71.9,
+   "distancia": 170.0,
+   "altura": 6.13
+  }
+ }
+}

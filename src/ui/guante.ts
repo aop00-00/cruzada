@@ -16,17 +16,28 @@ import type { EstadoEditor } from './useEditor';
 export const duracionCamara = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650);
 export const vibrar = (ms: number) => void navigator.vibrate?.(ms);
 
-/** Abre un diseño, o uno nuevo con null, y deja el guante de frente. */
-export async function abrirDiseno({ biblioteca, molde, modelo }: Servicios, id: string | null) {
-  if (id === null) biblioteca.nuevo();
-  else if (!(await biblioteca.abrir(id))) return;
-  const ui = useUI.getState();
-  ui.seleccionarLogo(null, molde.zonas[0]!.id); // la que se ve en la primera vista
-  ui.setPestana('color');
-  if (modelo) ui.setVista3d(modelo.vistas[0]!.id);
-  else ui.setVista(molde.vistas[0]!.id);
+/** Abre un diseño, o uno nuevo del producto `de`, y lo deja de frente. */
+export async function abrirDiseno(servicios: Servicios, que: { id: string } | { de: string }) {
+  const { biblioteca } = servicios, moldeId = 'de' in que ? que.de : biblioteca.estado.getState().disenos.find((d) => d.id === que.id)?.moldeId, s = servicios.de(moldeId ?? '');
+  if (s.negado) return useUI.getState().avisar(porQueNoSeVe([s]), 'mal');
+  if ('de' in que) biblioteca.nuevo(que.de);
+  else if (!(await biblioteca.abrir(que.id))) return;
+  deFrente(s);
   irA('editor');
 }
+
+/** La primera vista del producto, con la parte que en ella se ve. */
+export function deFrente({ molde, modelo }: Servicios) {
+  const ui = useUI.getState();
+  ui.seleccionarLogo(null, molde.zonas[0]!.id);
+  ui.setPestana('color');
+  if (modelo) ui.setVista3d(modelo.vistas[0]!.id);
+  else if (molde.vistas[0]) ui.setVista(molde.vistas[0].id);
+}
+
+/** Por qué no se pueden abrir unos productos en este equipo. */
+export const porQueNoSeVe = (cuales: Pick<Servicios, 't'>[]) =>
+  `Este equipo no puede mostrar ${cuales.map(({ t }) => t.el).join(' ni ')}: no tiene gráficos 3D. Usa otro celular o computadora.`;
 
 /** Elige una zona para cambiarla. Le toca a la guía preguntar por su color. */
 export function elegirZona(id: string) {

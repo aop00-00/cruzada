@@ -19,7 +19,7 @@ const SOLO_ARO = (s: SenalPuesta) => s.id === 'listo' || (s.id === 'sigue' && !s
 /**
  * La señal de la guía, como un reflector: lo señalado queda en la luz y la frase nunca cae sobre un título o un botón. Tiene cuatro lugares:
  * arriba del cajón, en el renglón que está sobre el dock (que se aparta), en el renglón de las vistas o junto a la parte del guante. Con los
- * controles en su columna, la frase va a un lado de ellos, sobre el escenario; sólo al revisar cae en su renglón, que ahí está libre.
+ * controles en su columna, lo del panel lleva la frase a un lado, sobre el escenario; lo demás, en su mismo renglón de siempre.
  */
 export function Reflector({ s }: { s: SenalPuesta }) {
   const tarjeta = useRef<HTMLDivElement>(null), [t, setT] = useState({ w: 240, h: 44 });
@@ -27,7 +27,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
 
   const { caja: c, discreta = false, enGuante } = s, alLado = useCajon((x) => x.alLado), revisa = useUI((x) => x.pantalla === 'revisar'), W = innerWidth, H = innerHeight, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
   const barra = caja('[data-barra]'), cajon = caja('[data-cajon]'), lienzo = caja('[data-guante]'), pasos = caja('[data-pasos]');
-  const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enColumna = deColumna && !enLaLista, enBarra = !enGuante && !deColumna && !pasos && !!barra && cy > barra.top, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
+  const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enBarra = !enGuante && !pasos && !!barra && cy > barra.top && cy < barra.bottom, enColumna = deColumna && !enLaLista && !enBarra, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
 
   // Donde cae la frase hay un renglón que dice algo menos urgente: mientras ella ocupa su lugar, se aparta.
   const cede = enColumna || (s.fuera && !enGuante) ? null : enLinea ? 'linea' : enBarra && !SOLO_ARO(s) ? 'barra' : null;
@@ -37,7 +37,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
     return () => { delete document.documentElement.dataset.cede; };
   }, [cede]);
 
-  const orilla = alLado && enGuante && lienzo ? lienzo.right : W, izq = (x: number) => entre(x - t.w / 2, (deColumna ? cajon.left : 0) + 10, orilla - t.w - 10);
+  const orilla = alLado && !deColumna && lienzo ? lienzo.right : W, izq = (x: number) => entre(x - t.w / 2, (deColumna ? cajon.left : 0) + 10, orilla - t.w - 10);
   const frase = (left: number, top: number) => <Tarjeta ref={tarjeta} left={Math.round(left)} top={Math.round(entre(top, 8, H - t.h - 8))} discreta={discreta || !!cede} de={s.de} onSkip={s.fija ? undefined : () => cerrarSenal(s.id)}>{s.dice}</Tarjeta>;
   const sombra = discreta || (s.id === 'empezar' && s.fija) ? 0 : (SOMBRA[s.id] ?? 0); // en la portada manda el guante: ahí no se apaga nada
 

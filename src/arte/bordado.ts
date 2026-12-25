@@ -2,12 +2,12 @@ import type { Dibujo } from '../engine3d/tipos';
 import { paleta, repartir } from './colores';
 import { extender, redimensionar } from './dibujo';
 import type { Color } from './fondo';
-import { abrir, adentro, ajustar, cercania, componentes, crecer, desenfocar, type Mascara } from './mapas';
+import { abrir, abrirColores, adentro, ajustar, caminos, cercania, componentes, crecer, desenfocar, esqueleto, type Mascara } from './mapas';
 
 /** Ancho del hilo, separación entre hilos y largo de puntada, en unidades del modelo. Los mismos del bordado de la marca. */
 const HILO = 0.037, SEPARACION = 0.031, LARGO = 0.3;
-/** Lo más angosto que puede quedar un trazo. */
-const FINITO = 0.022;
+/** Lo más angosto que se puede satinar. Las líneas más finas van con puntada corrida: ancho de su hilo y largo de cada puntada. */
+const FINITO = 0.022, LINEA = 0.026, PASO = 0.11;
 /** Un trazo más ancho que esto va de relleno; los angostos van satinados, de orilla a orilla. */
 const ANCHO_SATIN = 0.45;
 /** Qué tan de acuerdo deben estar las orillas (0 a 1) para saber hacia dónde cruza el hilo; si no, cuánto puede girar respecto al anterior. */
@@ -45,19 +45,21 @@ export function bordar(d: Dibujo, medida: [number, number]): Bordado {
   for (let i = 0; i < forma.length; i++) forma[i] = chico.datos[i * 4 + 3]! > 127 ? 1 : 0;
   const colores = paleta(chico);
   if (!colores.length) colores.push([255, 255, 255]);
-  const cual = repartir(chico, forma, colores, 0.005 * u);
+  const cual = repartir(chico, forma, colores, 0.005 * u, w / d.ancho);
 
-  const b = new Bordadora(w, h, u);
+  const b = new Bordadora(w, h, u), fina = lineas(cual, w, h, u), cuanta = colores.map(() => 0);
+  for (const v of fina) if (v) cuanta[v - 1]!++;
   // Primero lo más grande: lo chico se borda encima, y lo de abajo se mete un poco para que no asome la piel.
   colores.forEach((_, c) => {
     const suyo = new Uint8Array(w * h), cubierto = new Uint8Array(w * h);
     let hay = false;
     for (let i = 0; i < suyo.length; i++) {
-      if (cual[i] === c) hay = !!(suyo[i] = 1);
-      else if (cual[i] !== 255 && cual[i]! > c) cubierto[i] = 1;
+      if (cual[i] === 255) continue;
+      if (cual[i]! > c || fina[i]) cubierto[i] = 1;
+      else if (cual[i] === c) hay = !!(suyo[i] = 1);
     }
     if (!hay) return;
-    const m = colores.length > 1 ? crecer(suyo, w, h, 0.022 * u) : suyo;
+    const m = cubierto.some((v) => v) ? crecer(suyo, w, h, 0.022 * u) : suyo;
     if (m !== suyo) for (let i = 0; i < m.length; i++) m[i] = suyo[i]! | (m[i]! & cubierto[i]!);
     const ancha = partesAnchas(sinFiguras(m, suyo, cual, w, h), w, h, u), angosta = new Uint8Array(w * h);
     for (let i = 0; i < m.length; i++) {
@@ -68,7 +70,21 @@ export function bordar(d: Dibujo, medida: [number, number]): Bordado {
     b.relleno(ancha, ANGULOS[c % ANGULOS.length]!, 0);
     b.satin(angosta, 0.008);
   });
+  // Al final el color que más líneas trae: es el que dibuja, y los otros son los resquicios que quedan entre ellas.
+  for (const c of colores.map((_, c) => c).filter((c) => cuanta[c]).sort((p, q) => cuanta[p]! - cuanta[q]!)) {
+    const m = fina.map((v) => (v === c + 1 ? 1 : 0));
+    b.cambiar(c, m, (LINEA * u) / 2);
+    b.corrida(m, 0.006);
+  }
   return b.terminar(forma, chico, colores);
+}
+
+/** Las líneas más finas que el satinado más angosto: el número de su color más uno, o 0. */
+function lineas(cual: Uint8Array, w: number, h: number, u: number): Uint8Array {
+  const gruesa = abrirColores(cual, w, h, () => (FINITO * u) / 2, 1), s = cual.map((c, i) => (c === 255 || gruesa[i] ? 0 : c + 1));
+  // Las puntas y las esquinas de lo grueso también quedan aparte, pero no son líneas.
+  const { etiqueta, caja } = componentes(s, w, h, true), larga = caja.map((q) => Math.max(q[2] - q[0], q[3] - q[1]) > 0.1 * u);
+  return s.map((v, i) => (larga[etiqueta[i]!] ? v : 0));
 }
 
 /**
@@ -137,6 +153,8 @@ class Bordadora {
   private lomo: Float32Array;
   private de: Uint8Array;
   private tono: Uint8Array;
+  /** Por dónde pasa una puntada corrida: su hilo es más ancho que la línea y se sale del dibujo. A doble tamaño. */
+  private corrido: Uint8Array;
   private azar = azarDe(4);
 
   constructor(private w: number, private h: number, private u: number) {
@@ -146,30 +164,31 @@ class Bordadora {
     const n = this.W * this.H;
     this.Z = new Float32Array(n).fill(-1);
     this.piso = new Float32Array(w * h);
+    this.corrido = new Uint8Array(n);
     this.lomo = new Float32Array(n);
     this.de = new Uint8Array(n).fill(255);
     this.tono = new Uint8Array(n);
   }
 
-  /** Empieza con otro hilo, que va encima de lo ya cosido y ahí no se sale de su figura `m`. */
-  cambiar(hilo: number, m: Mascara) {
+  /** Empieza con otro hilo, que va encima de lo ya cosido y ahí no se sale más de `margen` px de su figura `m`. */
+  cambiar(hilo: number, m: Mascara, margen = 0) {
     this.hilo = hilo;
-    if (!hilo) return;
+    if (!hilo && !this.lejos) return; // todavía no hay nada de otro color
     const { w, h, W, Z } = this, alto = new Float32Array(w * h);
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) alto[i] = Math.max(0, Z[y * FINO * W + x * FINO]!);
     this.piso = desenfocar(alto, w, h, 0.03 * this.u);
-    this.lejos = cercania(m, w, h).d;
+    this.lejos = cercania(m, w, h).d.map((d) => d - margen);
   }
 
   private entre(a: number, b: number) { return a + (b - a) * this.azar(); }
   private normal() { return Math.sqrt(-2 * Math.log(1 - this.azar())) * Math.cos(2 * Math.PI * this.azar()); }
 
   /** Un hilo recto de a hasta b (px finos): lomo redondo y torcido, puntas que se hunden en la aguja y comba al centro. */
-  private puntada(ax: number, ay: number, bx: number, by: number, base: number, comba: number, hunde: number) {
+  private puntada(ax: number, ay: number, bx: number, by: number, base: number, comba: number, hunde: number, ancho = HILO) {
     const L = Math.hypot(bx - ax, by - ay);
     if (L < 1) return;
     const { W, w, Z, piso, lejos, lomo, de, tono, hilo } = this, orilla = this.entre(0.002, 0.012) * this.u;
-    const r = ((HILO * this.U) / 2) * this.entre(0.92, 1.08), ex = (bx - ax) / L, ey = (by - ay) / L;
+    const r = ((ancho * this.U) / 2) * this.entre(0.92, 1.08), ex = (bx - ax) / L, ey = (by - ay) / L;
     const grueso = 0.017 * this.entre(0.9, 1.1), alto = base + this.entre(-0.0015, 0.0015), fase = this.entre(0, 6.28), vuelta = (2 * Math.PI) / (0.052 * this.U), luz = Math.round(this.entre(116, 140));
     capsula(ax, ay, bx, by, r, W, this.H, (px, py) => {
       const X = px - ax, Y = py - ay, t = X * ex + Y * ey, q = (Y * ex - X * ey) / r, o = Math.max(-t, t - L, 0) / r, k = q * q + o * o;
@@ -246,6 +265,39 @@ class Bordadora {
       const [x0, y0, x1, y1] = caja[e]!, w = x1 - x0 + 7, h = y1 - y0 + 7, c = new Uint8Array(w * h);
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (etiqueta[y * this.w + x] === e) c[(y - y0 + 3) * w + x - x0 + 3] = 1;
       this.columna(c, w, h, x0 - 3, y0 - 3, base);
+    }
+  }
+
+  /** Puntada corrida: un solo hilo a lo largo de la línea, con puntadas más cortas en las curvas. */
+  corrida(m: Mascara, base: number) {
+    const { u, W } = this;
+    for (const c of caminos(esqueleto(m, this.w, this.h), this.w, this.h)) {
+      if (c.length < 0.02 * u) continue;
+      const cerrada = Math.hypot(c[0]![0] - c[c.length - 1]![0], c[0]![1] - c[c.length - 1]![1]) < 1, n = c.length - (cerrada ? 1 : 0);
+      // El esqueleto va en escalones de un píxel: cada punto se promedia con los de junto.
+      const q = c.map((_, i): [number, number] => {
+        const k = cerrada ? 3 : Math.min(3, i, c.length - 1 - i);
+        let x = 0, y = 0;
+        for (let j = i - k; j <= i + k; j++) {
+          const v = c[cerrada ? (j + n) % n : j]!;
+          x += v[0];
+          y += v[1];
+        }
+        return [(x / (2 * k + 1) + 0.5) * FINO, (y / (2 * k + 1) + 0.5) * FINO];
+      });
+      const derecho = (i: number, j: number) => {
+        const [ax, ay] = q[i]!, [bx, by] = q[j]!, L = Math.hypot(bx - ax, by - ay) || 1;
+        for (let k = i + 1; k < j; k++) if (Math.abs((q[k]![0] - ax) * (by - ay) - (q[k]![1] - ay) * (bx - ax)) / L > 0.005 * this.U) return false;
+        return true;
+      };
+      for (let i = 0; i < q.length - 1;) {
+        let j = i + Math.round(PASO * u * this.entre(0.85, 1.1));
+        if (j > q.length - 1 - 0.03 * u) j = q.length - 1;
+        while (j > i + 4 && !derecho(i, j)) j--;
+        this.puntada(q[i]![0], q[i]![1], q[j]![0], q[j]![1], base, 0.003, 0.4, LINEA);
+        capsula(q[i]![0], q[i]![1], q[j]![0], q[j]![1], 0.45 * LINEA * this.U, W, this.H, (x, y) => { this.corrido[y * W + x] = 1; });
+        i = j;
+      }
     }
   }
 
@@ -370,8 +422,8 @@ class Bordadora {
     for (let y = 0; y < H; y++) {
       const a = (y > 0 ? y - 1 : 0) * W, c = y * W, e = (y < H - 1 ? y + 1 : y) * W;
       for (let x = 0; x < W; x++) {
-        if (!forma[(y >> 1) * w + (x >> 1)]) continue;
         const i = x > 0 ? x - 1 : 0, j = x < W - 1 ? x + 1 : x, p = c + x;
+        if (!forma[(y >> 1) * w + (x >> 1)] && !this.corrido[p]) continue;
         const gx = (liso[a + j]! + 2 * liso[c + j]! + liso[e + j]! - liso[a + i]! - 2 * liso[c + i]! - liso[e + i]!) * k;
         const gy = -(liso[e + i]! + 2 * liso[e + x]! + liso[e + j]! - liso[a + i]! - 2 * liso[a + x]! - liso[a + j]!) * k;
         const l = 1 / Math.sqrt(1 + gx * gx + gy * gy);
@@ -381,7 +433,7 @@ class Bordadora {
       }
     }
     const [R, G, B] = [r, g, b].map((q) => ajustar(q, W, H, w, h)) as [Float32Array, Float32Array, Float32Array];
-    const puntadas = new Uint8Array(w * h * 4), color = new Uint8Array(w * h * 4);
+    const puntadas = new Uint8Array(w * h * 4), color = new Uint8Array(w * h * 4), opaco = new Uint8Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x, p = i * 4;
@@ -390,9 +442,10 @@ class Bordadora {
         puntadas[p + 2] = Math.round(Math.max(0, Math.min(1, B[i]!)) * 255);
         puntadas[p + 3] = 255;
         // El color del píxel es el de los hilos que caen en él.
-        let cr = 0, cg = 0, cb = 0, n = 0;
+        let cr = 0, cg = 0, cb = 0, n = 0, tapa = 0;
         for (let j = 0; j < FINO * FINO; j++) {
           const q = (y * FINO + (j >> 1)) * W + x * FINO + (j & 1), hilo = this.de[q]!;
+          tapa += this.corrido[q]!;
           if (hilo === 255) continue;
           const c = colores[hilo]!, t = this.tono[q]! / 128;
           cr += c[0] * t;
@@ -402,9 +455,10 @@ class Bordadora {
         }
         if (n) color.set([Math.min(255, cr / n), Math.min(255, cg / n), Math.min(255, cb / n), 255], p);
         else if (original.datos[p + 3]) color.set(original.datos.subarray(p, p + 3), p);
+        opaco[i] = Math.max(original.datos[p + 3]!, (255 * tapa) / (FINO * FINO));
       }
     const pintado = extender({ ancho: w, alto: h, datos: color });
-    for (let i = 0; i < w * h; i++) pintado.datos[i * 4 + 3] = original.datos[i * 4 + 3]!;
+    for (let i = 0; i < w * h; i++) pintado.datos[i * 4 + 3] = opaco[i]!;
     return { puntadas: { ancho: w, alto: h, datos: puntadas }, color: pintado };
   }
 }

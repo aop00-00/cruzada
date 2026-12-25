@@ -93,6 +93,97 @@ export function abrir(m: Mascara, w: number, h: number, r: number): Mascara {
   return s;
 }
 
+/**
+ * Lo que queda de cada color al quitarle todo lo más angosto que 2·r (1 = se queda), más lo suyo que esté a `holgura` de ahí.
+ * Es `abrir` con todos los colores de una vez: con radios de pocos píxeles sólo hay que ver las orillas. 255 = afuera.
+ */
+export function abrirColores(e: Uint8Array, w: number, h: number, r: (color: number) => number, holgura = 0): Mascara {
+  const radio = Array.from({ length: 256 }, (_, c) => (c === 255 ? 0 : r(c))), k = Math.ceil(Math.max(...e.reduce((s, c) => s.add(radio[c]!), new Set([0]))) + holgura) + 1;
+  // Con un marco de afuera alrededor no hay que cuidar los bordes.
+  const W = w + 2 * k, H = h + 2 * k, E = new Uint8Array(W * H).fill(255), nucleo = new Uint8Array(W * H), s = new Uint8Array(W * H), sale = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) E.set(e.subarray(y * w, (y + 1) * w), (y + k) * W + k);
+  for (let p = 0; p < E.length; p++) nucleo[p] = E[p] === 255 ? 0 : 1;
+  const disco: [salto: number, lejos: number][] = [];
+  for (let y = 1 - k; y < k; y++) for (let x = 1 - k; x < k; x++) disco.push([y * W + x, Math.hypot(x, y)]);
+  const enOrilla = (m: Uint8Array, p: number) => m[p - 1] !== m[p] || m[p + 1] !== m[p] || m[p - W] !== m[p] || m[p + W] !== m[p];
+  for (let y = k - 1; y <= h + k; y++)
+    for (let x = k - 1, p = y * W + x; x <= w + k; x++, p++)
+      if (enOrilla(E, p)) for (const [o, l] of disco) if (E[p + o] !== E[p] && l <= radio[E[p + o]!]!) nucleo[p + o] = 0;
+  for (let y = k; y < h + k; y++)
+    for (let x = k, p = y * W + x; x < w + k; x++, p++) {
+      if (!nucleo[p]) continue;
+      s[p] = 1;
+      if (enOrilla(nucleo, p)) for (const [o, l] of disco) if (E[p + o] === E[p] && l <= radio[E[p]!]! + holgura) s[p + o] = 1;
+    }
+  for (let y = 0; y < h; y++) sale.set(s.subarray((y + k) * W + k, (y + k) * W + k + w), y * w);
+  return sale;
+}
+
+/** Adelgaza la máscara hasta dejar líneas de un píxel, sin romperlas (Guo y Hall, 1989). */
+export function esqueleto(m: Mascara, w: number, h: number): Mascara {
+  const s = m.slice();
+  let vivos: number[] = [];
+  for (let p = 0; p < s.length; p++) if (s[p]) vivos.push(p);
+  for (let quitados = 1; quitados; vivos = vivos.filter((p) => s[p])) {
+    quitados = 0;
+    for (const vuelta of [0, 1]) {
+      const fuera: number[] = [];
+      for (const p of vivos) {
+        if (!s[p]) continue;
+        const [n, ne, e, se, a, so, o, no] = alrededor(p, w, h).map((q) => (q < 0 ? 0 : s[q]!)) as [number, number, number, number, number, number, number, number];
+        const cruces = ((n ^ 1) & (ne | e)) + ((e ^ 1) & (se | a)) + ((a ^ 1) & (so | o)) + ((o ^ 1) & (no | n));
+        const pares = Math.min((no | n) + (ne | e) + (se | a) + (so | o), (n | ne) + (e | se) + (a | so) + (o | no));
+        if (cruces === 1 && pares >= 2 && pares <= 3 && !(vuelta ? (n | ne | (se ^ 1)) & e : (a | so | (no ^ 1)) & o)) fuera.push(p);
+      }
+      for (const p of fuera) s[p] = 0;
+      quitados += fuera.length;
+    }
+  }
+  return s;
+}
+
+/** Los ocho píxeles de alrededor, desde arriba y como las manecillas del reloj; -1 si se sale. */
+function alrededor(p: number, w: number, h: number): number[] {
+  const x = p % w, y = (p - x) / w, izq = x > 0, der = x < w - 1, arr = y > 0, aba = y < h - 1;
+  return [
+    arr ? p - w : -1, arr && der ? p - w + 1 : -1, der ? p + 1 : -1, aba && der ? p + w + 1 : -1,
+    aba ? p + w : -1, aba && izq ? p + w - 1 : -1, izq ? p - 1 : -1, arr && izq ? p - w - 1 : -1,
+  ];
+}
+
+/** Recorre las líneas de un esqueleto, punto por punto. En los cruces sigue derecho; una línea cerrada termina donde empezó. */
+export function caminos(s: Mascara, w: number, h: number): [number, number][][] {
+  const libre = s.slice(), puntas: number[] = [], otros: number[] = [], salida: [number, number][][] = [];
+  for (let p = 0; p < s.length; p++) if (s[p]) (alrededor(p, w, h).filter((q) => s[q]).length < 2 ? puntas : otros).push(p);
+  const seguir = (c: number[]) => {
+    for (;;) {
+      const p = c[c.length - 1]!, antes = c[Math.max(0, c.length - 6)]!, hx = (p % w) - (antes % w), hy = Math.floor(p / w) - Math.floor(antes / w);
+      let mejor = -1, nota = -Infinity;
+      for (const q of alrededor(p, w, h)) {
+        if (q < 0 || !libre[q]) continue;
+        const dx = (q % w) - (p % w), dy = Math.floor(q / w) - Math.floor(p / w), v = (dx * hx + dy * hy) / Math.hypot(dx, dy) - 0.01 * Math.hypot(dx, dy);
+        if (v > nota) {
+          nota = v;
+          mejor = q;
+        }
+      }
+      if (mejor < 0) return;
+      libre[mejor] = 0;
+      c.push(mejor);
+    }
+  };
+  for (const p of [...puntas, ...otros]) {
+    if (!libre[p]) continue;
+    libre[p] = 0;
+    const c = [p];
+    seguir(c);
+    if (c.length > 8 && alrededor(p, w, h).includes(c[c.length - 1]!)) c.push(p);
+    else seguir(c.reverse()); // empezó a media línea: falta el otro lado
+    salida.push(c.map((q) => [q % w, Math.floor(q / w)]));
+  }
+  return salida;
+}
+
 export interface Componentes {
   /** 0 = nada; 1… = número de pieza. */
   etiqueta: Int32Array;
@@ -101,7 +192,7 @@ export interface Componentes {
   caja: [number, number, number, number][];
 }
 
-/** Piezas separadas de una máscara. `diagonal`: dos píxeles que sólo se tocan en la esquina son la misma. */
+/** Piezas separadas: píxeles juntos con el mismo número, 0 = nada. `diagonal`: dos que sólo se tocan en la esquina son de la misma. */
 export function componentes(m: ArrayLike<number>, w: number, h: number, diagonal = false): Componentes {
   const etiqueta = new Int32Array(w * h), pila = new Int32Array(w * h);
   const area = [0], caja: Componentes['caja'] = [[0, 0, 0, 0]];
@@ -124,7 +215,7 @@ export function componentes(m: ArrayLike<number>, w: number, h: number, diagonal
           const X = x + ox, Y = y + oy;
           if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
           const q = Y * w + X;
-          if (m[q] && !etiqueta[q]) {
+          if (m[q] === m[p0] && !etiqueta[q]) {
             etiqueta[q] = n;
             pila[tope++] = q;
           }

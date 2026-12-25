@@ -47,7 +47,7 @@ export function relieve(d: Dibujo, medida: [number, number]): Dibujo {
   const colores = paleta(media), luces = colores.map(luz), min = Math.min(...luces), max = Math.max(...luces);
   let alto: Float32Array | null = null;
   if (colores.length > 1 && max - min > 0.15) {
-    const e = repartir(media, forma, colores, 0.8), v = new Float32Array(W * H).fill(1);
+    const e = repartir(media, forma, colores, 0.8, W / d.ancho), v = new Float32Array(W * H).fill(1);
     for (let i = 0; i < v.length; i++) if (e[i] !== 255) v[i] = (luces[e[i]!]! - min) / (max - min);
     alto = desenfocar(v, W, H, 0.012 * u);
   }

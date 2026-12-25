@@ -244,14 +244,16 @@ El pellizco para zoom queda para H3.
   internet. Un renglón de hasta 32 caracteres y sólo signos que traen todas; un emoji lo
   dibujaría distinto cada celular.
 - **El bordado es una simulación,** no un archivo para la máquina: puntada satinada en los
-  trazos angostos y relleno en lo ancho, hasta 8 colores de hilo. Lo más grande se cose
-  primero y lo chico encima, para que se vean los contornos delgados. Cada trazo termina donde
-  se junta con otro, para que no queden hilos atravesados. El proveedor hace su propio
-  ponchado a partir del archivo original.
+  trazos angostos, relleno en lo ancho y un solo hilo a lo largo en las líneas más finas, como
+  el contorno de una calavera; hasta 8 colores de hilo. Lo más grande se cose primero y lo
+  chico encima. Cada trazo termina donde se junta con otro, para que no queden hilos
+  atravesados. Un filo de un píxel alrededor del dibujo no se cose: es resto del fondo que
+  tenía. El proveedor hace su propio ponchado a partir del archivo original.
 - **Un logo nuevo llega al mejor espacio libre de lo que se está viendo,** también con
   acercamiento. Prefiere llegar más chico que cortado, encimado o sobre una costura, y no tapa a
-  ninguno de los que ya están, por chicos que sean; el hilo y los orificios los lee del modelo. Si no pierde tamaño, queda alineado con los logos de la
-  marca. En el par usa el guante que más se ve y, si ahí no hay lugar, el otro.
+  ninguno de los que ya están, por chicos que sean; el hilo y los orificios los lee del modelo.
+  Si no pierde tamaño, queda alineado con los logos de la marca. En el par usa el guante que más
+  se ve y, si ahí no hay lugar, el otro.
 - **«Al 100 %, sin giro» no lo mueve:** un logo propio no tiene un lugar original.
 - **Los dibujos se preparan de uno en uno,** fuera de la pantalla (Web Worker). Los que se están
   agregando van antes que los de las miniaturas, y cancelar un texto deja pasar al siguiente.

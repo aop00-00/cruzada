@@ -85,14 +85,19 @@ export function elegirTinta(d: Dibujo): Tono | null {
   return { colores, tinta: colores.map((_, a) => ((mejor >> a) & 1) === 1) };
 }
 
-/** El mismo dibujo, transparente donde no lleva tinta. `fino`: ver `repartir`. */
+/** El mismo dibujo en sus colores limpios, transparente donde no lleva tinta. `fino`: ver `repartir`. */
 export function pintarTono(d: Dibujo, { colores, tinta }: Tono, fino = 1.2): Dibujo {
   const k = Math.min(1, LADO / Math.max(d.ancho, d.alto)), c = redimensionar(d, Math.max(4, Math.round(d.ancho * k)), Math.max(4, Math.round(d.alto * k)));
   const { ancho, alto } = c, forma = firmes(c), e = repartir(c, forma, colores, fino), { i: cerca } = cercania(forma, ancho, alto);
-  const con = new Float32Array(ancho * alto);
-  // La orilla a medias sigue al color que tiene junto.
-  for (let i = 0; i < con.length; i++) con[i] = cerca[i]! >= 0 && tinta[e[cerca[i]!]!] ? 1 : 0;
-  const suave = desenfocar(con, ancho, alto, 0.6), datos = Uint8Array.from(c.datos);
+  const con = new Float32Array(ancho * alto), datos = Uint8Array.from(c.datos);
+  for (let i = 0; i < con.length; i++) {
+    if (cerca[i]! < 0) continue;
+    // La orilla a medias sigue al color que tiene junto. Si se quedara mezclada con uno que ya no está, parecería una línea de otro color.
+    const cual = e[cerca[i]!]!;
+    con[i] = tinta[cual] ? 1 : 0;
+    datos.set(colores[cual]!, i * 4);
+  }
+  const suave = desenfocar(con, ancho, alto, 0.6);
   for (let i = 0; i < con.length; i++) datos[i * 4 + 3] = Math.round(datos[i * 4 + 3]! * suave[i]!);
   return { ancho, alto, datos };
 }

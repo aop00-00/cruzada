@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cercania, componentes, adentro, ajustar, desenfocar } from '../../src/arte/mapas';
+import { abrir, abrirColores, adentro, ajustar, caminos, cercania, componentes, desenfocar, esqueleto } from '../../src/arte/mapas';
 import { paleta } from '../../src/arte/colores';
 import { ErrorDeImagen, preparar } from '../../src/arte/preparar';
 import { elegirTinta, pintarTono } from '../../src/arte/tono';
@@ -44,6 +44,38 @@ describe('mapas de píxeles', () => {
 
   it('el borde de la imagen cuenta como orilla', () => {
     expect([...adentro(new Uint8Array(9).fill(1), 3, 3)]).toEqual([1, 1, 1, 1, 2, 1, 1, 1, 1]);
+  });
+
+  it('quitar lo angosto de todos los colores a la vez da lo mismo que de uno en uno', () => {
+    // Discos y tiras de tres colores, unos sobre otros y hasta el borde; 255 es afuera.
+    const w = 90, h = 70, e = new Uint8Array(w * h).fill(255);
+    for (let k = 0; k < 40; k++) {
+      const x0 = (k * 37) % w, y0 = (k * 23) % h, r = 1 + ((k * 5) % 11), tira = k % 3 === 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tira ? Math.abs(x - x0 + (y - y0) / 2) < r / 4 : Math.hypot(x - x0, y - y0) < r) e[y * w + x] = k % 4 === 3 ? 255 : k % 4;
+    }
+    const radios = [1.3, 2.2, 3.4], juntos = abrirColores(e, w, h, (c) => radios[c]!);
+    for (const c of [0, 1, 2]) {
+      const suyo = e.map((v) => (v === c ? 1 : 0)), solo = abrir(suyo, w, h, radios[c]!);
+      expect(solo.some((v) => v) && solo.some((v, i) => suyo[i] && !v)).toBe(true); // hay de los dos: que se queda y que se va
+      expect(Buffer.compare(juntos.map((v, i) => v & suyo[i]!), solo)).toBe(0);
+    }
+  });
+
+  it('una línea gruesa se adelgaza y se recorre completa; una cerrada vuelve a donde empezó', () => {
+    const w = 80, h = 60, aro = new Uint8Array(w * h), cruz = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (Math.abs(Math.hypot(x - 40, y - 30) - 20) < 2) aro[y * w + x] = 1;
+        if ((Math.abs(x - 40) < 2 && y > 5 && y < 55) || (Math.abs(y - 30) < 2 && x > 5 && x < 75)) cruz[y * w + x] = 1;
+      }
+    const uno = caminos(esqueleto(aro, w, h), w, h);
+    expect(uno.length).toBe(1);
+    expect(uno[0]![0]).toEqual(uno[0]!.at(-1));
+    expect(uno[0]!.every(([x, y]) => Math.abs(Math.hypot(x - 40, y - 30) - 20) < 2)).toBe(true);
+    // En el cruce sigue derecho: una raya completa y la otra en dos.
+    const largos = caminos(esqueleto(cruz, w, h), w, h).map((c) => c.length).filter((l) => l > 5).sort((a, b) => b - a);
+    expect(largos[0]).toBeGreaterThan(44);
+    expect(largos.reduce((a, b) => a + b)).toBeGreaterThan(105);
   });
 
   it('cambiar de tamaño y desenfocar conservan el promedio', () => {

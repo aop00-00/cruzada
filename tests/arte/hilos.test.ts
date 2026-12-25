@@ -4,7 +4,7 @@ import { ALCANCE, relieve } from '../../src/arte/relieve';
 import type { Dibujo } from '../../src/engine3d/tipos';
 import { pinta, pixel, type RGBA } from '../helpers/dibujos';
 
-const NADA: RGBA = [0, 0, 0, 0], ROJO: RGBA = [200, 20, 30, 255], BLANCO: RGBA = [250, 250, 250, 255], AZUL: RGBA = [20, 40, 140, 255];
+const NADA: RGBA = [0, 0, 0, 0], ROJO: RGBA = [200, 20, 30, 255], BLANCO: RGBA = [250, 250, 250, 255], AZUL: RGBA = [20, 40, 140, 255], NEGRO: RGBA = [10, 10, 10, 255], CLARO: RGBA = [138, 148, 198, 255];
 
 describe('relieve', () => {
   const d = pinta(200, 100, (x, y) => (x >= 50 && x < 150 && y >= 25 && y < 75 ? (x < 100 ? AZUL : BLANCO) : NADA));
@@ -83,6 +83,28 @@ describe('bordado', () => {
     let blancos = 0;
     for (let x = 0.25; x < 0.75; x += 0.02) if (color(x, 62 / 300)[0] > 150) blancos++;
     expect(blancos).toBeGreaterThan(20);
+  });
+
+  it('el contorno fino de un dibujo se cose completo con un hilo a lo largo', () => {
+    // Un óvalo blanco con contorno negro de 3 px y una raya del mismo grueso adentro, como los dibujos de línea.
+    const radio = (x: number, y: number) => Math.hypot((x - 300) / 260, (y - 250) / 210), linea = (x: number, y: number) => Math.abs(radio(x, y) - 0.99) < 0.0067 || (Math.abs(y - 250) < 1.5 && Math.abs(x - 300) < 150);
+    const { color, puntadas } = bordar(pinta(600, 500, (x, y) => (linea(x, y) ? NEGRO : radio(x, y) < 0.99 ? BLANCO : NADA)), [2.1, 1.75]), k = color.ancho / 600;
+    let bien = 0, total = 0;
+    const mira = (x: number, y: number) => {
+      const p = pixel(color, Math.round(x * k), Math.round(y * k)), hilo = pixel(puntadas, Math.round(x * k), Math.round(y * k))[2];
+      total++;
+      if (p[0] < 90 && p[3] > 200 && hilo > 20) bien++;
+    };
+    for (let a = 0; a < 6.28; a += 0.02) mira(300 + 257.4 * Math.cos(a), 250 + 207.9 * Math.sin(a));
+    for (let x = 160; x < 440; x += 4) mira(x, 250);
+    expect(bien / total).toBeGreaterThan(0.95);
+  });
+
+  it('el filo de un píxel que le quedó del fondo que tenía no se cose como contorno', () => {
+    const disco = (x: number, y: number) => Math.hypot(x - 100, y - 100), { color } = bordar(pinta(200, 200, (x, y) => (disco(x, y) < 80 ? AZUL : disco(x, y) < 81 ? CLARO : NADA)), [2, 2]);
+    let claros = 0;
+    for (let a = 0; a < 6.28; a += 0.02) for (const r of [79, 80, 80.5]) if (pixel(color, Math.round((100 + r * Math.cos(a)) * (color.ancho / 200)), Math.round((100 + r * Math.sin(a)) * (color.alto / 200)))[0] > 90) claros++;
+    expect(claros).toBeLessThan(10);
   });
 
   it('las letras se bordan encima de una franja satinada: ni las tapa ni engordan', () => {

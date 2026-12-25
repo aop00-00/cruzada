@@ -1,13 +1,16 @@
 import type { Dibujo } from '../engine3d/tipos';
 import type { Color } from './fondo';
-import { abrir, cercania } from './mapas';
+import { abrirColores, cercania, componentes } from './mapas';
 
 export const luz = (c: ArrayLike<number>) => (c[0]! * 0.299 + c[1]! * 0.587 + c[2]! * 0.114) / 255;
 
+/** Cuánto cuenta cada canal para el ojo, más o menos. */
+const PESO = [2, 4, 3];
+
+/** Qué tan distintos se ven dos colores. */
 export const lejania = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-  // Distancia RGB con pesos parecidos a los del ojo.
   const r = a[0]! - b[0]!, g = a[1]! - b[1]!, z = a[2]! - b[2]!;
-  return Math.sqrt(2 * r * r + 4 * g * g + 3 * z * z);
+  return Math.sqrt(PESO[0]! * r * r + PESO[1]! * g * g + PESO[2]! * z * z);
 };
 
 /** Dos colores más parecidos que esto llevan el mismo hilo. */
@@ -99,28 +102,58 @@ export function masCercano(c: ArrayLike<number>, centros: Color[]): number {
 
 /**
  * Qué color de la paleta le toca a cada píxel de `forma` (255 = afuera). Entre dos colores siempre hay píxeles
- * mezclados que se parecen a un tercero: las tiras más angostas que `fino` px se reparten entre sus vecinos.
+ * mezclados que se parecen a un tercero: las tiras más angostas que 2·`fino` px se reparten entre sus vecinos,
+ * salvo las líneas que sí son de ese color. `pixel`: cuánto mide aquí un píxel de la imagen original, si se agrandó.
  */
-export function repartir(d: Dibujo, forma: Uint8Array, colores: Color[], fino = 1.2): Uint8Array {
-  const { ancho: w, alto: h } = d, n = w * h, e = new Uint8Array(n).fill(255);
-  const memoria = new Map<number, number>();
-  for (let i = 0; i < n; i++) {
-    if (!forma[i]) continue;
-    const p = i * 4, k = (d.datos[p]! << 16) | (d.datos[p + 1]! << 8) | d.datos[p + 2]!;
-    let m = memoria.get(k);
-    if (m === undefined) memoria.set(k, (m = masCercano([d.datos[p]!, d.datos[p + 1]!, d.datos[p + 2]!], colores)));
-    e[i] = m;
-  }
+export function repartir(d: Dibujo, forma: Uint8Array, colores: Color[], fino = 1.2, pixel = 1): Uint8Array {
+  const { ancho: w, alto: h, datos } = d, n = w * h, e = new Uint8Array(n).fill(255), r = Math.max(fino, 0.75 * pixel);
+  /** `f` del color de cada píxel; los colores repetidos se calculan una vez. */
+  const segun = <T,>(f: (c: Color) => T) => {
+    const memoria = new Map<number, T>();
+    return (i: number): T => {
+      const c: Color = [datos[i * 4]!, datos[i * 4 + 1]!, datos[i * 4 + 2]!], k = (c[0] << 16) | (c[1] << 8) | c[2];
+      if (!memoria.has(k)) memoria.set(k, f(c));
+      return memoria.get(k)!;
+    };
+  };
+  const parecido = segun((c) => masCercano(c, colores));
+  for (let i = 0; i < n; i++) if (forma[i]) e[i] = parecido(i);
   if (colores.length < 2) return e;
-  const firme = new Uint8Array(n);
-  colores.forEach((_, c) => {
-    const m = new Uint8Array(n);
-    for (let i = 0; i < n; i++) m[i] = e[i] === c ? 1 : 0;
-    const a = abrir(m, w, h, fino);
-    for (let i = 0; i < n; i++) if (a[i]) firme[i] = 1;
-  });
+
+  // Una línea delgada casi no tiene píxeles de su color completo: se busca con los colores que no salen de mezclar otros dos.
+  const puro = colores.map((c) => !esMezcla(c, c, colores)), puros = colores.filter((_, c) => puro[c]);
+  const firme = abrirColores(e, w, h, (c) => (puro[c] ? r : 1.8 * r));
+  if (puros.length) {
+    const suPuro = segun((c) => colores.indexOf(puros[masCercano(c, puros)]!)), mezcla = segun((c) => esMezcla(c, puros[masCercano(c, puros)]!, puros));
+    const linea = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (e[i] === 255) continue;
+      if (!firme[i]) e[i] = suPuro(i);
+      if (puro[e[i]!] && (firme[i] || !mezcla(i))) linea[i] = e[i]! + 1;
+    }
+    const { etiqueta, area, caja } = componentes(linea, w, h, true), orilla = area.map(() => 0);
+    for (let i = 0; i < n; i++) if (etiqueta[i] && (e[i - 1] === 255 || e[i + 1] === 255 || e[i - w] === 255 || e[i + w] === 255)) orilla[etiqueta[i]!]!++;
+    // Una mota suelta es ruido, y un filo de un píxel alrededor del dibujo es lo que le quedó del fondo que tenía.
+    const es = area.map((a, k) => k > 0 && Math.max(caja[k]![2] - caja[k]![0], caja[k]![3] - caja[k]![1]) > 10 * r && a > 1.5 * pixel * orilla[k]!);
+    for (let i = 0; i < n; i++) if (es[etiqueta[i]!]) firme[i] = 1;
+  }
   if (!firme.some((v) => v)) return e;
   const { i: cerca } = cercania(firme, w, h), s = e.slice();
   for (let i = 0; i < n; i++) if (forma[i] && !firme[i]) s[i] = e[cerca[i]!]!;
   return s;
+}
+
+/** ¿El color `p`, que se parece a `c`, puede ser más bien la mezcla de otros dos de la lista? */
+function esMezcla(p: Color, c: Color, lista: Color[]): boolean {
+  const lejos = lejania(p, c) + MISMO / 2, otros = lista.filter((x) => x !== c);
+  return otros.some((x, j) => otros.slice(j + 1).some((y) => {
+    let k = 0, l = 0;
+    for (let i = 0; i < 3; i++) {
+      const v = PESO[i]! * (y[i]! - x[i]!);
+      k += v * (p[i]! - x[i]!);
+      l += v * (y[i]! - x[i]!);
+    }
+    k = Math.max(0, Math.min(1, k / l));
+    return lejania(p, [x[0] + k * (y[0] - x[0]), x[1] + k * (y[1] - x[1]), x[2] + k * (y[2] - x[2])]) < lejos;
+  }));
 }

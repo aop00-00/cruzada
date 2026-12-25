@@ -84,7 +84,7 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
         sobre++;
         if (enLogo(x + dx, y + dy)) tapa++;
       }
-      lugares.push({ x, y, costo: (260 * sobre + 1400 * tapa) / disco.length });
+      lugares.push({ x, y, costo: (260 * sobre + 4200 * tapa) / disco.length });
     }
   const fuera: Marca[] = [];
   const costo = (l: (typeof lugares)[number], m: (typeof faltan)[number], tope: number) => {
@@ -106,7 +106,7 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
     for (const o of faltan) if (o !== m && Math.hypot(o.punta.x - l.x, o.punta.y - l.y) < r + 12) return Infinity;
     // Que la línea no pase encima de otro logo.
     const pasos = Math.ceil(largo / 24);
-    for (let i = 1; i < pasos; i++) if (cajas.some((q, n) => plano.logos[n]!.id !== m.id && dentro(q, l.x + ((m.punta.x - l.x) * i) / pasos, l.y + ((m.punta.y - l.y) * i) / pasos))) c += 14;
+    for (let i = 1; i < pasos; i++) if (cajas.some((q, n) => plano.logos[n]!.id !== m.id && dentro(q, l.x + ((m.punta.x - l.x) * i) / pasos, l.y + ((m.punta.y - l.y) * i) / pasos))) c += 70;
     return c;
   };
   const acomodar = (m: (typeof faltan)[number]) => {
@@ -125,9 +125,9 @@ export function ponerMarcas(plano: Plano, que: { zonas: ReadonlySet<string>; log
       const l = acomodar(m);
       if (l) fuera.push({ id: m.id, de: m.de, x: l.x, y: l.y, punta: m.punta });
     }
-  // La línea hacia un logo no lo cruza: se queda en el primer trazo que encuentra.
+  // La línea hacia un dibujo no lo cruza: se queda en el primer trazo que encuentra.
   for (const f of fuera) {
-    const trazos = f.de === 'logo' ? (plano.logos.find((l) => l.id === f.id)?.trazos ?? []).map(aHoja).filter((p) => cuadro(p.x, p.y)) : [], lejos = (p: Punto) => Math.hypot(p.x - f.x, p.y - f.y);
+    const suyos = f.de === 'logo' ? plano.logos.find((l) => l.id === f.id) : plano.dibujos.find((d) => d.zona === f.id), trazos = (suyos?.trazos ?? []).map(aHoja).filter((p) => cuadro(p.x, p.y)), lejos = (p: Punto) => Math.hypot(p.x - f.x, p.y - f.y);
     if (trazos.length) f.punta = trazos.reduce((m, p) => (lejos(p) < lejos(m) ? p : m));
   }
   return [...puestas, ...fuera];

@@ -57,6 +57,13 @@ describe('biblioteca de diseños', () => {
     expect([nombres(), (await almacen.leerDisenos()).disenos]).toEqual([[], []]);
   });
 
+  it('sacar la ficha de un diseño sin tocar también lo guarda', async () => {
+    const { id } = abierto();
+    marcarMandado();
+    await b.vaciar();
+    expect((await almacen.leerDisenos()).disenos.map((d) => d.id)).toEqual([id]);
+  });
+
   it('verlo por un lado no lo guarda, ni revive el que eliminó otra ventana', async () => {
     marcarVista('dorso');
     await b.vaciar();

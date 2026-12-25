@@ -10,5 +10,5 @@ export interface Plano {
   /** Los logos que se ven: sus esquinas, un punto que sí cae sobre el dibujo, no en un hueco, y varios repartidos por todo el dibujo. */
   logos: { id: string; esquinas: Punto[]; punto: Punto; trazos: Punto[] }[];
   /** Las zonas que son un dibujo dentro de un logo. */
-  dibujos: { zona: string; punto: Punto }[];
+  dibujos: { zona: string; punto: Punto; trazos: Punto[] }[];
 }

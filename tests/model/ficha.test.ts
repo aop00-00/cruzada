@@ -56,9 +56,14 @@ describe('lo que dice la ficha', () => {
   });
 
   it('distingue el logo que sigue en su lugar del que se movió', () => {
-    const d = nuevo(), [id] = Object.keys(d.logos) as [string], r = de({ ...d, logos: { ...d.logos, [id]: { ...d.logos[id]!, escala: 1.1, giro: 12 } } });
-    expect(r.logos.find((l) => l.id === id)).toMatchObject({ original: false, giro: 12 });
+    const d = nuevo(), [id] = Object.keys(d.logos) as [string], r = de({ ...d, logos: { ...d.logos, [id]: { ...d.logos[id]!, escala: 1.1 } } });
+    expect(r.logos.find((l) => l.id === id)).toMatchObject({ original: false });
     expect(r.logos.filter((l) => l.id !== id).every((l) => l.original)).toBe(true);
+  });
+
+  it('el giro va como se ve: el dorso se enseña en el guante izquierdo, que es un espejo', () => {
+    const { logos } = de(nuevo({ elementos: [texto('palma', { eje: [0, 0, 1], giro: 20 }), texto('dorso', { eje: [0, 0, -1], giro: 20 })] }));
+    expect(logos.slice(0, 2).map((l) => l.giro)).toEqual([20, -20]);
   });
 
   it('las notas van sin espacios de sobra', () => {

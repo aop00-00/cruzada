@@ -344,6 +344,10 @@ apartan.
   una parte completa, como el arco, usan el número de esa parte.
 - **El tamaño de cada logo va en % del largo del guante.** La app no sabe cuántos centímetros mide el
   guante real. Con ese dato se puede cambiar a centímetros.
+- **Lo que escribió el cliente nunca se corta:** si no cabe, baja a otro renglón o la letra se hace un poco más
+  chica. Cada logo dice siempre técnica, color, medida, lugar y giro.
+- **El giro se dice como se ve en la foto.** El dorso se enseña en el guante izquierdo, que es un espejo; en el otro
+  guante va al revés, y la hoja lo aclara.
 - **La hoja dice que los dos guantes van iguales, en espejo,** con los logos derechos. Es lo que la app
   enseña; falta que Iván lo confirme.
 - **Los nombres de color son provisionales** hasta tener la carta del proveedor, y la hoja lo dice.
@@ -355,13 +359,17 @@ apartan.
   persona. Donde no existe ese menú sólo aparece «Descargar».
 - **Las vistas sueltas van sobre un gris claro,** de 2048 px de alto: con fondo transparente, un guante negro
   desaparece en el modo oscuro de WhatsApp.
-- **Sin WebGL la ficha usa el guante plano** y avisa qué logos no se ven, para mandarla desde otro equipo.
+- **Sin WebGL la ficha usa el guante plano,** y la misma hoja dice qué logos y qué partes no se ven ahí. Si el equipo sí
+  puede pero el guante no terminó de cargar, no se hace una ficha plana: se pide volver a intentar.
+- **Si algo cambia después de sacar la ficha, la app lo dice** en Revisar, en la hoja y en Mis diseños: la que tiene el
+  proveedor ya no es la buena.
 
 ## Pantalla completa
 
 - **Mientras el guante llena la pantalla no se puede cambiar nada:** se quitan todos los controles menos girar,
   acercar y elegir vista. Al tocar una parte sale «Para cambiar algo, reduce la pantalla».
 - **Se sale con «Reducir», con «atrás» o con Escape,** y todo queda como estaba: el logo elegido y el alto del
-  cajón.
+  cajón. Si se amplía con un logo a medio mover, el logo se queda donde iba.
+- **Los avisos esperan.** Lo que la app tenga que decir sale al reducir, para no tapar el guante.
 - **Donde el navegador lo permite también se esconden sus barras.** En iPhone no se puede: el guante llena lo
   que deja la página. Con la app instalada no hay barras.

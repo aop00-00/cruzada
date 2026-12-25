@@ -71,6 +71,7 @@ export function GuanteVivo({ e, quieto, soloVer }: { e: EstadoEditor; quieto: bo
           onTraerLogo={(id, pose) => useDiseno.getState().cambiarLogo(id, pose)}
           onVista={ui.marcarVista3d}
           onVisor={(actual) => visor.setState({ actual })}
+          soloVer={!!soloVer}
           etiqueta={soloVer ? 'Guante en 3D, en pantalla completa. Arrastra para girarlo y pellizca para acercarlo. Con teclado, las flechas lo giran. Para cambiar algo, reduce la pantalla.' : 'Guante en 3D. Arrastra para girarlo, pellizca para acercarlo y toca una parte para pintarla. Con Logos abierto, toca un logo para moverlo. Con teclado, las flechas mueven el logo elegido o giran el guante.'}
         />
       ) : (

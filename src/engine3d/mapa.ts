@@ -49,6 +49,8 @@ const TRAZOS = 13;
 const AIRE = [28, 16, 6, 0];
 /** Un hueco de menos cuadros que éstos (unos 16 px de pantalla) es muy justo para un dedo. */
 const HONDO = 3;
+/** Si el rayo pega en la piel más lejos que esto de donde se esperaba, algo lo tapa. En unidades del guante. */
+const CERCA = 0.6;
 /** Holgura para el dedo alrededor de un dibujo chico, en px. */
 const HOLGURA = 9;
 /** Cuadros por lado con que se lee el dibujo de una capa. */
@@ -167,19 +169,27 @@ export class MapaDeZonas {
         if (m.px[o + 3]! > 127) cuadros[y * m.w + x] = 1 + (m.px[o + 2]! > 128 ? m.px[o]! : 0);
       }
     const seVen = logos.ids.filter((id) => v.centroEnPantalla(id) && !logos.tapado(id));
-    const puntoEn = (id: string, { x, y }: Punto): Punto | null => {
+    /** Dónde cae en la pantalla un punto del dibujo, y sobre qué zona de la piel. */
+    const puntoEn = (id: string, { x, y }: Punto): (Punto & { piel: string | null }) | null => {
       const g = [v.izq, v.der].find((q) => q.visible && this.mira(q, logos.marco(id)!.c, logos.marco(id)!.n)), def = logos.def(id)!, { escala } = logos.pose(id)!;
-      return g ? v.aPantalla(g, logos.enPiel(id, (x - 0.5) * def.medida[0] * escala * (g === v.izq ? -1 : 1), (y - 0.5) * def.medida[1] * escala)) : null;
+      if (!g) return null;
+      const en = logos.enPiel(id, (x - 0.5) * def.medida[0] * escala * (g === v.izq ? -1 : 1), (y - 0.5) * def.medida[1] * escala), p = v.aPantalla(g, en), da = v.golpePiel(p.x, p.y);
+      return da?.grupo === g && Math.hypot(da.punto[0] - en[0], da.punto[1] - en[1], da.punto[2] - en[2]) < CERCA ? { ...p, piel: logos.zonaDe(da.tri) } : null; // un logo que da la vuelta tiene partes que no se ven
+    };
+    // Un logo puede asomar sobre otra parte, como el pulgar: se señala donde está casi todo.
+    const trazosEn = (id: string, capa?: number) => {
+      const p = this.trazos(id, capa).flatMap((t) => puntoEn(id, t) ?? []), n = (z: string | null) => p.filter((q) => q.piel === z).length, mas = [...new Set(p.map((q) => q.piel))].sort((a, b) => n(b) - n(a))[0];
+      return p.filter((q) => q.piel === mas).map(({ x, y }) => ({ x, y }));
     };
     return {
       ancho: m.w, alto: m.h, cuadros, zonas: m.zonas,
       logos: seVen.flatMap((id) => {
-        const esquinas = this.cajas(id)[0], punto = puntoEn(id, this.tinta(id));
-        return esquinas && punto ? [{ id, esquinas, punto, trazos: this.trazos(id).flatMap((t) => puntoEn(id, t) ?? []) }] : [];
+        const esquinas = this.cajas(id)[0], trazos = trazosEn(id), punto = puntoEn(id, this.tinta(id)) ?? trazos[trazos.length >> 1] ?? v.centroEnPantalla(id);
+        return esquinas && punto ? [{ id, esquinas, punto, trazos }] : [];
       }),
       dibujos: seVen.flatMap((id) => (this.modelo.logos[id]?.capas ?? []).flatMap((c, i) => {
         const punto = c.zona ? puntoEn(id, this.tinta(id, i)) : null;
-        return punto ? [{ zona: c.zona!, punto }] : [];
+        return punto ? [{ zona: c.zona!, punto, trazos: trazosEn(id, i) }] : [];
       })),
     };
   }
@@ -289,9 +299,9 @@ export class MapaDeZonas {
     return p;
   }
 
-  /** Puntos repartidos por todo el dibujo de un logo, para que una línea pueda llegar a su orilla. */
-  private trazos(id: string): Punto[] {
-    const [w, h, es] = this.dibujo(id), hay: Punto[] = [];
+  /** Puntos repartidos por todo el dibujo de un logo, o de una de sus capas, para que una línea pueda llegar a su orilla. */
+  private trazos(id: string, capa?: number): Punto[] {
+    const [w, h, es] = this.dibujo(id, capa), hay: Punto[] = [];
     for (let j = 0; j < TRAZOS; j++)
       for (let i = 0; i < TRAZOS; i++) {
         const x = (i + 0.5) / TRAZOS, y = (j + 0.5) / TRAZOS;

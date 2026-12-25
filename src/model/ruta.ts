@@ -95,6 +95,8 @@ export function calcularRuta(d: Diseno, molde: Molde, catalogo: Catalogo, a: Ava
     actual, zonas, logos, decididas, propios, faltaLogo, sinLogo: !propios && a.sinLogo, vistasVistas, cambio,
     /** Ya se compartió o descargó su ficha, y sigue igual. */
     mandado: hecho.mandar,
+    /** Se sacó su ficha y después cambió: la que tiene el proveedor ya no es la buena. */
+    fichaVieja: !!a.mandado && !hecho.mandar,
     /** Partes sin decidir, en el orden del molde. */
     faltan,
   };

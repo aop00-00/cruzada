@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Visor3D, type EstilosLogos3D, type EstilosZonas3D, type Modelo3D, type PoseLogo } from '../../engine3d';
 import { duracionCamara } from '../guante';
 import { Gestos, type Toque } from '../gestos';
@@ -29,6 +29,8 @@ interface Props {
   onVista(id: string): void;
   /** El visor ya cargó, no se pudo (null) o dejó de existir. */
   onVisor(v: Visor3D | null | undefined): void;
+  /** Sólo se puede ver: lo que se estuviera moviendo se queda donde iba. */
+  soloVer: boolean;
   etiqueta: string;
 }
 
@@ -36,7 +38,7 @@ interface Props {
 const ESPERA_TRAER = 700;
 /** Guante 3D: arrastrar gira, pellizcar acerca, tocar elige zona o logo; el logo elegido se mueve con el dedo. */
 export default function Guante3D(props: Props) {
-  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, etiqueta } = props;
+  const { modelo, urlBase, estilos, logos, vista, pulsoVista, pulso, logoSeleccionado, pulsoEnfocar, soloVer, etiqueta } = props;
   const lienzo = useRef<HTMLCanvasElement>(null);
   const visor = useRef<Visor3D | null>(null);
   const gestos = useRef<Gestos | null>(null);
@@ -122,6 +124,7 @@ export default function Guante3D(props: Props) {
   useEffect(() => { if (listo) visor.current?.aplicar(estilos); }, [estilos, listo]);
   useEffect(() => { if (listo) visor.current?.aplicarLogos(logos); }, [logos, listo]);
   useEffect(() => { if (listo) visor.current?.seleccionarLogo(logoSeleccionado); }, [logoSeleccionado, listo]);
+  useLayoutEffect(() => { if (soloVer) gestos.current?.terminar(); }, [soloVer]);
   // La vista puede cambiar sin petición (el guante ya giró solo hacia un logo): eso no vuelve a mover la cámara.
   useEffect(() => {
     if (!listo) return;

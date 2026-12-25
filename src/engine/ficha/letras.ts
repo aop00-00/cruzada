@@ -19,13 +19,13 @@ export function cortar(x: Ctx2D, texto: string, w: number): string {
   return `${letras.slice(0, a).join('').trimEnd()}…`;
 }
 
-/** Parte un texto en renglones que quepan. Respeta los saltos de línea; una palabra más larga que el renglón se parte. */
+/** Parte un texto en renglones que quepan. Respeta los saltos de línea y los espacios que no se parten; una palabra más larga que el renglón se parte. */
 export function enRenglones(x: Ctx2D, texto: string, w: number): string[] {
   const cabe = (s: string) => x.measureText(s).width <= w;
   return texto.split(/\r?\n/).flatMap((parrafo) => {
     const lineas: string[] = [];
     let l = '';
-    for (const palabra of parrafo.split(/\s+/).filter(Boolean)) {
+    for (const palabra of parrafo.split(/[^\S\u00a0]+/).filter(Boolean)) {
       if (cabe(l ? `${l} ${palabra}` : palabra)) { l = l ? `${l} ${palabra}` : palabra; continue; }
       if (l) lineas.push(l);
       l = '';

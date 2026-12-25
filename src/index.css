@@ -120,16 +120,24 @@ body {
 }
 /* La ficha: la hoja más alta que se puede. La imagen se lleva lo que dejan los controles; acostado o en computadora, van a un lado. */
 .mandar { height: calc(94dvh - var(--teclado, 0px)); max-height: none; max-width: 32rem; }
-.mandar-caja { display: grid; height: 100%; grid-template: "titulo" auto "vista" minmax(0, 1fr) "lado" auto / minmax(0, 1fr); }
+.mandar-marco { height: 100%; container-type: size; }
+/* Si no cabe (la letra del sistema muy grande, el celular acostado con el teclado abierto) se desliza. */
+.mandar-caja { display: grid; height: 100%; overflow-y: auto; overscroll-behavior: contain; grid-template: "titulo" auto "vista" minmax(9rem, 1fr) "lado" auto / minmax(0, 1fr); }
+.caja-vista { container-type: size; }
 .area-titulo { grid-area: titulo; }
 .area-vista { grid-area: vista; }
 .area-lado { grid-area: lado; }
-.mandar-caja[data-escribe] :is([role="radiogroup"], .botones) { display: none; }
+.mandar-caja[data-escribe] :is([role="radiogroup"], .botones, .aviso) { display: none; }
 .mandar-caja[data-escribe] .area-lado { padding-bottom: 0.75rem; }
 @media (min-width: 760px) { .mandar { max-width: 42rem; } }
 @media (orientation: landscape) and (min-width: 560px) {
   .mandar { max-width: 60rem; }
-  .mandar-caja { grid-template: "vista titulo" auto "vista lado" minmax(0, 1fr) / minmax(0, 1fr) minmax(20rem, 0.9fr); }
+  .mandar-caja { grid-template: "vista titulo" auto "vista lado" minmax(min-content, 1fr) / minmax(0, 1fr) minmax(20rem, 0.9fr); }
+}
+/* Con el teclado abierto queda muy poco: sólo la nota. */
+@container (max-height: 300px) {
+  .mandar-caja[data-escribe] { grid-template: "lado" auto / minmax(0, 1fr); }
+  .mandar-caja[data-escribe] :is(.area-titulo, .area-vista) { display: none; }
 }
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);

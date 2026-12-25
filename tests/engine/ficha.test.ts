@@ -20,7 +20,7 @@ function plano(): Plano {
   return {
     ancho: W, alto: H, cuadros, zonas: [dorso, muneca, bases],
     logos: [{ id: 'l1', esquinas: caja(200, 200, 400, 300), punto: { x: 300, y: 250 }, trazos: [{ x: 210, y: 250 }, { x: 300, y: 250 }, { x: 390, y: 250 }] }],
-    dibujos: [{ zona: molde.zonas.at(-1)!.id, punto: { x: 320, y: 270 } }],
+    dibujos: [{ zona: molde.zonas.at(-1)!.id, punto: { x: 320, y: 270 }, trazos: [] }],
   };
 }
 const TAM = { w: 600, h: 1200 }, FOTO = { x: 200, y: 100, w: 600, h: 1200 }, CELDA = { x: 0, y: 0, w: 1000, h: 1400 }, R = 33;
@@ -70,6 +70,7 @@ describe('renglones', () => {
     expect(enRenglones(x, 'uno\n\ndos\r\ntres', 7)).toEqual(['uno', '', 'dos', 'tres']);
     expect(enRenglones(x, 'abcdefghij kl', 4)).toEqual(['abcd', 'efgh', 'ij', 'kl']);
     expect(enRenglones(x, '', 4)).toEqual(['']);
+    expect(enRenglones(x, 'mide 20\u00a0%', 8)).toEqual(['mide', '20\u00a0%']);
   });
 
   it('corta con puntos suspensivos sin partir un emoji', () => {
@@ -112,6 +113,35 @@ describe('la hoja', () => {
       for (const z of datos.zonas) expect(escrito.some((e) => z.nombre.startsWith(e.t.replace('…', '').slice(0, 6))), z.nombre).toBe(true);
       for (const l of datos.logos) expect(escrito.some((e) => l.nombre.startsWith(e.t.replace('…', ''))), l.nombre).toBe(true);
     }
+  });
+
+  /** Todo lo que dice la hoja, sin importar en cuántos renglones quedó. */
+  const loEscrito = (f: Ficha) => {
+    const todo: string[] = [];
+    componerFicha({ ...plataformaNode, crearCanvas: (w, h) => {
+      const c = plataformaNode.crearCanvas(w, h), x = c.getContext('2d')!, g = x.fillText.bind(x);
+      x.fillText = (t: string, a: number, y: number) => { todo.push(t); g(t, a, y); };
+      return c;
+    } }, f);
+    return todo.join(' ').replace(/\s+/g, ' ');
+  };
+
+  it('lo que escribió el cliente va completo, y cada logo dice su medida, su lugar y su giro', () => {
+    const largo = 'GUERREROS DE CUERNAVACA, MORELOS', junto = 'CAMPEONATONACIONALDEPESOCOMPLETO';
+    for (const cuantos of [2, 5, 8]) {
+      const elementos = Array.from({ length: cuantos }, (_, i) => texto(`e${i}`, { texto: i % 2 ? junto : largo, giro: 20 + i, eje: [0, 0, i % 2 ? 1 : -1] })), d = { ...lleno(), elementos }, todo = loEscrito(ficha(d));
+      expect(todo.split(largo).length - 1, `${cuantos}`).toBeGreaterThanOrEqual(Math.ceil(cuantos / 2));
+      expect(todo.replaceAll(' ', '').split(junto).length - 1, `${cuantos}`).toBe(Math.floor(cuantos / 2));
+      expect(todo).not.toContain('…');
+      expect(todo.split('20 × 10 %').length - 1).toBe(datosDeFicha(d, molde, catalogo).logos.length);
+      for (const i of elementos.keys()) expect(todo).toContain(`${20 + i}° a la ${i % 2 ? 'derecha' : 'izquierda'}`);
+    }
+  });
+
+  it('dice qué no se alcanza a ver en el dibujo', () => {
+    const d = { ...crearDiseno(molde, catalogo), elementos: [texto('e0')] }, f = ficha(d);
+    // El guante de mentira sólo tiene cuatro partes: las demás hay que nombrarlas.
+    expect(loEscrito({ ...f, sinDibujo: ['e0'] })).toContain('no enseña cómo van el logo A ni las partes 4, 5, 6, 7, 8, 9, 10, 11 y 12.');
   });
 
   it('una vista sola va sobre fondo liso, sin transparencia', () => {

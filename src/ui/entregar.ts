@@ -46,7 +46,7 @@ export async function entregar(f: File, bajar = false): Promise<'compartido' | '
       await navigator.share({ files: [f] });
       return 'compartido';
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') return 'cancelado';
+      if (e instanceof Error && (e.name === 'AbortError' || e.name === 'InvalidStateError')) return 'cancelado'; // se arrepintió, o el menú ya estaba abierto
       // Android no comparte archivos .json: se descarga.
     }
   }

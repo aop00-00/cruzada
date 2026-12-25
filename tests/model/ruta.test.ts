@@ -41,10 +41,11 @@ describe('en qué va un diseño', () => {
   it('la ficha cuenta mientras el guante, su nombre y las notas sigan iguales', () => {
     const d = { ...nuevo(), elementos: [imagen('e1')], notas: '12 pares' }, a = { asiVan: true, vistas, de: huella(d), mandado: loQueSeManda(d) };
     const si = ruta(d, a), paso = (r: typeof si) => r.pasos.at(-1)!;
-    expect([si.mandado, si.actual, paso(si).estado]).toEqual([true, 'mandar', 'hecho']);
+    expect([si.mandado, si.fichaVieja, si.actual, paso(si).estado]).toEqual([true, false, 'mandar', 'hecho']);
+    expect(ruta(d, { ...a, mandado: '' }).fichaVieja).toBe(false); // nunca se ha sacado
     for (const otro of [{ ...d, notas: '13 pares' }, { ...d, nombre: 'Otro' }, { ...d, elementos: [imagen('e1', { giro: 5 })] }]) {
       const r = ruta(otro, a);
-      expect(r.mandado).toBe(false);
+      expect([r.mandado, r.fichaVieja]).toEqual([false, true]);
       expect(paso(r).detalle).not.toBe(paso(ruta(d, { ...a, mandado: '' })).detalle); // dice que cambió
     }
     expect(ruta({ ...d, editado: 'x' }, a).mandado).toBe(true);

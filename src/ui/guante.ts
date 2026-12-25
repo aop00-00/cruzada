@@ -68,6 +68,7 @@ export function irAPaso(id: PasoId) {
   const ui = useUI.getState();
   useCajon.setState({ pasos: false, vistas: false });
   ui.seleccionarLogo(null, ui.zonaSeleccionada);
+  if (id === 'mandar' && ui.pantalla === 'revisar') return ui.setMandando(true); // desde el editor, primero se revisa
   if (id === 'revisar' || id === 'mandar') return irA('revisar');
   ui.setPestana(id === 'logos' ? 'logos' : 'color');
   irA('editor');

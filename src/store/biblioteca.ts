@@ -93,8 +93,8 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   });
 
   // Decidir que algo se queda como venía también es trabajo hecho: un diseño nuevo se guarda desde entonces, aunque no se le haya cambiado nada.
-  // Mirarlo por un lado no es decidir nada.
-  const decidido = ({ zonas, asiVan, sinLogo }: Avance = SIN_AVANCE) => `${zonas.length} ${asiVan} ${sinLogo}`;
+  // Mandar su ficha, también. Mirarlo por un lado no es decidir nada.
+  const decidido = ({ zonas, asiVan, sinLogo, mandado }: Avance = SIN_AVANCE) => `${zonas.length} ${asiVan} ${sinLogo} ${!!mandado}`;
   const dejarDeVer = useAvance.subscribe(({ de }, antes) => {
     const d = abierto();
     if (d && de[d.id] && decidido(de[d.id]) !== decidido(antes.de[d.id]) && !buscar(d.id)) auto.cambio(d);

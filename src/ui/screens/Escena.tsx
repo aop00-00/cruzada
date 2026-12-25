@@ -33,13 +33,14 @@ const ANCHA = matchMedia('(orientation: landscape) and (max-height: 500px), (min
 
 /** Toda la app: un solo guante, siempre montado, y los controles de la pantalla en la que se está. */
 export function Escena() {
-  const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla, completa } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
-  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [mandando, setMandando] = useState(false), [toques, setToques] = useState(0);
+  const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla, completa, setMandando } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
+  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [toques, setToques] = useState(0);
   const raiz = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), m = useMedidas(raiz, barra, `${conGuante} ${alLado}`), lienzo = useLienzo(m, alLado, completa);
   useMarcarVistas();
   useSeguirGuante(e);
   useSacarFotos(pantalla === 'revisar' || (enEditor && vistas && abierto), e);
   useEffect(() => { if (!modelo) posturaPlana(ui.vista); }, [modelo, ui.vista]);
+  useEffect(() => { if (!completa) setToques(0); }, [completa]); // también se entra con «adelante» del navegador
 
   useLayoutEffect(() => {
     const acomodar = () => useCajon.setState({ alLado: ANCHA.matches, moviendo: false });
@@ -60,7 +61,7 @@ export function Escena() {
       irAVista(frente);
     } else if (enEditor && !antes.startsWith('revisar')) useCajon.setState({ parada: biblioteca.estado.getState().disenos.some((d) => d.id === diseno.id) ? 'asomado' : 'cerrado', vistas: false, pasos: false });
     else if (enEditor) pararEn('asomado');
-  }, [pantalla, enEditor, diseno.id, irAVista, frente, biblioteca]);
+  }, [pantalla, enEditor, diseno.id, irAVista, frente, biblioteca, setMandando]);
 
   // Al cambiar de panel o de pantalla, o al cerrar el texto, desaparece el botón que se tocó: con teclado o lector de pantalla se sigue desde la barra.
   const donde = `${pantalla} ${e.logo?.id} ${!!ui.escribiendo}`, dondeAntes = useRef(donde);
@@ -74,7 +75,7 @@ export function Escena() {
   const controles = enEditor ? (
     <BarraAbajo ref={barra} enColumna={enColumna} abierta={abierto} renglon={<RenglonEditor e={e} modo={modo} />}><Dock e={e} modo={modo} /></BarraAbajo>
   ) : (
-    <BarraAbajo ref={barra} enColumna={enColumna} abierta renglon={listo && <div className="flex w-full px-3"><Titulo titulo="Ya quedó" detalle={ruta.mandado ? 'Y ya tienes su ficha' : `${ruta.zonas.length} partes${modelo ? `, ${ruta.logos.length} logos` : ''} y todos sus lados`} /></div>}>
+    <BarraAbajo ref={barra} enColumna={enColumna} abierta renglon={(listo || ruta.fichaVieja) && <div className="flex w-full px-3"><Titulo titulo={listo ? 'Ya quedó' : 'Falta actualizar su ficha'} detalle={ruta.mandado ? 'Y ya tienes su ficha' : ruta.fichaVieja ? 'Cambió desde la última que sacaste' : `${ruta.zonas.length} partes${modelo ? `, ${ruta.logos.length} logos` : ''} y todos sus lados`} /></div>}>
       <button type="button" data-guia={listo ? 'mandar' : undefined} onClick={() => setMandando(true)} className={`${PRINCIPAL} ${listo ? '' : 'bg-panel-2! text-white!'}`}>Mandar al proveedor</button>
     </BarraAbajo>
   );
@@ -89,7 +90,7 @@ export function Escena() {
           {elGuante && <GuanteVivo e={e} quieto={!enEditor} soloVer={completa ? () => setToques((n) => n + 1) : null} />}
           {!completa && <Contorno elegida={enEditor && abierto && (modo === 'color' || modo === 'acabado') ? ui.zonaSeleccionada : null} />}
           {conGuante && !completa && (
-            <button type="button" data-ampliar aria-label="Ver el guante en pantalla completa" title="Pantalla completa" onClick={() => { setToques(0); ampliar(); }} className={`absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-panel shadow-[0_4px_14px_rgb(0_0_0/0.35)] transition-opacity duration-150 active:bg-panel-2 ${moviendo ? 'opacity-0' : ''}`}><Maximize2 size={21} strokeWidth={2} aria-hidden /></button>
+            <button type="button" data-ampliar aria-label="Ver el guante en pantalla completa" title="Pantalla completa" onClick={ampliar} className={`absolute bottom-3 right-3 grid h-12 w-12 place-items-center rounded-full bg-panel shadow-[0_4px_14px_rgb(0_0_0/0.35)] transition-opacity duration-150 active:bg-panel-2 ${moviendo ? 'opacity-0' : ''}`}><Maximize2 size={21} strokeWidth={2} aria-hidden /></button>
           )}
         </div>
         {completa && conGuante && <PantallaCompleta e={e} toques={toques} />}
@@ -110,7 +111,7 @@ export function Escena() {
                 <button type="button" onClick={() => ui.setVista3d(ui.vista3d)} className="aparece pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><ZoomOut size={18} strokeWidth={2} aria-hidden />Alejar</button>
               </div>
             )}
-            {mandando && <HojaMandar e={e} onCerrar={() => setMandando(false)} />}
+            {ui.mandando && <HojaMandar e={e} onCerrar={() => setMandando(false)} />}
           </div>
         )}
         {pantalla === 'bienvenida' && <Bienvenida />}
@@ -120,7 +121,7 @@ export function Escena() {
         {ui.escribiendo && <Escribir actual={texto} onListo={(t) => e.propios.escribir(t, texto)} onCerrar={() => ui.setEscribiendo(null)} />}
         <Avisos alPie={pantalla === 'disenos'} donde={pantalla === 'disenos' ? 'bottom-[136px]' : `top-[66px] ${enColumna ? 'sobre-guante' : ''}`}>
           {conGuante && !completa && <AvisoActualizacion />}
-          <AvisoBreve />
+          {!completa && <AvisoBreve />}
         </Avisos>
         <SinEstorbar><Guia e={e} /></SinEstorbar>
       </div>

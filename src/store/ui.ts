@@ -33,6 +33,8 @@ interface EstadoUI {
   escribiendo: { id: string | null } | null;
   /** Se está preparando un logo propio. */
   preparando: boolean;
+  /** Está abierta la ficha para el proveedor. */
+  mandando: boolean;
   vista: VistaId;
   /** Vista del modelo 3D (ids en molde.modelo3d.vistas). */
   vista3d: string;
@@ -54,6 +56,7 @@ interface EstadoUI {
   quitarAviso(): void;
   setEscribiendo(e: EstadoUI['escribiendo']): void;
   setPreparando(si: boolean): void;
+  setMandando(si: boolean): void;
   setVista(v: VistaId): void;
   setVista3d(v: string): void;
   /** La cámara ya está en esa vista: sólo cambia la pestaña activa. */
@@ -80,6 +83,7 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   actualizar: null,
   escribiendo: null,
   preparando: false,
+  mandando: false,
   vista: 'dorso',
   vista3d: 'dorso',
   pulsoVista: 0,
@@ -91,11 +95,12 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   yaArrastro: false,
   pestana: 'color',
   pestanaLogo: 'aplicacion',
-  setPantalla: (pantalla, corrige = false, completa = false) => set((s) => (s.pantalla === pantalla ? { corrige, completa } : { pantalla, corrige, completa, aviso: null })), // el aviso hablaba de la otra pantalla
+  setPantalla: (pantalla, corrige = false, completa = false) => set((s) => (s.pantalla === pantalla ? { corrige, completa } : { pantalla, corrige, completa, mandando: false, aviso: null })), // el aviso hablaba de la otra pantalla
   avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
   quitarAviso: () => set({ aviso: null }),
   setEscribiendo: (escribiendo) => set({ escribiendo, aviso: null }),
   setPreparando: (preparando) => set({ preparando }),
+  setMandando: (mandando) => set({ mandando }),
   setVista: (vista) => set({ vista }),
   setVista3d: (vista3d) => set((s) => ({ vista3d, pulsoVista: s.pulsoVista + 1 })),
   marcarVista3d: (vista3d) => set({ vista3d }),

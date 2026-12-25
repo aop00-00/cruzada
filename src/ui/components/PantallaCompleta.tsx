@@ -51,10 +51,10 @@ export function PantallaCompleta({ e, toques }: { e: EstadoEditor; toques: numbe
   return (
     <section aria-label="Guante en pantalla completa" className="completa pointer-events-none absolute inset-0 z-30">
       <div className="arriba flex items-start justify-end gap-2">
-        {cerca && <button type="button" onClick={() => visor?.verCompleto(duracionCamara())} className="aparece pointer-events-auto mr-auto flex h-12 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><ZoomOut size={19} strokeWidth={2} aria-hidden />Alejar</button>}
-        <div className="flex flex-col items-end gap-2">
+        {cerca && <button type="button" onClick={() => visor?.verCompleto(duracionCamara())} className="aparece pointer-events-auto flex h-12 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><ZoomOut size={19} strokeWidth={2} aria-hidden />Alejar</button>}
+        <div className="relative">
           <button ref={boton} type="button" onClick={reducir} className="pointer-events-auto flex h-12 items-center gap-2 rounded-full bg-white px-5 text-[16px] font-semibold text-tinta shadow-[0_4px_14px_rgb(0_0_0/0.35)] active:bg-white/80"><Minimize2 size={19} strokeWidth={2.2} aria-hidden />Reducir</button>
-          <div role="status">{dice && <p className="aparece max-w-56 rounded-2xl bg-panel px-4 py-2.5 text-right text-[15px] font-medium leading-snug">Para cambiar algo, reduce la pantalla</p>}</div>
+          <div role="status" className="absolute right-0 top-14 w-56">{dice && <p className="aparece rounded-2xl bg-panel px-4 py-2.5 text-right text-[15px] font-medium leading-snug">Para cambiar algo, reduce la pantalla</p>}</div>
         </div>
       </div>
       <div role="group" aria-label="Vistas del guante" className="lados pointer-events-auto flex gap-1 rounded-[26px] bg-panel p-1">

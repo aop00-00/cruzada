@@ -31,7 +31,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
   useLayoutEffect(() => { const r = tarjeta.current; if (r && (r.offsetWidth !== t.w || r.offsetHeight !== t.h)) setT({ w: r.offsetWidth, h: r.offsetHeight }); });
 
   const { caja: c, discreta = false, enGuante } = s, alLado = useCajon((x) => x.alLado), revisa = useUI((x) => x.pantalla === 'revisar'), W = innerWidth, H = innerHeight, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
-  const barra = caja('[data-barra]'), cajon = caja('[data-cajon]'), lienzo = caja('[data-guante]'), pasos = caja('[data-pasos]');
+  const barra = caja('[data-barra]'), cajon = caja('[data-cajon]'), lienzo = caja('[data-guante]'), pasos = caja('[data-pasos]'), ampliar = caja('[data-ampliar]');
   const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enBarra = !enGuante && !pasos && !!barra && cy > barra.top && cy < barra.bottom && cx > barra.left, enColumna = deColumna && !enLaLista && !enBarra, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
 
   // Donde cae la frase hay un renglón que dice algo menos urgente: mientras ella ocupa su lugar, se aparta.
@@ -46,7 +46,18 @@ export function Reflector({ s }: { s: SenalPuesta }) {
   // En el renglón de la barra, sin salirse de lo que se apartó: a la derecha pueden estar «Listo», quitar o la parte que sigue.
   const lugar = cede === 'barra' ? hueco() : null, orilla = alLado && !deColumna && lienzo ? lienzo.right : W;
   const izq = (x: number) => (lugar ? entre(x - t.w / 2, lugar.left, Math.max(lugar.left, lugar.right - t.w)) : entre(x - t.w / 2, (deColumna ? cajon.left : 0) + 10, orilla - t.w - 10));
-  const frase = (left: number, top: number) => <Tarjeta ref={tarjeta} ancho={lugar ? Math.floor(lugar.width) : undefined} left={Math.round(left)} top={Math.round(entre(top, 8, H - t.h - 8))} discreta={discreta || !!cede} de={lugar && lugar.width < ANGOSTO ? undefined : s.de} onSkip={s.fija ? undefined : () => cerrarSenal(s.id)}>{s.dice}</Tarjeta>;
+  /** Que no tape el botón de ver en grande: a su altura, la frase sólo llega hasta él. Si lo señalado queda debajo del botón, sube. */
+  const libre = (left: number, top: number, x: number) => {
+    const b = ampliar;
+    if (!b || top + t.h < b.top - 8 || top > b.bottom + 8) return { left, top };
+    const ancho = b.left - 18; // el mismo límite quepa o no: si dependiera de lo que mide ahora, brincaría entre dos tamaños
+    if (ancho >= 220 && x < b.left - 24) return { left: entre(left, 10, Math.max(10, b.left - 8 - t.w)), top, ancho };
+    return left + t.w < b.left - 8 || left > b.right + 8 ? { left, top } : { left, top: b.top - 8 - t.h };
+  };
+  const frase = (izquierda: number, arriba: number, x = izquierda + t.w / 2) => {
+    const { left, top, ancho } = libre(izquierda, entre(arriba, 8, H - t.h - 8), x);
+    return <Tarjeta ref={tarjeta} ancho={lugar ? Math.floor(lugar.width) : ancho} left={Math.round(left)} top={Math.round(top)} discreta={discreta || !!cede} de={lugar && lugar.width < ANGOSTO ? undefined : s.de} onSkip={s.fija ? undefined : () => cerrarSenal(s.id)}>{s.dice}</Tarjeta>;
+  };
   // En la portada manda el guante: ahí no se apaga nada. Con los colores a la vista, tampoco: en la sombra serían otros.
   const sombra = discreta || (s.id === 'empezar' && s.fija) || (s.id !== 'color' && caja('[data-paleta]')) ? 0 : (SOMBRA[s.id] ?? 0);
 
@@ -70,7 +81,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
       <Tour luz={{ x: cx, y: cy, rx: r, ry: r }} sombra={sombra} aro={null}>
         <span className="toque" style={{ transform: `translate(${cx}px, ${cy}px)` }}><i data-gesto={s.gesto} /></span>
         <Flecha de={cola} a={punta} />
-        {frase(izq(cola.x), abajo ? cola.y - 1 : cola.y - t.h + 1)}
+        {frase(izq(cola.x), abajo ? cola.y - 1 : cola.y - t.h + 1, cola.x)}
       </Tour>
     );
   }
@@ -111,7 +122,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
   return (
     <Tour luz={luces} sombra={sombra} aro={marco}>
       <Flecha de={de} a={a} />
-      {frase(izq(cx), arriba)}
+      {frase(izq(cx), arriba, cx)}
     </Tour>
   );
 }

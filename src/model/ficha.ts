@@ -46,7 +46,7 @@ export interface LogoDeFicha {
   color: ColorDeFicha;
   /** Está donde lo trae el modelo, y de su tamaño. */
   original: boolean;
-  /** Grados, en sentido horario. */
+  /** Grados, en sentido horario, tal como se ve de frente en las vistas: el dorso se enseña en el guante izquierdo, que es un espejo. */
   giro: number;
 }
 
@@ -80,7 +80,7 @@ export function datosDeFicha(d: Diseno, molde: Molde, catalogo: Catalogo): Datos
   const letra = () => String.fromCharCode(65 + letras++);
   const comun = (id: string) => {
     const l = logoDe(d, id)!, a = aplicacion(l.aplicacionId), de = logoOriginal(molde, id);
-    return { id, tecnica: a?.nombre ?? '', insumo: a?.insumo ?? 'Color', grabado: a?.tecnica === 'grabado', original: !!de && mismaPose(de, l), giro: l.giro };
+    return { id, tecnica: a?.nombre ?? '', insumo: a?.insumo ?? 'Color', grabado: a?.tecnica === 'grabado', original: !!de && mismaPose(de, l), giro: l.eje[2] < 0 ? -l.giro : l.giro };
   };
   const logos = [
     ...d.elementos.map((e) => {

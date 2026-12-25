@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cargarLetra, fuenteCss, LARGO_MAXIMO, limpiarTexto } from '../../arte';
 import { useUI } from '../../store/ui';
 import { useServicios } from '../servicios';
+import { AvisoBreve } from './AvisoBreve';
+import { Avisos } from './Avisos';
 import { useDialogo } from './Hoja';
 
 interface Texto {
@@ -36,6 +38,7 @@ export function EditorTexto({ actual, onListo, onCerrar }: Props) {
 
   const terminar = async () => {
     if (!limpio) return campo.current?.focus();
+    if (useUI.getState().preparando) return; // un segundo toque lo agregaría dos veces
     if (await onListo({ texto: limpio, tipografiaId })) onCerrar();
   };
 
@@ -78,6 +81,7 @@ export function EditorTexto({ actual, onListo, onCerrar }: Props) {
           })}
         </div>
       </form>
+      <Avisos><AvisoBreve /></Avisos>
     </dialog>
   );
 }

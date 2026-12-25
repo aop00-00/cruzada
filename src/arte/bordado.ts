@@ -62,9 +62,9 @@ export function bordar(d: Dibujo, medida: [number, number]): Bordado {
       ancha[i] = ancha[i]! & m[i]!;
       angosta[i] = m[i]! & (ancha[i]! ^ 1);
     }
-    b.hilo = c;
-    b.relleno(ancha, ANGULOS[c % ANGULOS.length]!, 0.005 * c);
-    b.satin(angosta, 0.008 + 0.005 * c);
+    b.cambiar(c, suyo);
+    b.relleno(ancha, ANGULOS[c % ANGULOS.length]!, 0);
+    b.satin(angosta, 0.008);
   });
   return b.terminar(forma, chico, colores);
 }
@@ -123,12 +123,15 @@ function capsula(ax: number, ay: number, bx: number, by: number, r: number, W: n
 
 class Bordadora {
   /** Color de los hilos que se están poniendo. */
-  hilo = 0;
+  private hilo = 0;
   private W: number;
   private H: number;
   private U: number;
   /** Altura de la tela, brillo del lomo, color y tono de cada hilo, a doble tamaño. */
   private Z: Float32Array;
+  /** Altura de lo que ya estaba cosido al empezar con este color, y distancia (px) a su figura. A tamaño normal. */
+  private piso: Float32Array;
+  private lejos: Float32Array | null = null;
   private lomo: Float32Array;
   private de: Uint8Array;
   private tono: Uint8Array;
@@ -140,9 +143,20 @@ class Bordadora {
     this.U = u * FINO;
     const n = this.W * this.H;
     this.Z = new Float32Array(n).fill(-1);
+    this.piso = new Float32Array(w * h);
     this.lomo = new Float32Array(n);
     this.de = new Uint8Array(n).fill(255);
     this.tono = new Uint8Array(n);
+  }
+
+  /** Empieza con otro hilo, que va encima de lo ya cosido y ahí no se sale de su figura `m`. */
+  cambiar(hilo: number, m: Mascara) {
+    this.hilo = hilo;
+    if (!hilo) return;
+    const { w, h, W, Z } = this, alto = new Float32Array(w * h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) alto[i] = Math.max(0, Z[y * FINO * W + x * FINO]!);
+    this.piso = desenfocar(alto, w, h, 0.03 * this.u);
+    this.lejos = cercania(m, w, h).d;
   }
 
   private entre(a: number, b: number) { return a + (b - a) * this.azar(); }
@@ -152,7 +166,7 @@ class Bordadora {
   private puntada(ax: number, ay: number, bx: number, by: number, base: number, comba: number, hunde: number) {
     const L = Math.hypot(bx - ax, by - ay);
     if (L < 1) return;
-    const { W, Z, lomo, de, tono, hilo } = this;
+    const { W, w, Z, piso, lejos, lomo, de, tono, hilo } = this, orilla = this.entre(0.002, 0.012) * this.u;
     const r = ((HILO * this.U) / 2) * this.entre(0.92, 1.08), ex = (bx - ax) / L, ey = (by - ay) / L;
     const grueso = 0.017 * this.entre(0.9, 1.1), alto = base + this.entre(-0.0015, 0.0015), fase = this.entre(0, 6.28), vuelta = (2 * Math.PI) / (0.052 * this.U), luz = Math.round(this.entre(116, 140));
     capsula(ax, ay, bx, by, r, W, this.H, (px, py) => {
@@ -162,9 +176,10 @@ class Bordadora {
       let f = Math.max(0, Math.min(1, Math.min(t, L - t) / (1.3 * r)));
       f = 1 - hunde * (1 - f * f * (3 - 2 * f));
       const T = Math.max(0, Math.min(1, t / L)), arco = 4 * T * (1 - T);
-      const z = alto + (comba > 0.0045 ? comba * Math.pow(arco, 0.8) : comba * arco) + grueso * (l + Math.sin(t * vuelta + q * 3.456 + fase) * 0.04 * Math.sqrt(1 - q * q)) * f;
-      const p = py * W + px;
-      if (z <= Z[p]!) return;
+      const p = py * W + px, i = (py >> 1) * w + (px >> 1), abajo = de[p]!;
+      if (abajo !== hilo && abajo !== 255 && lejos![i]! > orilla) return;
+      const z = piso[i]! + alto + (comba > 0.0045 ? comba * Math.pow(arco, 0.8) : comba * arco) + grueso * (l + Math.sin(t * vuelta + q * 3.456 + fase) * 0.04 * Math.sqrt(1 - q * q)) * f;
+      if (abajo === hilo && z <= Z[p]!) return;
       Z[p] = z;
       lomo[p] = l * f;
       de[p] = hilo;
@@ -377,7 +392,7 @@ class Bordadora {
         if (n) color.set([Math.min(255, cr / n), Math.min(255, cg / n), Math.min(255, cb / n), 255], p);
         else if (original.datos[p + 3]) color.set(original.datos.subarray(p, p + 3), p);
       }
-    const pintado = extender({ ancho: w, alto: h, datos: color }, 128);
+    const pintado = extender({ ancho: w, alto: h, datos: color });
     for (let i = 0; i < w * h; i++) pintado.datos[i * 4 + 3] = original.datos[i * 4 + 3]!;
     return { puntadas: { ancho: w, alto: h, datos: puntadas }, color: pintado };
   }

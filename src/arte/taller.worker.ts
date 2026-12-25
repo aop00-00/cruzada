@@ -1,8 +1,9 @@
 import { bordar } from './bordado';
 import { ErrorDeImagen, preparar } from './preparar';
 import { relieve } from './relieve';
+import { pintarTono } from './tono';
 
-export const OPERACIONES = { preparar, relieve, bordar };
+export const OPERACIONES = { preparar, relieve, bordar, pintarTono };
 export type Operaciones = typeof OPERACIONES;
 
 export interface Pedido { n: number; op: keyof Operaciones; datos: unknown[] }

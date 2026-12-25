@@ -46,7 +46,7 @@ export function Deslizador({ etiqueta, unidad, min, max, origen, valor, ajustar,
 
   return (
     <div className="relative h-11">
-      <div className="absolute inset-x-0 top-0 z-10 flex justify-between text-[13px] leading-4" aria-hidden>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-between text-[13px] leading-4" aria-hidden>
         <span className="font-medium">{etiqueta}</span>
         <span className="tabular-nums text-texto-2">{valor}{unidad}</span>
       </div>

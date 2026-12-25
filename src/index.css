@@ -24,6 +24,11 @@ body,
 
 body {
   font-family: var(--font-sans);
+  /* Celular acostado: la muesca queda a un lado. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+#root {
+  position: relative;
 }
 
 .pt-seguro {
@@ -90,53 +95,40 @@ dialog::backdrop {
   }
 }
 
-/* Control deslizable: el riel va abajo del texto y responde en todo su alto. */
+/* Control deslizable. El botón se ve de 24 px, pero mide 44: en el iPhone sólo se puede arrastrar desde él. El riel es el fondo del control. */
 .deslizador {
+  --boton: radial-gradient(circle at 50% 1.875rem, #fff 0.73rem, transparent 0.77rem);
   appearance: none;
-  width: 100%;
+  width: calc(100% + 1.25rem);
   height: 100%;
-  margin: 0;
-  padding-top: 1rem;
-  background: none;
+  margin: 0 -0.625rem;
+  background: linear-gradient(#74747c 0 0) center 1.75rem / calc(100% - 1.25rem) 0.25rem no-repeat;
   cursor: pointer;
   touch-action: none;
 }
 .deslizador::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: #74747c;
+  height: 100%;
 }
 .deslizador::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: #74747c;
+  height: 100%;
+  background: none;
 }
 .deslizador::-webkit-slider-thumb {
   appearance: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-top: calc(2px - 0.75rem);
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--boton);
 }
 .deslizador::-moz-range-thumb {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border: 0;
-  border-radius: 50%;
-  background: #fff;
+  border-radius: 0;
+  background: var(--boton);
 }
 .deslizador:focus-visible {
+  --boton: radial-gradient(circle at 50% 1.875rem, #fff 0.55rem, transparent 0.59rem 0.7rem, #fff 0.74rem 0.83rem, transparent 0.87rem);
   outline: none;
-}
-.deslizador:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-.deslizador:focus-visible::-moz-range-thumb {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {

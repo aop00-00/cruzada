@@ -16,7 +16,7 @@ function conLogoALaVista(paso: () => void) {
   if (antes && ahora && !mismaPose(antes, ahora)) enfocarLogo();
 }
 
-/** Qué se está editando, deshacer/rehacer y, si hace falta, un botón propio del panel. */
+/** Qué se está editando, un botón propio del panel si hace falta, y deshacer/rehacer siempre en el mismo lugar. */
 export function EncabezadoPanel({ titulo, detalle, children }: { titulo: ReactNode; detalle?: ReactNode; children?: ReactNode }) {
   const { undo, redo } = useDiseno.temporal.getState();
   const puedeDeshacer = useHistorial((s) => s.pastStates.length > 0);
@@ -27,13 +27,13 @@ export function EncabezadoPanel({ titulo, detalle, children }: { titulo: ReactNo
         <p className="truncate text-base font-semibold">{titulo}</p>
         {detalle && <p className="truncate text-xs text-texto-2">{detalle}</p>}
       </div>
+      {children}
       <button aria-label="Deshacer" disabled={!puedeDeshacer} onClick={() => conLogoALaVista(undo)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel-2 text-xl disabled:opacity-30">
         ↶
       </button>
       <button aria-label="Rehacer" disabled={!puedeRehacer} onClick={() => conLogoALaVista(redo)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel-2 text-xl disabled:opacity-30">
         ↷
       </button>
-      {children}
     </div>
   );
 }

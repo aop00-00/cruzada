@@ -148,7 +148,7 @@ describe('logos', () => {
 
 describe('logos y textos propios', () => {
   const con = (...elementos: ReturnType<typeof imagen | typeof texto>[]) => ({ ...crearDiseno(molde, catalogo), elementos });
-  const arte = (clave: string): ArteLogo => ({ clave, medida: [2, 1], escala: molde.modelo3d!.propios!.escala, color: { ancho: 4, alto: 2, datos: new Uint8Array(32) }, relieve: () => Promise.reject(), bordado: () => Promise.reject() });
+  const arte = (clave: string): ArteLogo => ({ clave, medida: [2, 1], escala: molde.modelo3d!.propios!.escala, color: { ancho: 4, alto: 2, datos: new Uint8Array(32) }, unTono: null, relieve: () => Promise.reject(), bordado: () => Promise.reject() });
   const artes = (...e: Parameters<typeof claveDeArte>[0][]) => new Map(e.map((x) => [claveDeArte(x), arte(claveDeArte(x))]));
 
   it('se guardan e importan completos; un diseño anterior no trae', () => {
@@ -206,8 +206,8 @@ describe('logos y textos propios', () => {
 
 describe('copias y nombres', () => {
   it('la copia es otra: cambiarla no toca al original', () => {
-    const d = { ...crearDiseno(molde, catalogo, 'Rojo'), elementos: [imagen('a')] }, c = duplicarDiseno(d, 'Rojo (copia)', new Date('2030-01-01T00:00:00Z'));
-    expect(c).toMatchObject({ nombre: 'Rojo (copia)', creado: '2030-01-01T00:00:00.000Z', editado: '2030-01-01T00:00:00.000Z', elementos: d.elementos });
+    const d = { ...crearDiseno(molde, catalogo, 'Rojo'), elementos: [imagen('a')] }, c = duplicarDiseno(d, 'Copia de Rojo', new Date('2030-01-01T00:00:00Z'));
+    expect(c).toMatchObject({ nombre: 'Copia de Rojo', creado: '2030-01-01T00:00:00.000Z', editado: '2030-01-01T00:00:00.000Z', elementos: d.elementos });
     expect(c.id).not.toBe(d.id);
     c.zonas['dorso']!.colorId = 'x';
     c.elementos[0]!.centro[0] = 99;

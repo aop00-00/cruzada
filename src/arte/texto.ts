@@ -33,7 +33,7 @@ export async function dibujarTexto(texto: string, id: string, url: string): Prom
   // El tamaño más grande que cabe en 2000 px de lado y un millón de píxeles.
   const px = PRUEBA * Math.min(2000 / Math.max(m.w, m.h), Math.sqrt(1_000_000 / (m.w * m.h)));
   const f = px / PRUEBA, orilla = 4;
-  return pintar(Math.ceil(m.w * f) + 2 * orilla, Math.ceil(m.h * f) + 2 * orilla, (x) => {
+  return pintar(Math.ceil(m.w * f) + 2 * orilla, Math.ceil(m.h * f) + 2 * orilla, 1, (x) => {
     x.font = `${px}px ${fuenteCss(id)}`;
     x.fillStyle = '#fff';
     x.fillText(texto, m.izq * f + orilla, m.arriba * f + orilla);

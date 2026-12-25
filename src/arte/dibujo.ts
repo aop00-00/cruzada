@@ -11,12 +11,18 @@ export function recortar(d: Dibujo, x0: number, y0: number, ancho: number, alto:
   return { ancho, alto, datos };
 }
 
-/** Rectángulo x, y, ancho, alto de lo que se ve; null si está vacía. */
-export function cajaVisible(d: Dibujo, minimo = 12): [number, number, number, number] | null {
+/** Rectángulo x, y, ancho, alto. */
+export type Caja = [number, number, number, number];
+
+/** Alfa (0-255) hasta el que un píxel cuenta como vacío. */
+export const VISIBLE = 12;
+
+/** Lo que ocupa lo que se ve; null si está vacía. `esFondo`: qué píxeles tampoco cuentan. */
+export function cajaVisible(d: Dibujo, esFondo?: (p: number) => boolean): Caja | null {
   let x0 = d.ancho, y0 = d.alto, x1 = -1, y1 = -1;
   for (let y = 0, p = 3; y < d.alto; y++)
     for (let x = 0; x < d.ancho; x++, p += 4) {
-      if (d.datos[p]! <= minimo) continue;
+      if (d.datos[p]! <= VISIBLE || esFondo?.(p - 3)) continue;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
@@ -57,9 +63,9 @@ export function redimensionar(d: Dibujo, ancho: number, alto: number): Dibujo {
  * Pinta lo transparente con el color visible más cercano, sin cambiar su transparencia.
  * Si no, al reducir la textura las orillas se mezclarían con negro.
  */
-export function extender(d: Dibujo, minimo = 60): Dibujo {
+export function extender(d: Dibujo): Dibujo {
   const n = d.ancho * d.alto, firme = new Uint8Array(n);
-  for (let i = 0; i < n; i++) firme[i] = d.datos[i * 4 + 3]! >= minimo ? 1 : 0;
+  for (let i = 0; i < n; i++) firme[i] = d.datos[i * 4 + 3]! > VISIBLE ? 1 : 0;
   const { i: cerca } = cercania(firme, d.ancho, d.alto), datos = Uint8Array.from(d.datos);
   for (let i = 0; i < n; i++) {
     const c = cerca[i]!;

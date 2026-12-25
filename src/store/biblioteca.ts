@@ -8,7 +8,7 @@ import { archivosDe, crearRespaldo, leerRespaldo } from '../storage/respaldo';
 import { useDiseno } from './diseno';
 
 interface EstadoBiblioteca {
-  /** Diseños guardados, del que se cambió hace menos al que hace más. */
+  /** Del que se cambió hace menos al que hace más. Con `guardado` en error, puede haber alguno que sólo esté aquí. */
   disenos: Diseno[];
   miniaturas: Record<string, Miniatura>;
   guardado: EstadoGuardado;
@@ -45,21 +45,36 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   const { getState: leer, setState: poner } = estado;
   const abierto = () => useDiseno.getState().diseno;
   const nombres = () => leer().disenos.map((d) => d.nombre);
-  /** La versión más reciente: la que está en pantalla puede no haberse podido guardar. */
-  const alDia = (id: string) => (abierto()?.id === id ? abierto() : (leer().disenos.find((d) => d.id === id) ?? null));
+  const buscar = (id: string) => leer().disenos.find((d) => d.id === id) ?? null;
+  /** Uno de la lista, o el abierto: si es nuevo y no se ha cambiado, todavía no está en ella. */
+  const alDia = (id: string) => buscar(id) ?? (abierto()?.id === id ? abierto() : null);
+  const enLista = (d: Diseno) => poner({ disenos: [d, ...leer().disenos.filter((x) => x.id !== d.id)].sort(porFecha) });
 
-  const guardar = async (d: Diseno) => {
-    const primero = !leer().disenos.length;
-    await almacen.guardarDiseno(d);
-    poner({ disenos: [d, ...leer().disenos.filter((x) => x.id !== d.id)].sort(porFecha) });
-    if (abierto()?.id === d.id) await almacen.guardarUltimo(d.id);
-    // Que el equipo no los borre cuando le falte espacio.
-    if (primero) globalThis.navigator?.storage?.persist?.().catch(() => undefined);
+  let protegido = false;
+  /** Le pide al equipo que no borre los diseños cuando le falte espacio. Al principio puede decir que no: se insiste una vez por sesión. */
+  const proteger = async () => {
+    const s = globalThis.navigator?.storage;
+    if (protegido || !s?.persist) return;
+    protegido = true;
+    if (!(await s.persisted())) await s.persist();
   };
-  const auto = new Autoguardado(guardar, (guardado, e) => {
+
+  /** Veces que esta ventana ha escrito o borrado algo. */
+  let escrituras = 0;
+  const guardar = async (d: Diseno) => {
+    escrituras++;
+    await almacen.guardarDiseno(d);
+    proteger().catch(() => undefined);
+    if (abierto()?.id === d.id) await almacen.guardarUltimo(d.id);
+  };
+  const auto = new Autoguardado((d) => {
+    enLista(d); // aunque el equipo no deje guardarlo, no desaparece mientras la app siga abierta
+    return guardar(d);
+  }, (guardado, e) => {
     if (guardado === 'error' && leer().guardado !== 'error') alFallar(e);
     // Mientras no se pueda guardar, «pendiente» no debe esconder el problema.
     if (guardado !== 'pendiente' || leer().guardado !== 'error') poner({ guardado });
+    if (guardado === 'guardado' && atrasada) refrescar().catch(() => undefined);
   }, espera);
 
   let cargando = false;
@@ -76,12 +91,27 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
 
   async function abrir(id: string): Promise<boolean> {
     await auto.vaciar();
-    const d = leer().disenos.find((x) => x.id === id);
+    const d = buscar(id);
     if (!d) return false;
     if (abierto()?.id !== id) cargar(completarConMolde(d, molde, catalogo));
     await almacen.guardarUltimo(id).catch(() => undefined);
     return true;
   }
+
+  /** Otra ventana cambió algo mientras aquí se guardaba: falta leerlo. */
+  let atrasada = false;
+  /** Se pone al día con lo que hizo otra ventana. Lo que aquí falte por guardar va primero: es lo último que se hizo. */
+  async function refrescar(): Promise<void> {
+    if ((atrasada = auto.hayPendiente)) return;
+    const antes = escrituras, { disenos, ilegibles } = await almacen.leerDisenos();
+    if ((atrasada = auto.hayPendiente)) return;
+    if (escrituras !== antes) return refrescar(); // lo leído ya es viejo
+    poner({ disenos: disenos.sort(porFecha), ilegibles });
+    const d = abierto(), otro = d && disenos.find((x) => x.id === d.id);
+    // Distinta, no más nueva: allá pudieron deshacer. Si allá lo eliminaron, aquí sigue a la vista y sólo vuelve si se cambia.
+    if (otro && otro.editado !== d.editado) cargar(completarConMolde(otro, molde, catalogo));
+  }
+  const dejarDeAtender = almacen.alCambiarAfuera(() => void refrescar().catch(() => undefined));
 
   let retratando: Promise<void> | null = null;
 
@@ -89,6 +119,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     estado,
     nuevo,
     abrir,
+    refrescar,
     vaciar: () => auto.vaciar(),
 
     /** Lee lo guardado y abre el último diseño, o uno nuevo. Dice si se quedó en la lista. */
@@ -113,39 +144,32 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
       await almacen.guardarUltimo(null).catch(() => undefined);
     },
 
-    /** La app volvió a la pantalla: otra ventana pudo cambiar los diseños. */
-    async refrescar(): Promise<void> {
-      if (auto.hayPendiente) return;
-      const { disenos, ilegibles } = await almacen.leerDisenos();
-      if (auto.hayPendiente) return;
-      poner({ disenos: disenos.sort(porFecha), ilegibles });
-      const d = abierto(), otro = d && disenos.find((x) => x.id === d.id);
-      if (otro && otro.editado > d.editado) cargar(completarConMolde(otro, molde, catalogo));
-    },
-
     async duplicar(id: string): Promise<Diseno | null> {
       await auto.vaciar();
       const d = alDia(id);
       if (!d) return null;
-      const base = d.nombre.replace(/ \(copia( \d+)?\)$/, '');
-      const copia = duplicarDiseno(d, nombreLibre(nombres(), (n) => `${base} (copia${n > 1 ? ` ${n}` : ''})`));
+      // «Copia» va al principio: en la lista, un nombre largo se corta por el final.
+      const base = d.nombre.replace(/^Copia( \d+)? de /, '');
+      const copia = duplicarDiseno(d, nombreLibre(nombres(), (n) => `Copia${n > 1 ? ` ${n}` : ''} de ${base}`));
       await guardar(copia);
+      enLista(copia);
       const m = leer().miniaturas[id];
       if (m?.editado === d.editado) await ponerMiniatura(copia, m.imagen);
       return copia;
     },
 
     async renombrar(id: string, nombre: string): Promise<void> {
-      if (abierto()?.id === id) {
-        useDiseno.getState().renombrar(nombre);
-        return auto.vaciar();
+      if (abierto()?.id === id) useDiseno.getState().renombrar(nombre);
+      else {
+        const d = buscar(id), limpio = nombre.trim();
+        if (d && limpio && limpio !== d.nombre) auto.cambio({ ...d, nombre: limpio, editado: new Date().toISOString() });
       }
-      const d = leer().disenos.find((x) => x.id === id), limpio = nombre.trim();
-      if (d && limpio && limpio !== d.nombre) await guardar({ ...d, nombre: limpio, editado: new Date().toISOString() });
+      return auto.vaciar();
     },
 
     async eliminar(id: string): Promise<void> {
       await auto.olvidar(id);
+      escrituras++;
       await almacen.eliminarDiseno(id);
       const { [id]: _, ...miniaturas } = leer().miniaturas;
       poner({ disenos: leer().disenos.filter((d) => d.id !== id), miniaturas });
@@ -157,8 +181,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     /** Respaldo de un diseño, o de todos. Null si no hay nada que respaldar. */
     async exportar(id?: string): Promise<{ nombre: string; texto: string } | null> {
       await auto.vaciar();
-      const d = id ? alDia(id) : null, lista = d ? [d] : id ? [] : leer().disenos.map((x) => alDia(x.id)!);
-      if (!id && auto.hayPendiente && !lista.includes(abierto()!)) lista.unshift(abierto()!); // nunca se pudo guardar
+      const d = id ? alDia(id) : null, lista = d ? [d] : id ? [] : leer().disenos;
       if (!lista.length) return null;
       return { nombre: d?.nombre ?? `cruzada ${new Date().toISOString().slice(0, 10)}`, texto: await crearRespaldo(lista, (a) => almacen.leerArchivo(a)) };
     },
@@ -176,14 +199,16 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
           errores.push(`«${d.nombre}» es de un modelo de guante que esta app no tiene.`);
           continue;
         }
-        const ya = leer().disenos.find((x) => x.id === d.id);
-        if (ya?.editado === d.editado) {
+        // La misma versión puede estar con otro id: entró de este mismo respaldo cuando el original ya había cambiado.
+        if (leer().disenos.some((x) => x.editado === d.editado && x.creado === d.creado)) {
           repetidos++;
           continue;
         }
         const elementos = d.elementos.map((e) => (e.tipo === 'imagen' ? { ...e, archivoId: ids.get(e.archivoId) ?? e.archivoId } : e));
-        const n = completarConMolde({ ...d, id: ya ? nuevoId() : d.id, elementos }, molde, catalogo);
+        const nombre = nombreLibre(nombres(), (i) => (i > 1 ? `${d.nombre} (${i})` : d.nombre));
+        const n = completarConMolde({ ...d, id: buscar(d.id) ? nuevoId() : d.id, nombre, elementos }, molde, catalogo);
         await guardar(n);
+        enLista(n);
         nuevos.push(n);
       }
       return { nuevos, repetidos, errores };
@@ -195,12 +220,16 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
         for (;;) {
           const d = leer().disenos.find((x) => leer().miniaturas[x.id]?.editado !== x.editado), imagen = d && (await retratar(d));
           if (!d || !imagen) return;
-          await ponerMiniatura(d, imagen).catch(() => undefined); // sin espacio: se queda sólo en memoria
+          // Pudieron eliminarlo mientras se le tomaba la foto. Sin espacio, la foto se queda sólo en memoria.
+          if (buscar(d.id)) await ponerMiniatura(d, imagen).catch(() => undefined);
         }
       })().catch(() => undefined).finally(() => { retratando = null; }));
     },
 
-    liberar() { dejarDeOir(); },
+    liberar() {
+      dejarDeOir();
+      dejarDeAtender();
+    },
   };
 
   async function ponerMiniatura(d: Diseno, imagen: string) {

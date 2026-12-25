@@ -73,7 +73,7 @@ describe('biblioteca de diseños', () => {
     await b.vaciar();
     await b.retratos();
     const copia = (await b.duplicar(abierto().id))!, otra = (await b.duplicar(copia.id))!;
-    expect([copia.nombre, otra.nombre]).toEqual(['Diseño 1 (copia)', 'Diseño 1 (copia 2)']);
+    expect([copia.nombre, otra.nombre]).toEqual(['Copia de Diseño 1', 'Copia 2 de Diseño 1']);
     expect(b.estado.getState().miniaturas[otra.id]).toEqual({ editado: otra.editado, imagen: 'data:,Diseño 1' });
     pintar('oro');
     await b.vaciar();
@@ -129,6 +129,55 @@ describe('biblioteca de diseños', () => {
     expect(abierto().nombre).toBe('Desde otra ventana');
     expect(nombres()).toEqual(['Desde otra ventana']);
   });
+
+  it('con dos ventanas a la vista se entera sola de lo que la otra guarda, deshace o elimina', async () => {
+    pintar('negro');
+    await b.vaciar();
+    const otra = new Almacen(prefijo), cerrar = otra.alCambiarAfuera(() => undefined), d = abierto();
+    const { colorId } = d.zonas['dorso']!;
+    await otra.guardarDiseno({ ...d, nombre: 'Allá', editado: new Date(Date.now() + 1000).toISOString() });
+    await vi.waitFor(() => expect([abierto().nombre, ...nombres()]).toEqual(['Allá', 'Allá']));
+    await otra.guardarDiseno(d);
+    await vi.waitFor(() => expect(abierto().nombre).toBe('Diseño 1'));
+    // Lo que aquí falta por guardar es lo último que se hizo: se queda, y después se pone al día con lo demás.
+    await tic();
+    pintar('oro');
+    await otra.guardarDiseno({ ...d, id: 'otro', nombre: 'Nuevo de allá' });
+    await vi.waitFor(() => expect(nombres()).toEqual(['Diseño 1', 'Nuevo de allá']));
+    expect([colorId, abierto().zonas['dorso']!.colorId]).toEqual(['negro', 'oro']);
+    await otra.eliminarDiseno('otro');
+    await otra.eliminarDiseno(d.id);
+    await vi.waitFor(() => expect(nombres()).toEqual([]));
+    expect(abierto().id).toBe(d.id);
+    cerrar();
+  });
+
+  it('pide que no le borren los diseños: una vez por sesión, hasta que se lo concedan', async () => {
+    let concedido = false;
+    const persist = vi.fn(async () => concedido);
+    vi.stubGlobal('navigator', { storage: { persisted: async () => concedido, persist } });
+    for (const veces of [1, 2, 2]) {
+      await abrirApp();
+      expect(persist).toHaveBeenCalledTimes(Math.min(veces, persist.mock.calls.length));
+      pintar(abierto().zonas['dorso']!.colorId === 'negro' ? 'oro' : 'negro');
+      await b.vaciar();
+      pintar('plata');
+      await b.vaciar();
+      await tic();
+      expect(persist).toHaveBeenCalledTimes(veces);
+      concedido = veces === 2;
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('no guarda la foto de un diseño que se eliminó mientras se le tomaba', async () => {
+    pintar('negro');
+    await b.vaciar();
+    const { id } = abierto();
+    retratar.mockImplementationOnce(async () => { await b.eliminar(id); return 'data:,x'; });
+    await b.retratos();
+    expect([b.estado.getState().miniaturas, await almacen.leerMiniaturas()]).toEqual([{}, {}]);
+  });
 });
 
 describe('cuando el equipo no deja guardar', () => {
@@ -147,6 +196,22 @@ describe('cuando el equipo no deja guardar', () => {
     b.nuevo();
     pintar('oro');
     expect(JSON.parse((await b.exportar())!.texto).disenos).toHaveLength(2);
+  });
+
+  it('lo que no se pudo guardar sigue ahí al volver a ese diseño, y se guarda después', async () => {
+    pintar('negro');
+    await b.vaciar();
+    const { id } = abierto(), falla = vi.spyOn(almacen, 'guardarDiseno').mockRejectedValue(new DOMException('lleno', 'QuotaExceededError'));
+    pintar('oro');
+    b.nuevo();
+    pintar('rojo-ferrari');
+    await b.vaciar();
+    await b.renombrar(id, 'Campeón');
+    expect(await b.abrir(id)).toBe(true);
+    expect([abierto().nombre, abierto().zonas['dorso']!.colorId]).toEqual(['Campeón', 'oro']);
+    falla.mockRestore();
+    await b.vaciar();
+    expect((await almacen.leerDisenos()).disenos.map((d) => `${d.nombre} ${d.zonas['dorso']!.colorId}`).sort()).toEqual(['Campeón oro', 'Diseño 2 rojo-ferrari']);
   });
 
   it('sin acceso a la base la app abre con un diseño nuevo', async () => {
@@ -195,8 +260,11 @@ describe('importar y exportar', () => {
     const r = await b.importar(texto);
     expect(r.nuevos).toHaveLength(1);
     expect(r.nuevos[0]!.id).not.toBe(abierto().id);
-    expect(nombres()).toHaveLength(2);
+    expect(nombres()).toEqual(['Diseño 1', 'Diseño 1 (2)']);
     expect(b.estado.getState().disenos.find((d) => d.id === abierto().id)!.zonas['dorso']!.colorId).toBe('oro');
+    // Otra vez el mismo respaldo: esa versión ya está.
+    const otra = await b.importar(texto);
+    expect([otra.nuevos.length, otra.repetidos]).toEqual([0, 1]);
   });
 
   it('un diseño de otro molde se deja fuera y se explica', async () => {

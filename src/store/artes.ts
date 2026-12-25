@@ -49,14 +49,18 @@ export function crearArtes({ propios, catalogo, urlCatalogo, leerArchivo }: Orig
     }
     const a = await leerArchivo(e.archivoId);
     if (!a) throw new ErrorDeImagen('Falta la imagen de este logo. Vuelve a subirla.');
-    const arte = await crearArte('', await leerImagen(a.datos), propios, e.fondo);
+    const { dibujo, fondo, aviso } = await leerImagen(a.datos, e.fondo), arte = await crearArte('', dibujo, propios, fondo);
     // Lo que se decidió con el fondo queda en la clave: el elemento que se guarde lo va a pedir así.
-    return { ...arte, clave: claveDeArte({ ...e, fondo: arte.fondo ?? undefined }) };
+    return { ...arte, aviso, clave: claveDeArte({ ...e, fondo: arte.fondo ?? 'dejar' }) };
   }
 
   function obtener(e: ElementoArte): Promise<Arte> {
-    const clave = claveDeArte(e), listo = estado.getState().listos.get(clave);
-    if (listo) return Promise.resolve(listo);
+    const clave = claveDeArte(e), listos = estado.getState().listos as Map<string, Arte>, listo = listos.get(clave);
+    if (listo) {
+      listos.delete(clave);
+      listos.set(clave, listo); // al final de la fila: es el que se acaba de pedir
+      return Promise.resolve(listo);
+    }
     let p = enCurso.get(clave);
     if (!p) {
       p = preparar(e).finally(() => enCurso.delete(clave));

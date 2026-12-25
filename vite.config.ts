@@ -35,6 +35,8 @@ export default defineConfig({
         // Las capas 2D sólo se usan si el equipo no tiene WebGL: no ocupan espacio de los demás.
         globIgnores: ['**/referencia/**', '**/moldes/*/dorso/**', '**/moldes/*/palma/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        // Desde la primera visita: sin esto, lo guardado se usa hasta la segunda vez que se abre.
+        clientsClaim: true,
       },
     }),
   ],

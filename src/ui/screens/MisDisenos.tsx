@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { hexDeColor } from '../../model/catalogo';
 import type { Diseno } from '../../model/diseno';
 import { useUI } from '../../store/ui';
-import { ElegirArchivo } from '../components/ElegirArchivo';
 import { Accion, Hoja } from '../components/Hoja';
 import { Icono } from '../components/Icono';
 import { MenuDiseno } from '../components/MenuDiseno';
+import { elegirArchivo } from '../elegirArchivo';
 import { exportar, importar } from '../entregar';
 import { irAlEditor } from '../navegacion';
 import { useServicios } from '../servicios';
@@ -16,11 +16,13 @@ const EN_SAFARI = (navigator as { standalone?: boolean }).standalone === false;
 
 /** Los diseños guardados en este equipo. */
 export function MisDisenos() {
-  const { biblioteca, visor, modelo } = useServicios();
-  const { disenos, ilegibles } = useStore(biblioteca.estado);
+  const { biblioteca, visor, modelo, molde } = useServicios();
+  const { disenos, ilegibles, guardado } = useStore(biblioteca.estado);
   const [menuDe, setMenuDe] = useState<Diseno | null>(null);
   const [opciones, setOpciones] = useState(false);
   const cargado = useStore(visor, (s) => !!s.actual);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titulo.current?.focus({ preventScroll: true }), []); // con teclado o lector de pantalla se sigue desde aquí
 
   // Al salir del editor se guarda lo pendiente; después se actualizan las fotos que hagan falta.
   useEffect(() => void biblioteca.cerrar().catch(() => undefined), [biblioteca]);
@@ -31,7 +33,7 @@ export function MisDisenos() {
   };
   const entrar = () => {
     const ui = useUI.getState();
-    ui.seleccionarLogo(null, ui.zonaSeleccionada);
+    ui.seleccionarLogo(null, molde.zonas[0]!.id); // la que se ve en la primera vista
     ui.setPestana('color');
     if (modelo) ui.setVista3d(modelo.vistas[0]!.id);
     irAlEditor();
@@ -41,7 +43,7 @@ export function MisDisenos() {
     <div className="absolute inset-0 flex flex-col bg-tinta">
       <header className="pt-seguro">
         <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center pl-4">
-          <h1 className="flex-1 text-xl font-bold">Mis diseños</h1>
+          <h1 ref={titulo} tabIndex={-1} className="flex-1 text-xl font-bold outline-none">Mis diseños</h1>
           <button aria-label="Importar y exportar" onClick={() => setOpciones(true)} className="grid h-12 w-12 place-items-center">
             <Icono nombre="puntos" className="h-6 w-6" />
           </button>
@@ -49,6 +51,9 @@ export function MisDisenos() {
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto">
+        {guardado === 'error' && (
+          <p className="mx-auto max-w-md px-6 pb-4 text-center text-sm font-medium text-amber-400">Este equipo no está dejando guardar. Exporta tus diseños para no perderlos al cerrar la app.</p>
+        )}
         {disenos.length ? (
           <ul className="mx-auto grid max-w-3xl grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-3 px-4 pb-4 pt-1">
             {disenos.map((d) => <li key={d.id}><Tarjeta diseno={d} onAbrir={() => void abrir(d.id)} onMenu={() => setMenuDe(d)} /></li>)}
@@ -74,9 +79,7 @@ export function MisDisenos() {
       {opciones && (
         <Hoja titulo="Respaldo de tus diseños" onCerrar={() => setOpciones(false)}>
           {/* Sin filtro de tipo: varios celulares no reconocen los .json y los dejarían apagados. */}
-          <ElegirArchivo onArchivo={(f) => { setOpciones(false); void importar(biblioteca, f); }}>
-            {(elegir) => <Accion onClick={elegir}><Icono nombre="bajar" />Importar un respaldo</Accion>}
-          </ElegirArchivo>
+          <Accion onClick={() => { setOpciones(false); elegirArchivo((f) => void importar(biblioteca, f)); }}><Icono nombre="bajar" />Importar un respaldo</Accion>
           <Accion onClick={() => { setOpciones(false); void exportar(biblioteca); }}><Icono nombre="subir" />Exportar todos</Accion>
           <p className="px-3 pb-2 pt-1 text-xs leading-relaxed text-texto-2">Un respaldo es un archivo con tus diseños y sus logos. Sirve para pasarlos del celular a la computadora.</p>
         </Hoja>
@@ -94,7 +97,7 @@ function Tarjeta({ diseno: d, onAbrir, onMenu }: { diseno: Diseno; onAbrir(): vo
         <span className="block aspect-[1.07] overflow-hidden rounded-2xl bg-[#2b2e33]">
           {imagen ? <img src={imagen} alt="" className="h-full w-full object-cover" /> : <Colores diseno={d} />}
         </span>
-        <span className="block truncate pl-1 pr-11 pt-2 text-sm font-semibold">{d.nombre}</span>
+        <span className="mt-2 line-clamp-2 pl-1 pr-11 text-sm font-semibold wrap-anywhere">{d.nombre}</span>
         <span className="block pl-1 pr-11 text-xs text-texto-2">{hace(d.editado)}</span>
       </button>
       <button aria-label={`Opciones de ${d.nombre}`} onClick={onMenu} className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-full">

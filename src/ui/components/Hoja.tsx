@@ -8,11 +8,16 @@ interface Props {
 
 /** Hoja que sube desde abajo, al alcance del pulgar. Se cierra tocando afuera, con Esc o con «atrás». */
 export function Hoja({ titulo, onCerrar, children }: Props) {
-  const hoja = useDialogo(onCerrar);
+  const hoja = useDialogo(onCerrar), desde = useRef<EventTarget | null>(null);
   return (
-    <dialog {...hoja} aria-label={titulo} className="hoja m-0 mx-auto mt-auto mb-(--teclado) w-full max-w-md rounded-t-2xl bg-panel p-0 text-inherit" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+    <dialog
+      {...hoja} aria-label={titulo} className="hoja m-0 mx-auto mt-auto mb-(--teclado) w-full max-w-md rounded-t-2xl bg-panel p-0 text-inherit"
+      onPointerDown={(e) => { desde.current = e.target; }}
+      // Seleccionar un texto con el ratón y soltarlo afuera también manda un clic: ése no cierra.
+      onClick={(e) => e.target === e.currentTarget && desde.current === e.currentTarget && e.currentTarget.close()}
+    >
       <div className="pb-seguro px-4 pt-4">
-        <p className="mb-3 truncate text-center text-sm font-semibold text-texto-2">{titulo}</p>
+        <p className="mb-3 text-center text-sm font-semibold wrap-anywhere text-texto-2">{titulo}</p>
         {children}
       </div>
     </dialog>

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { createStore, set } from 'idb-keyval';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearDiseno } from '../../src/model/diseno';
 import { Almacen } from '../../src/storage/almacen';
 import { catalogo, molde } from '../helpers/datos';
@@ -37,15 +37,28 @@ describe('almacén del equipo', () => {
     expect(await almacen.leerArchivo('no-existe')).toBeNull();
   });
 
-  it('borra los archivos que nadie usa, pero no los de hoy', async () => {
-    const hoy = Date.parse('2027-01-10T12:00:00Z'), hace = (h: number) => new Date(hoy - h * 3_600_000);
-    const usado = await almacen.guardarArchivo({ tipo: 'image/png', nombre: 'usado', datos: PNG }, hace(900));
-    const viejo = await almacen.guardarArchivo({ tipo: 'image/svg+xml', nombre: 'viejo', datos: SVG }, hace(25));
-    const nuevo = await almacen.guardarArchivo({ tipo: 'image/png', nombre: 'nuevo', datos: new Uint8Array([1]).buffer }, hace(2));
-    await almacen.limpiarArchivos(new Set([usado]), hoy);
-    expect(await almacen.leerArchivo(usado)).not.toBeNull();
-    expect(await almacen.leerArchivo(nuevo)).not.toBeNull();
-    expect(await almacen.leerArchivo(viejo)).toBeNull();
+  it('borra un archivo cuando lleva un día sin que nadie lo use, no antes', async () => {
+    const limpiar = (horas: number, ...enUso: string[]) => almacen.limpiarArchivos(new Set(enUso), Date.parse('2027-01-10T12:00:00Z') + horas * 3_600_000);
+    const suelto = await almacen.guardarArchivo({ tipo: 'image/png', nombre: 'suelto', datos: PNG }, new Date('2026-01-01'));
+    const vuelve = await almacen.guardarArchivo({ tipo: 'image/svg+xml', nombre: 'vuelve', datos: SVG }, new Date('2026-01-01'));
+    await limpiar(0, vuelve);
+    await limpiar(23);
+    expect(await almacen.leerArchivo(suelto)).not.toBeNull();
+    await limpiar(24, vuelve);
+    expect(await almacen.leerArchivo(suelto)).toBeNull();
+    // Se usó otra vez: la cuenta empieza de nuevo.
+    await limpiar(48);
+    expect(await almacen.leerArchivo(vuelve)).not.toBeNull();
+    await limpiar(72);
+    expect(await almacen.leerArchivo(vuelve)).toBeNull();
+  });
+
+  it('dice por qué no se pudo guardar, aunque el navegador lo diga sólo en lo que se pidió', async () => {
+    const d = crearDiseno(molde, catalogo);
+    await almacen.guardarDiseno(d);
+    const falla = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, v, k) { return this.add(v, k); }); // ya existe
+    await expect(almacen.guardarDiseno(d)).rejects.toMatchObject({ name: 'ConstraintError' });
+    falla.mockRestore();
   });
 
   it('recuerda el último diseño abierto y las miniaturas', async () => {

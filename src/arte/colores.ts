@@ -4,7 +4,7 @@ import { abrir, cercania } from './mapas';
 
 export const luz = (c: ArrayLike<number>) => (c[0]! * 0.299 + c[1]! * 0.587 + c[2]! * 0.114) / 255;
 
-const lejania = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+export const lejania = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   // Distancia RGB con pesos parecidos a los del ojo.
   const r = a[0]! - b[0]!, g = a[1]! - b[1]!, z = a[2]! - b[2]!;
   return Math.sqrt(2 * r * r + 4 * g * g + 3 * z * z);
@@ -19,7 +19,7 @@ export function paleta(d: Dibujo, maximo = 8): Color[] {
   const cubos = new Map<number, [number, number, number, number]>();
   let total = 0;
   for (let p = 0; p < d.datos.length; p += 4) {
-    if (d.datos[p + 3]! < 200) continue;
+    if (d.datos[p + 3]! < 128) continue; // lo mismo que se va a coser
     const r = d.datos[p]!, g = d.datos[p + 1]!, b = d.datos[p + 2]!, k = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
     const c = cubos.get(k);
     if (c) {
@@ -69,7 +69,8 @@ export function paleta(d: Dibujo, maximo = 8): Color[] {
     .map((x) => x.c);
 }
 
-function masCercano(c: ArrayLike<number>, centros: Color[]): number {
+/** Lugar en la lista del color más parecido. */
+export function masCercano(c: ArrayLike<number>, centros: Color[]): number {
   let mejor = 0, d = Infinity;
   for (let i = 0; i < centros.length; i++) {
     const l = lejania(c, centros[i]!);

@@ -50,7 +50,7 @@ export function PanelZona({ molde, catalogo, diseno, logos }: Props) {
       <Pestanas opciones={PESTANAS.filter((p) => !(soloColor && p.id === 'acabado'))} activa={activa} onCambiar={setPestana} etiqueta="Qué cambiar" />
       <ContenidoPanel>
         {activa === 'logos' ? (
-          (logos ?? <p className="text-sm text-texto-2">Mover los logos necesita un equipo con vista 3D.</p>)
+          (logos ?? <p className="text-sm text-texto-2">Para mover los logos y ver o agregar los tuyos hace falta un equipo con vista 3D.</p>)
         ) : zona && zd && activa === 'color' ? (
           <ColorGrid catalogo={catalogo} materialId={zd.materialId} colorId={zd.colorId} onElegir={(colorId, gesto) => cambiarZona(zona.id, { colorId }, gesto)} />
         ) : zona && zd ? (

@@ -11,11 +11,11 @@ vi.mock('../../src/arte', async () => {
   const { ErrorDeImagen } = await import('../../src/arte/preparar');
   return {
     ErrorDeImagen,
-    leerImagen: async (b: ArrayBuffer) => ({ ancho: b.byteLength, alto: 1, datos: new Uint8Array() }),
+    leerImagen: async (b: ArrayBuffer, fondo = 'orilla') => ({ dibujo: { ancho: b.byteLength, alto: 1, datos: new Uint8Array() }, fondo, aviso: 'Trae texto.' }),
     dibujarTexto: async (t: string) => ({ ancho: t.length, alto: 1, datos: new Uint8Array() }),
     crearArte: async (clave: string, d: { ancho: number }, _: unknown, fondo?: string | null) => {
       hechas.push(`${d.ancho}`);
-      return { clave, fondo: fondo === undefined ? 'orilla' : fondo } as Arte;
+      return { clave, fondo } as Arte;
     },
   };
 });
@@ -40,7 +40,7 @@ describe('dibujos de los logos propios', () => {
   it('lo que se decidió con el fondo queda listo con la clave que va a pedir el diseño', async () => {
     const { fondo: _, ...sinDecidir } = imagen('a');
     const arte = await artes.obtener(sinDecidir);
-    expect(arte.fondo).toBe('orilla');
+    expect([arte.fondo, arte.aviso]).toEqual(['orilla', 'Trae texto.']);
     expect(arte.clave).toBe(claveDeArte(imagen('a')));
     await artes.mostrar([imagen('a')]);
     expect(hechas).toHaveLength(1);
@@ -55,6 +55,16 @@ describe('dibujos de los logos propios', () => {
     leerArchivo.mockResolvedValueOnce({ datos: new ArrayBuffer(3) });
     await artes.mostrar([e]);
     expect(fallas().has(claveDeArte(e))).toBe(false);
+  });
+
+  it('volver a pedir uno cuenta como usarlo', async () => {
+    const e = texto('a', { texto: 'primero' });
+    await artes.obtener(e);
+    for (let i = 0; i < 11; i++) await artes.obtener(texto('x', { texto: `otro ${i}` }));
+    await artes.obtener(e);
+    await artes.obtener(texto('x', { texto: 'uno más' }));
+    expect(listos().has(claveDeArte(e))).toBe(true);
+    expect(listos().has(claveDeArte(texto('x', { texto: 'otro 0' })))).toBe(false);
   });
 
   it('suelta los más viejos, pero nunca los del diseño abierto', async () => {

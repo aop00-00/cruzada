@@ -2,11 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { PoseLogo } from '../../engine3d/tipos';
+import type { ElementoTexto } from '../../model/diseno';
 import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../../model/estilos';
 import type { Artes } from '../../store/artes';
 import { useDiseno } from '../../store/diseno';
 import { conLogoEnVivo, useUI } from '../../store/ui';
 import { BarraEditor } from '../components/BarraEditor';
+import { EditorTexto } from '../components/EditorTexto';
 import { IndicadorVistas } from '../components/IndicadorVistas';
 import { ListaLogos } from '../components/ListaLogos';
 import { PanelLogo } from '../components/PanelLogo';
@@ -14,6 +16,7 @@ import { PanelPropio } from '../components/PanelPropio';
 import { PanelZona } from '../components/PanelZona';
 import { zonaDeLogo } from '../logos';
 import { precargarModelo } from '../precargar';
+import { accionesPropios } from '../propios';
 import { HAY_WEBGL, useServicios } from '../servicios';
 
 // El motor 3D (three.js) se descarga aparte para que la app abra rápido.
@@ -27,7 +30,7 @@ const SIN_ARTES: Artes['estado'] = createStore(() => ({ listos: new Map(), falla
 const vibrar = (ms: number) => navigator.vibrate?.(ms);
 
 export function Editor() {
-  const { molde, urlMolde, catalogo, modelo, artes, visor } = useServicios();
+  const servicios = useServicios(), { molde, urlMolde, catalogo, modelo, artes, visor } = servicios;
   const guardado = useDiseno((s) => s.diseno)!;
   const cambiarLogo = useDiseno((s) => s.cambiarLogo);
   const ui = useUI();
@@ -45,14 +48,15 @@ export function Editor() {
   const elemento = artes && diseno.elementos.find((e) => e.id === ui.logoSeleccionado);
   const logoId = elemento ? elemento.id : modelo && ui.logoSeleccionado && ui.logoSeleccionado in modelo.logos ? ui.logoSeleccionado : null;
   const guante = modelo?.vistas.find((v) => v.id === ui.vista3d)?.guante;
+  const texto = diseno.elementos.find((e) => e.id === ui.escribiendo?.id && e.tipo === 'texto') as ElementoTexto | undefined;
 
-  // Al cambiar de panel desaparece el botón que se tocó: con teclado o lector de pantalla se sigue desde el panel nuevo.
+  // Al cambiar de panel o de pantalla, o al cerrar el texto, desaparece el botón que se tocó: con teclado o lector de pantalla se sigue desde el panel.
   const panel = useRef<HTMLElement>(null);
-  const logoAntes = useRef(logoId);
+  const donde = `${ui.pantalla} ${logoId} ${!!ui.escribiendo}`, dondeAntes = useRef(donde);
   useEffect(() => {
-    if (logoAntes.current !== logoId && document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
-    logoAntes.current = logoId;
-  }, [logoId]);
+    if (dondeAntes.current !== donde && document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
+    dondeAntes.current = donde;
+  }, [donde]);
 
   const elegirLogo = (id: string) => ui.seleccionarLogo(id, modelo && id in modelo.logos ? zonaDeLogo(modelo, id) : ui.zonaSeleccionada);
   const tocar = ({ zona, logo }: { zona: string | null; logo?: string | null }) => {
@@ -129,6 +133,9 @@ export function Editor() {
           />
         )}
       </section>
+
+      {/* Aquí y no en el panel: el panel cambia cuando termina de prepararse una imagen, y se perdería lo escrito. */}
+      {ui.escribiendo && <EditorTexto actual={texto} onListo={(t) => accionesPropios(servicios).escribir(t, texto)} onCerrar={() => ui.setEscribiendo(null)} />}
     </div>
   );
 }

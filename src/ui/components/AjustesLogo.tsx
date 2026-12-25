@@ -9,7 +9,7 @@ interface Props {
   limites: [number, number];
   /** -1 si el guante en pantalla es el espejo: deslizar a la derecha siempre gira a la derecha. */
   sentido: 1 | -1;
-  /** Ya está como al principio. */
+  /** Ya está así: el botón se apaga. */
   alInicio: boolean;
   textoInicio: string;
   onVer(cambios: Partial<PoseLogo>): void;
@@ -17,7 +17,7 @@ interface Props {
   onInicio(): void;
 }
 
-/** Tamaño y giro con controles deslizables, y regreso a como estaba al principio. */
+/** Tamaño y giro con controles deslizables, y un botón para quitarle los cambios. */
 export function AjustesLogo({ pose, limites, sentido, alInicio, textoInicio, onVer, onGuardar, onInicio }: Props) {
   return (
     <div className="flex h-full items-stretch gap-3">

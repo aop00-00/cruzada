@@ -64,6 +64,22 @@ describe('bordado', () => {
     expect(blancos).toBeGreaterThan(20);
   });
 
+  it('las letras se bordan encima de una franja satinada: ni las tapa ni engordan', () => {
+    const letra = (x: number, y: number) => y >= 20 && y < 60 && x >= 40 && x < 360 && x % 40 < 10;
+    const franja = bordar(pinta(400, 80, (x, y) => (letra(x, y) ? BLANCO : ROJO)), [2, 0.4]).color, k = franja.ancho / 400;
+    let suyos = 0, bien = 0, blancos = 0;
+    for (let y = 0; y < franja.alto; y++)
+      for (let x = 0; x < franja.ancho; x++) {
+        const blanco = pixel(franja, x, y)[1] > 130;
+        if (blanco) blancos++;
+        if (!letra(Math.floor(x / k), Math.floor(y / k))) continue;
+        suyos++;
+        if (blanco) bien++;
+      }
+    expect(bien / suyos).toBeGreaterThan(0.9);
+    expect(blancos / suyos).toBeLessThan(1.6);
+  });
+
   it('el fondo se cose de corrido alrededor de las figuras que lleva encima', () => {
     const lejos = inclinacion(b, 0.1, 0.4, 0.3, 0.6), pegado = inclinacion(b, 0.45, 0.94, 0.55, 0.985);
     expect(lejos.y).toBeGreaterThan(3 * lejos.x);

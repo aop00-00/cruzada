@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useStore } from 'zustand';
 import type { Modelo3D, Vista3D } from '../../engine3d/tipos';
 import { nombreDeColor } from '../../model/catalogo';
@@ -7,13 +6,12 @@ import type { Artes } from '../../store/artes';
 import { useDiseno } from '../../store/diseno';
 import { useUI, type PestanaLogo } from '../../store/ui';
 import { sentidoDeGiro } from '../logos';
+import { elegirArchivo, IMAGENES } from '../elegirArchivo';
 import { accionesPropios } from '../propios';
 import { useServicios } from '../servicios';
 import { AjustesLogo } from './AjustesLogo';
 import { ColorGrid } from './ColorGrid';
 import { ContenidoPanel } from './ContenidoPanel';
-import { EditorTexto } from './EditorTexto';
-import { ElegirArchivo, IMAGENES } from './ElegirArchivo';
 import { EncabezadoPanel } from './EncabezadoPanel';
 import { Ficha } from './Ficha';
 import { Pestanas } from './Pestanas';
@@ -62,7 +60,7 @@ export function PanelPropio({ modelo, artes, elemento: e, guante }: Props) {
             limites={molde.modelo3d!.propios!.escala}
             sentido={sentidoDeGiro(guante, e.eje)}
             alInicio={e.escala === 1 && e.giro === 0}
-            textoInicio="Tamaño inicial"
+            textoInicio="Al 100 %, sin giro"
             onVer={(cambios) => previsualizarLogo(e.id, cambios)}
             onGuardar={confirmarLogo}
             onInicio={() => cambiarLogo(e.id, { escala: 1, giro: 0 })}
@@ -85,27 +83,23 @@ export function PanelPropio({ modelo, artes, elemento: e, guante }: Props) {
 
 /** Cambiar la imagen o el texto, el fondo de la imagen, y quitar el logo. */
 function Contenido({ elemento: e, fondo }: { elemento: ElementoGrafico; fondo: 'dejar' | 'orilla' | 'todo' | null }) {
-  const { subir, escribir, cambiarFondo, eliminar } = accionesPropios(useServicios());
-  const [escribiendo, setEscribiendo] = useState(false);
+  const { subir, cambiarFondo, eliminar } = accionesPropios(useServicios()), { setEscribiendo } = useUI.getState();
   return (
     <div className="sin-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
       {e.tipo === 'texto' ? (
-        <Ficha icono="lapiz" onClick={() => setEscribiendo(true)}>Cambiar texto</Ficha>
+        <Ficha icono="lapiz" onClick={() => setEscribiendo({ id: e.id })}>Cambiar texto</Ficha>
       ) : (
         <>
-          <ElegirArchivo acepta={IMAGENES} onArchivo={(f) => void subir(f, e)}>
-            {(abrir) => <Ficha icono="imagen" onClick={abrir}>Cambiar imagen</Ficha>}
-          </ElegirArchivo>
+          <Ficha icono="imagen" onClick={() => elegirArchivo((f) => void subir(f, e), IMAGENES)}>Cambiar imagen</Ficha>
           {fondo && (
             <>
-              <Ficha icono="fondo" prendida={fondo !== 'dejar'} onClick={() => void cambiarFondo(e, fondo === 'dejar' ? 'orilla' : 'dejar')}>Quitar fondo</Ficha>
-              <Ficha icono="huecos" prendida={fondo === 'todo'} apagada={fondo === 'dejar'} onClick={() => void cambiarFondo(e, fondo === 'todo' ? 'orilla' : 'todo')}>Quitar huecos</Ficha>
+              <Ficha icono="fondo" prendida={fondo !== 'dejar'} onClick={() => cambiarFondo(e, fondo === 'dejar' ? 'orilla' : 'dejar')}>Quitar fondo</Ficha>
+              <Ficha icono="huecos" prendida={fondo === 'todo'} apagada={fondo === 'dejar'} onClick={() => cambiarFondo(e, fondo === 'todo' ? 'orilla' : 'todo')}>Quitar huecos</Ficha>
             </>
           )}
         </>
       )}
       <Ficha icono="basura" onClick={() => eliminar(e)}>Eliminar</Ficha>
-      {escribiendo && e.tipo === 'texto' && <EditorTexto actual={e} onListo={(t) => escribir(t, e)} onCerrar={() => setEscribiendo(false)} />}
     </div>
   );
 }

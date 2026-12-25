@@ -23,6 +23,8 @@ export interface LogoEnVivo {
 interface EstadoUI {
   pantalla: Pantalla;
   aviso: Aviso | null;
+  /** Se está escribiendo un texto: el elemento que se cambia, o null si es nuevo. */
+  escribiendo: { id: string | null } | null;
   /** Se está preparando un logo propio. */
   preparando: boolean;
   vista: VistaId;
@@ -44,6 +46,7 @@ interface EstadoUI {
   setPantalla(p: Pantalla): void;
   avisar(texto: string, tono?: Aviso['tono']): void;
   quitarAviso(): void;
+  setEscribiendo(e: EstadoUI['escribiendo']): void;
   setPreparando(si: boolean): void;
   setVista(v: VistaId): void;
   setVista3d(v: string): void;
@@ -66,6 +69,7 @@ interface EstadoUI {
 export const useUI = create<EstadoUI>()((set, get) => ({
   pantalla: 'editor',
   aviso: null,
+  escribiendo: null,
   preparando: false,
   vista: 'dorso',
   vista3d: 'dorso',
@@ -78,9 +82,10 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   yaArrastro: false,
   pestana: 'color',
   pestanaLogo: 'aplicacion',
-  setPantalla: (pantalla) => set({ pantalla, aviso: null }), // el aviso hablaba de la otra pantalla
+  setPantalla: (pantalla) => set((s) => (s.pantalla === pantalla ? {} : { pantalla, aviso: null })), // el aviso hablaba de la otra pantalla
   avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
   quitarAviso: () => set({ aviso: null }),
+  setEscribiendo: (escribiendo) => set({ escribiendo }),
   setPreparando: (preparando) => set({ preparando }),
   setVista: (vista) => set({ vista }),
   setVista3d: (vista3d) => set((s) => ({ vista3d, pulsoVista: s.pulsoVista + 1 })),

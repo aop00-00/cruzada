@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cercania, componentes, adentro, ajustar, desenfocar } from '../../src/arte/mapas';
 import { ErrorDeImagen, preparar } from '../../src/arte/preparar';
-import { medidaDeSvg } from '../../src/arte/imagen';
+import { elegirTinta, pintarTono } from '../../src/arte/tono';
+import { acercar, hojaDeSvg } from '../../src/arte/imagen';
 import { LARGO_MAXIMO, limpiarTexto } from '../../src/arte/texto';
 import { tipoDeImagen } from '../../src/arte/tipos';
 import type { Dibujo } from '../../src/engine3d/tipos';
@@ -89,6 +90,53 @@ describe('preparar una imagen', () => {
     expect(preparar(dona(NADA), REGLAS).fondo).toBeNull();
   });
 
+  it('un escudo recortado al ras también suelta el blanco de sus esquinas', () => {
+    const p = preparar(pinta(200, 200, (x, y) => (Math.hypot(x - 99.5, y - 99.5) < 100 ? ROJO : BLANCO)), REGLAS);
+    expect(p.fondo).toBe('orilla');
+    expect(pixel(p.color, 6, 6)[3]).toBe(0);
+    expect(enMedio(p.color)).toEqual(ROJO);
+  });
+
+  it('si el blanco del contorno puede ser parte de una foto, no se quita solo, pero se puede', () => {
+    const letras = pinta(200, 40, (x) => (x % 20 < 10 ? ROJO : BLANCO)); // un letrero recortado al ras
+    expect(preparar(letras, REGLAS).fondo).toBe('dejar');
+    expect(pixel(preparar(letras, REGLAS, 'orilla').color, 20, 20)[3]).toBe(0);
+  });
+
+  it('a una insignia que llena su cuadro sólo le quita el papel de las esquinas', () => {
+    const insignia = (papel: RGBA, dibujo: RGBA) => pinta(200, 200, (x, y) => (Math.hypot(Math.max(0, Math.abs(x - 99.5) - 88), Math.max(0, Math.abs(y - 99.5) - 88)) < 12 ? dibujo : papel));
+    const { color, fondo } = preparar(insignia(BLANCO, ROJO), REGLAS);
+    expect([fondo, pixel(color, 5, 5)[3], enMedio(color)]).toEqual(['orilla', 0, ROJO]);
+    // Si el papel no es blanco se ofrece, y lo que se quita es el papel, no la insignia.
+    expect(preparar(insignia(ROJO, BLANCO), REGLAS).fondo).toBe('dejar');
+    const otra = preparar(insignia(ROJO, BLANCO), REGLAS, 'orilla').color;
+    expect([pixel(otra, 5, 5)[3], enMedio(otra)]).toEqual([0, BLANCO]);
+  });
+
+  it('un fondo de color vivo no se quita solo', () => {
+    expect(preparar(dona([255, 236, 0, 255]), REGLAS).fondo).toBe('dejar');
+  });
+
+  it('quitar el fondo respeta un contorno fino de otro color', () => {
+    const negro: RGBA = [15, 15, 15, 255];
+    const { color } = preparar(pinta(200, 200, (x, y) => {
+      const r = Math.hypot(x - 100, y - 100);
+      return r < 70 ? negro : r < 73 ? ROJO : BLANCO;
+    }), REGLAS);
+    const fila = Array.from({ length: color.ancho }, (_, x) => pixel(color, x, color.alto >> 1)).filter((p) => p[3] > 200);
+    expect(fila.slice(0, 2)).toEqual([ROJO, ROJO]);
+    expect(fila.slice(-2)).toEqual([ROJO, ROJO]);
+  });
+
+  it('una sombra suave conserva su color', () => {
+    const { color } = preparar(pinta(200, 200, (x, y) => {
+      const r = Math.hypot(x - 100, y - 100);
+      return r < 60 ? BLANCO : r < 90 ? [0, 0, 0, 40] : NADA;
+    }), REGLAS);
+    const u = color.ancho / 200;
+    expect(pixel(color, Math.round(20 * u), color.alto >> 1).slice(0, 3)).toEqual([0, 0, 0]);
+  });
+
   it('un cuadro liso no desaparece al quitarle el fondo', () => {
     const p = preparar(pinta(60, 60, () => BLANCO), REGLAS);
     expect(p.fondo).toBe('dejar');
@@ -97,6 +145,17 @@ describe('preparar una imagen', () => {
 
   it('una imagen vacía da un error que se puede enseñar', () => {
     expect(() => preparar(pinta(20, 20, () => NADA), REGLAS)).toThrow(ErrorDeImagen);
+  });
+
+  it('una marca de agua se vuelve opaca; las partes a medias de un dibujo opaco se respetan', () => {
+    const disco = (medio: number, orilla: number) => pinta(100, 100, (x, y) => {
+      const r = Math.hypot(x - 50, y - 50);
+      return r < 25 ? [200, 20, 30, medio] : r < 40 ? [200, 20, 30, orilla] : NADA;
+    });
+    const agua = preparar(disco(90, 45), REGLAS).color, opaco = preparar(disco(255, 90), REGLAS).color;
+    expect(enMedio(agua)).toEqual(ROJO);
+    expect(pixel(agua, agua.ancho >> 1, 8)[3]).toBeCloseTo(127, -1);
+    expect(pixel(opaco, opaco.ancho >> 1, 8)[3]).toBe(90);
   });
 
   it('recorta lo que sobra y todos ocupan lo mismo, sin pasarse de largo', () => {
@@ -116,6 +175,41 @@ describe('preparar una imagen', () => {
   });
 });
 
+describe('pintar con un solo color', () => {
+  const NEGRO: RGBA = [15, 15, 15, 255], AZUL: RGBA = [20, 40, 150, 255], ORO: RGBA = [220, 170, 40, 255];
+  /** Opacidad, con una sola tinta, en cada punto que se pregunta. */
+  const conTinta = (d: Dibujo, ...puntos: [number, number][]) => {
+    const t = elegirTinta(d);
+    expect(t).not.toBeNull();
+    const s = pintarTono(d, t!);
+    return puntos.map(([x, y]) => (pixel(s, x, y)[3] > 200 ? 1 : pixel(s, x, y)[3] < 55 ? 0 : 0.5));
+  };
+
+  it('en un escudo se pintan el aro y las letras, y el centro deja ver la piel', () => {
+    const escudo = (aro: RGBA, centro: RGBA, letra: RGBA) => pinta(200, 200, (x, y) => {
+      const r = Math.hypot(x - 100, y - 100);
+      return r > 95 ? NADA : r > 75 ? aro : x > 85 && x < 115 && y > 70 && y < 130 ? letra : centro;
+    });
+    expect(conTinta(escudo(ROJO, BLANCO, NEGRO), [12, 100], [50, 100], [100, 100])).toEqual([1, 0, 1]);
+    expect(conTinta(escudo(BLANCO, NEGRO, BLANCO), [12, 100], [50, 100], [100, 100])).toEqual([1, 0, 1]);
+    expect(conTinta(escudo(ORO, ROJO, BLANCO), [12, 100], [50, 100], [100, 100])).toEqual([1, 0, 1]);
+  });
+
+  it('dos palabras de distinto color se pintan las dos', () => {
+    expect(conTinta(pinta(200, 60, (x, y) => (y < 10 || y > 50 || x % 100 > 80 ? NADA : x < 100 ? ROJO : AZUL)), [40, 30], [140, 30])).toEqual([1, 1]);
+  });
+
+  it('un degradado no se corta en franjas', () => {
+    expect(conTinta(pinta(240, 80, (x) => [255 - x, 20 + x * 0.6, 40, 255]), [10, 40], [80, 40], [160, 40], [230, 40])).toEqual([1, 1, 1, 1]);
+  });
+
+  it('lo que ya es de un solo color se queda como está', () => {
+    expect(elegirTinta(dona(NADA))).toBeNull();
+    expect(preparar(dona(BLANCO), REGLAS, 'todo').tono).toBeNull();
+    expect(preparar(dona(BLANCO), REGLAS).chicoTono).not.toBeNull();
+  });
+});
+
 describe('archivos y texto', () => {
   const bytes = (...b: (number | string)[]) => new Uint8Array(b.flatMap((x) => (typeof x === 'number' ? [x] : [...new TextEncoder().encode(x)])));
 
@@ -128,10 +222,17 @@ describe('archivos y texto', () => {
   });
 
   it('mide un SVG por su viewBox o por sus medidas', () => {
-    expect(medidaDeSvg('0 0 120 80', '100%', null)).toEqual([120, 80]);
-    expect(medidaDeSvg('0,0,120,80', null, null)).toEqual([120, 80]);
-    expect(medidaDeSvg(null, '40mm', '20mm')).toEqual([40, 20]);
-    expect(medidaDeSvg('0 0 0 80', '100%', '100%')).toBeNull();
+    expect(hojaDeSvg('0 0 120 80', '100%', null)).toEqual([0, 0, 120, 80]);
+    expect(hojaDeSvg('-10,5,120,80', null, null)).toEqual([-10, 5, 120, 80]);
+    expect(hojaDeSvg(null, '40', '20px')).toEqual([0, 0, 40, 20]);
+    expect(hojaDeSvg(null, '2in', '25.4mm')).toEqual([0, 0, 192, 96]);
+    for (const [v, w, h] of [['0 0 0 80', '100%', '100%'], ['0 0 x 80', null, null], [null, '40', null], [null, '40vw', '20vw']] as const) expect(hojaDeSvg(v, w, h)).toBeNull();
+  });
+
+  it('un logo chico en una hoja grande se vuelve a leer de cerca', () => {
+    expect(acercar([700, 700, 100, 60], 1600, 1600)).toEqual([692, 692, 116, 76]);
+    expect(acercar([100, 100, 1400, 900], 1600, 1200)).toBeNull(); // ya casi la llena
+    expect(acercar([0, 700, 100, 60], 1600, 1600)).toBeNull(); // toca la orilla: no se sabría qué es fondo
   });
 
   it('el texto sólo lleva signos que traen todas las letras del catálogo', () => {

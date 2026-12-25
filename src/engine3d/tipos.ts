@@ -66,6 +66,8 @@ export interface ArteLogo {
   medida: [number, number];
   escala: [number, number];
   color: Dibujo;
+  /** Para pintarlo con una sola tinta: transparente donde debe verse la piel. Null si ya es de un solo color. */
+  unTono: (() => Promise<Dibujo>) | null;
   /** Se calculan hasta que una aplicación los necesita. */
   relieve(): Promise<Dibujo>;
   bordado(): Promise<{ puntadas: Dibujo; color: Dibujo }>;

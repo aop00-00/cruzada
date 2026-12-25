@@ -35,7 +35,7 @@ export const ElementoGraficoSchema = z.discriminatedUnion('tipo', [
     nombre: z.string().min(1),
     /** Archivo original, guardado aparte. */
     archivoId: z.string().min(1),
-    /** Qué se hace con el fondo liso de la imagen. Sin este dato, no tiene uno. */
+    /** Qué se hace con el fondo liso de la imagen. Sin este dato se decide al abrirla. */
     fondo: z.enum(['dejar', 'orilla', 'todo']).optional(),
   }),
   elemento.extend({

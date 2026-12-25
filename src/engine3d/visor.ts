@@ -69,6 +69,8 @@ export class Visor3D {
   private izq = new Group();
   private der = new Group();
   private piezas = new Map<string, PiezaViva>();
+  /** Por dónde van el hilo de las costuras y los orificios: ahí no se imprime ni se borda. */
+  private costuras: Vec3[] = [];
   private texturas: Texture[] = [];
   private rayo = new Raycaster();
   private estado: Estado = { giro: 0, inclinacion: 0, zoom: 1, mx: 0, my: 0, foco: -1, sep: 13 };
@@ -160,6 +162,7 @@ export class Visor3D {
       const mat = crearMaterial(def.tipo, matriz, piel, def.textura ? deTextura.get(def.textura) : undefined);
       const viva: PiezaViva = { ...mat, def, mallas: [] };
       if (def.tipo === 'piel') pielMallas.push(m);
+      if (def.tipo === 'hilo' || def.tipo === 'orificio') this.costuras.push(...ralos(geo, matriz));
       for (const grupo of [this.izq, this.der]) {
         // El izquierdo es espejo: el óvalo se voltea para que se lea derecho.
         const copia = new Mesh(grupo === this.izq && def.tipo === 'hule' ? conUvVolteada(geo) : geo, mat.material);
@@ -410,46 +413,82 @@ export class Visor3D {
     return pose && { pose, zona: this.logos.zonaEn(pose.centro, pose.eje) };
   }
 
-  private buscarLugar(def: DatosLogo, pose: PoseLogo, id: string | null): PoseLogo | null {
+  private buscarLugar(def: DatosLogo, pose: PoseLogo, id: string | null, alOtro = false): PoseLogo | null {
     if (this.meta) this.estado = { ...this.meta }; // a media animación: se coloca en la vista a la que iba
     this.meta = null;
     this.acomodar();
     const logos = this.logos!, otros = logos.ids.filter((o) => o !== id);
-    const grupo = this.estado.foco < -0.5 ? this.izq : this.estado.foco > 0.5 ? this.der : pose.eje[2] < 0 ? this.izq : this.der;
-    const enPar = Math.abs(this.estado.foco) < 0.5, px = this.pxPorUnidad();
-    const c = enPar ? this.aPantalla(grupo, [EJE_X, CENTRO_Y, 0]) : { x: this.tam.w / 2, y: this.tam.h / 2 };
+    const px = this.pxPorUnidad(), { foco } = this.estado;
+    /** Orillas en pantalla de lo que se alcanza a ver de un guante. */
+    const aLaVista = (g: Group) => {
+      const { x } = this.aPantalla(g, [EJE_X, CENTRO_Y, 0]), medio = 3 * px;
+      return [Math.max(0, x - medio), Math.min(this.tam.w, x + medio)] as const;
+    };
+    const cuanto = (g: Group) => { const [a, b] = aLaVista(g); return Math.max(0, b - a); };
+    const [suyo, otro] = pose.eje[2] < 0 ? [this.izq, this.der] : [this.der, this.izq];
+    // En el par se queda en su guante, salvo que se haya acercado al otro.
+    const grupo = foco < -0.5 ? this.izq : foco > 0.5 ? this.der : (cuanto(otro) > 1.5 * cuanto(suyo)) !== alOtro ? otro : suyo;
+    const [desde, hasta] = aLaVista(grupo), c = { x: (desde + hasta) / 2, y: this.tam.h / 2 };
     const [w, h] = def.medida.map((v) => v * pose.escala * px * 0.5) as [number, number], min = def.escala[0] / pose.escala;
     const abierto = (x: number, y: number) => !this.golpeEn(grupo, x, y) && this.dentro(grupo, x, y);
-    /** Qué tan malo es que el logo llegue a ese punto. `lado`: hacia dónde queda la orilla del logo. */
+    // El giro es el que se ve en pantalla; en el guante izquierdo, que es un espejo, va al revés.
+    const giro = pose.giro * RAD * (grupo === this.izq ? -1 : 1), cos = Math.cos(giro), sen = Math.sin(giro);
+    /** Espacio que se le deja alrededor: pegado a otro logo o a una costura se ve apretado. */
+    const AIRE = 0.2, aire = AIRE * px;
+    /** Cortado, encimado o sobre otra zona, por punto; y lo que se suma por estorbar aunque sea en uno: ahí no se puede imprimir ni bordar. */
+    const CORTADO = 8, OTRA_ZONA = 0.6, ESTORBA = 12;
+    /** Qué tan malo es que el logo llegue a ese punto. `lado`: hacia dónde queda la orilla del logo; 0 si es de adentro. */
     const costo = (x: number, y: number, lado: number, centro: Golpe, zona: string | null) => {
+      if (!this.enPantalla(x, y)) return CORTADO;
       const g = this.golpeEn(grupo, x, y);
       // Las agujetas y el vivo tapan además un poco de la piel que está junto a la abertura.
-      if (!g ? this.dentro(grupo, x, y) : Math.abs(lado) === 1 && abierto(x + lado * 0.25 * px, y)) return 8;
-      if (!g) return 2;
-      if (otros.some((o) => logos.distanciaACaja(o, g.punto, g.normal) < 0.1)) return 4;
-      const [dx, dy, dz] = g.punto.map((v, j) => v - centro.punto[j]!) as Vec3, [nx, ny, nz] = centro.normal;
-      if (Math.abs(dx * nx + dy * ny + dz * nz) > 0.25 + 0.3 * Math.hypot(dx, dy, dz)) return 4; // cruza el pliegue del pulgar
-      return g.frente < 0.45 ? 1.5 : logos.zonaDe(g.tri) === zona ? 0 : 0.6;
+      if (!g ? this.dentro(grupo, x, y) : lado && abierto(x + lado * 0.25 * px, y)) return CORTADO;
+      if (!g) return 4; // da la vuelta: no se vería completo
+      const vecino = Math.min(9, ...otros.map((o) => logos.distanciaACaja(o, g.punto, g.normal)));
+      if (vecino < 0.1) return vecino < -AIRE ? CORTADO : 4; // encimado, o sólo apretado
+      if (!mismaCara(g.punto, centro.punto, centro.normal)) return 4; // cruza el pliegue del pulgar
+      return g.frente < 0.45 ? 1.5 : logos.zonaDe(g.tri) === zona ? 0 : OTRA_ZONA;
     };
-    // Más chico es mejor que cortado o encimado (el caballero en el pulgar).
+    const hilos = this.costuras.map((p) => ({ p, ...this.aPantalla(grupo, p) }));
+    /** Hasta qué tamaño se puede poner ahí sin tapar el hilo de una costura ni un orificio. */
+    const sinTapar = (x: number, y: number, { punto, normal }: Golpe) => {
+      let k = Infinity;
+      for (const { p, x: hx, y: hy } of hilos) {
+        const dx = hx - x, dy = hy - y;
+        const llega = Math.max((Math.abs(dx * cos + dy * sen) - aire) / w, (Math.abs(dy * cos - dx * sen) - aire) / h);
+        if (llega < k && mismaCara(p, punto, normal)) k = llega;
+      }
+      return k;
+    };
+    // Más chico es mejor que cortado o encimado. A uno que ya tenía tamaño no se le baja de la mitad.
     const tallas: { k: number; puntos: [number, number][] }[] = [];
-    for (let k = 1; k >= Math.max(min, 0.3); k -= 0.15) tallas.push({ k, puntos: repartir(def.medida[0] * pose.escala * k, def.medida[1] * pose.escala * k) });
+    for (let k = 1; k >= Math.max(min, id === null ? 0.3 : 0.5); k -= 0.15) tallas.push({ k, puntos: repartir(def.medida[0] * pose.escala * k, def.medida[1] * pose.escala * k) });
     let mejor: { g: Golpe; k: number; costo: number } | null = null;
     for (let i = 0; i < 390; i++) { // hasta 7.5 unidades del centro: todo el alto del guante
       const r = 0.38 * Math.sqrt(i), a = i * 2.39996, x = c.x + r * px * Math.cos(a), y = c.y - r * px * Math.sin(a);
-      const g = this.golpeEn(grupo, x, y);
+      const g = this.enPantalla(x, y) ? this.golpeEn(grupo, x, y) : null;
       if (!g || g.frente < 0.6) continue;
       const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + r * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
+      const libre = sinTapar(x, y, g);
       for (const { k, puntos } of tallas) {
-        let total = base + 9 * (1 - k);
+        if (g.punto[1] < logos.piso(def, { ...pose, eje: g.normal, escala: pose.escala * k })) continue; // se subiría solo, quizá encima de otro
+        let estorba = k > libre;
+        let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0); // achicarlo un poco casi no se nota; mucho, sí
         for (const [ox, oy] of puntos) {
           if (mejor && total >= mejor.costo) break;
-          total += (9 / puntos.length) * costo(x + ox * w * k, y + oy * h * k, ox, g, zona);
+          const X = ox * (w * k + aire), Y = oy * (h * k + aire), dx = X * cos - Y * sen, dy = X * sen + Y * cos;
+          const c = costo(x + dx, y + dy, Math.max(Math.abs(ox), Math.abs(oy)) === 1 ? Math.sign(dx) : 0, g, zona);
+          total += (9 / puntos.length) * c;
+          if (!estorba && (c === CORTADO || c === OTRA_ZONA)) {
+            estorba = true;
+            total += ESTORBA;
+          }
         }
         if (!mejor || total < mejor.costo) mejor = { g, k, costo: total };
       }
     }
-    return mejor && this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
+    if (mejor) return this.poseEn(def, { ...pose, escala: pose.escala * mejor.k }, mejor.g);
+    return alOtro || Math.abs(foco) > 0.5 ? null : this.buscarLugar(def, pose, id, true); // muy cerca del par puede verse sólo el otro
   }
 
   /** Gira el guante hasta que el logo quede de frente. Devuelve la vista a la que fue, o null si ya se veía. */
@@ -510,7 +549,7 @@ export class Visor3D {
     if (!v || !this.logos || !this.vivo || this.tomado || this.tam.w < 2 || this.renderer.getContext().isContextLost()) return null;
     const antes = this.estado, foto = document.createElement('canvas');
     this.vestirZonas(zonas);
-    this.logos.aplicar(logos, null);
+    this.logos.aplicar(logos, null, false); // los del diseño abierto se vuelven a poner enseguida
     this.logos.marcar(null);
     for (const [, p] of this.piezas) p.pulso.value = 0;
     this.estado = estadoDeVista(v);
@@ -759,10 +798,14 @@ export class Visor3D {
     for (const grupo of [this.izq, this.der]) {
       if (!grupo.visible) continue;
       const p = this.aPantalla(grupo, pose.centro);
-      if (p.x < 8 || p.y < 8 || p.x > this.tam.w - 8 || p.y > this.tam.h - 8) continue;
-      if (this.deFrente(grupo, pose)) return grupo;
+      if (this.enPantalla(p.x, p.y) && this.deFrente(grupo, pose)) return grupo;
     }
     return null;
+  }
+
+  /** Dentro del lienzo y no pegado a su orilla. */
+  private enPantalla(x: number, y: number): boolean {
+    return x >= 8 && y >= 8 && x <= this.tam.w - 8 && y <= this.tam.h - 8;
   }
 
   /** ¿El centro del logo mira a la cámara, sin piel enfrente? */
@@ -796,6 +839,22 @@ export class Visor3D {
     this.camara.updateMatrixWorld();
     this.escena.updateMatrixWorld();
   }
+}
+
+/** Los vértices de una pieza en el espacio del guante, dejando sólo uno por cada cubito. */
+function ralos(geo: BufferGeometry, matriz: Matrix4, cubito = 0.2): Vec3[] {
+  const pos = geo.getAttribute('position'), v = new Vector3(), uno = new Map<string, Vec3>();
+  for (let i = 0; i < pos.count; i++) {
+    const p = v.fromBufferAttribute(pos, i).applyMatrix4(matriz).toArray() as Vec3;
+    uno.set(p.map((c) => Math.round(c / cubito)).join(), p);
+  }
+  return [...uno.values()];
+}
+
+/** ¿Los dos puntos están en la misma cara del guante, sin un pliegue de por medio? */
+function mismaCara(p: Vec3, centro: Vec3, normal: Vec3): boolean {
+  const dx = p[0] - centro[0], dy = p[1] - centro[1], dz = p[2] - centro[2];
+  return Math.abs(dx * normal[0] + dy * normal[1] + dz * normal[2]) <= 0.25 + 0.3 * Math.hypot(dx, dy, dz);
 }
 
 /** Puntos repartidos por la caja de un logo (-1 a 1), para ver si cabe. Van más juntos que lo ancho de la abertura de la agujeta. */

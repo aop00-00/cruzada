@@ -220,7 +220,14 @@ interface Uniformes {
 
 /** Texturas que se piden hasta que una aplicación las usa. */
 interface Extra { promesa: Promise<Texture[]>; listas: Texture[] | null }
-type TipoExtra = 'relieve' | 'bordado';
+/** `tono`: el dibujo recortado para pintarlo con una sola tinta. */
+type TipoExtra = 'relieve' | 'bordado' | 'tono';
+
+/** Lo que hay que bajar o calcular para que un logo se vea completo. */
+function extrasDe({ aplicacion: { tecnica }, colores, arte }: EstiloLogo3D): TipoExtra[] {
+  if (tecnica === 'plano') return arte?.unTono && colores[0] ? ['tono'] : [];
+  return tecnica === 'bordado' ? ['relieve', 'bordado'] : ['relieve'];
+}
 
 interface LogoVivo {
   id: string;
@@ -368,8 +375,9 @@ export class Logos {
   /**
    * Pone los logos como dice el diseño: agrega los que falten, quita los de quien diseña que ya no estén y los encima en ese orden.
    * `tomado` es el logo que se está arrastrando: conserva el lugar donde lo lleva el dedo.
+   * `soltar`: aprovecha para liberar los dibujos que ya nadie usa.
    */
-  aplicar(e: EstilosLogos3D, tomado: string | null) {
+  aplicar(e: EstilosLogos3D, tomado: string | null, soltar = true) {
     for (const l of [...this.vivos.values()]) if (l.arte && e[l.id]?.arte?.clave !== l.arte.clave) this.quitar(l);
     let orden = 1;
     for (const [id, s] of Object.entries(e)) {
@@ -381,15 +389,12 @@ export class Logos {
       if (id !== tomado) this.colocar(l, s.pose);
       this.vestir(l);
     }
-    this.soltarDibujos();
+    if (soltar) this.soltarDibujos();
   }
 
   /** Baja o calcula lo que esos logos necesitan para verse completos. */
   async preparar(e: EstilosLogos3D): Promise<void> {
-    await Promise.allSettled(Object.entries(e).flatMap(([id, s]) => {
-      const t = s.aplicacion.tecnica;
-      return [...(t === 'plano' ? [] : [this.extra(id, s.arte ?? null, 'relieve')]), ...(t === 'bordado' ? [this.extra(id, s.arte ?? null, 'bordado')] : [])].map((x) => x?.promesa);
-    }));
+    await Promise.allSettled(Object.entries(e).flatMap(([id, s]) => extrasDe(s).map((t) => this.extra(id, s.arte ?? null, t)?.promesa)));
   }
 
   private conArte(id: string, arte: ArteLogo, pose: PoseLogo): LogoVivo {
@@ -405,7 +410,7 @@ export class Logos {
     for (const c of libres.slice(0, Math.max(0, libres.length - DIBUJOS_DE_MAS))) {
       this.dibujos.get(c)!.textura.dispose();
       this.dibujos.delete(c);
-      for (const tipo of ['relieve', 'bordado'] as const) {
+      for (const tipo of ['relieve', 'bordado', 'tono'] as const) {
         const x = this.extras.get(`${c}|${tipo}`);
         this.extras.delete(`${c}|${tipo}`);
         x?.promesa.then((ts) => ts.forEach((t) => t.dispose()), () => undefined);
@@ -441,7 +446,8 @@ export class Logos {
       if (dot(normal, l.marco.n) < -0.2 || !l.piso.lleva(p)) continue;
       const [x, y] = aLogo(p, l.marco, l.curva);
       const w = l.def.medida[0] * l.pose.escala, h = l.def.medida[1] * l.pose.escala;
-      if (alfaCerca(l.alfa, (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h)) return l.id;
+      // De un logo propio cuenta todo lo que se alcanza a ver, aunque sea a medias.
+      if (alfaCerca(l.alfa, (espejo ? -x : x) / w + 0.5, y / h + 0.5, tolerancia / w, tolerancia / h, l.arte ? 12 : 110)) return l.id;
     }
     return null;
   }
@@ -483,10 +489,14 @@ export class Logos {
       l.material.dispose();
     }
     // Las texturas del modelo son del visor; éstas no.
-    for (const [clave, d] of this.dibujos) {
-      d.textura.dispose();
-      for (const tipo of ['relieve', 'bordado']) this.extras.get(`${clave}|${tipo}`)?.listas?.forEach((t) => t.dispose());
-    }
+    for (const d of this.dibujos.values()) d.textura.dispose();
+    for (const [clave, x] of this.extras) if (clave.includes('|')) x.listas?.forEach((t) => t.dispose());
+  }
+
+  /** Lo más abajo que puede ir el centro para que el logo entero quede arriba de la orilla del puño: el hule colgaría en el aire y lo demás saldría cortado. */
+  piso({ medida: [w, h] }: DatosLogo, pose: PoseLogo): number {
+    const { t, b } = marcoDe(pose);
+    return this.suelo + ORILLA + (Math.abs(t[1]) * w + Math.abs(b[1]) * h) * 0.5 * pose.escala;
   }
 
   /** `enMano`: lo lleva el dedo y no hace falta afinar la lista de triángulos en cada cuadro. */
@@ -494,9 +504,7 @@ export class Logos {
     const base = esOriginal(pose, l.def);
     let centro = pose.centro;
     if (!base) {
-      // El logo entero queda arriba de la orilla del puño: el hule colgaría en el aire y lo demás saldría cortado.
-      const { t, b } = marcoDe(pose), [w, h] = l.def.medida;
-      const piso = this.suelo + ORILLA + (Math.abs(t[1]) * w + Math.abs(b[1]) * h) * 0.5 * pose.escala;
+      const piso = this.piso(l.def, pose);
       if (centro[1] < piso) centro = [centro[0], piso, centro[2]];
       // También si el modelo cambió de forma desde que se guardó el diseño, vuelve a apoyarse en la piel.
       const g = this.superficie.cercano(centro, pose.eje, 1.5);
@@ -570,8 +578,9 @@ export class Logos {
       if (conMalla) l.malla.doblar(l, this.superficie, esOriginal(l.pose, l.def));
     }
     u.uCapa0.value = l.capa;
-    if (tec !== 'plano') this.traer(l, 'relieve');
-    if (tec === 'bordado') this.traer(l, 'bordado');
+    const extras = extrasDe(s);
+    if (extras.includes('tono')) u.uColor0.value.w = 0; // con sus colores mientras se recorta: pintado entero sería una mancha
+    for (const t of extras) this.traer(l, t);
     // Mientras baja el mapa no hay volumen: con la textura vacía el borde saldría cuadrado.
     this.ajustarFaltantes(l);
   }
@@ -609,6 +618,7 @@ export class Logos {
       if (!arte) return [await this.pedirTextura(clave)];
       // Nadie más usa estos arreglos: se voltean ahí mismo, sin copiarlos.
       if (tipo === 'relieve') return [aTextura(voltear(await arte.relieve()), false, this.aniso)];
+      if (tipo === 'tono') return [aTextura(voltear(await arte.unTono!()), true, this.aniso)];
       const { puntadas, color } = await arte.bordado();
       return [aTextura(voltear(puntadas), false, this.aniso), aTextura(voltear(color), true, this.aniso)];
     };
@@ -623,17 +633,19 @@ export class Logos {
     if (!x) return;
     const poner = ([t, hilos]: Texture[]) => {
       if (tipo === 'relieve') l.u.uRel.value = t!;
-      else {
+      else if (tipo === 'bordado') {
         l.u.uPuntadas.value = t!;
         if (hilos) l.u.uCapa0.value = hilos;
+      } else {
+        l.u.uCapa0.value = t!;
+        l.u.uColor0.value.w = 1;
       }
     };
     if (x.listas) return poner(x.listas);
     x.promesa.then(
       (t) => {
         // Mientras llegaban pudieron quitarlo o ponerle otra aplicación.
-        const tec = l.estilo?.aplicacion.tecnica;
-        if (!this.vivo || this.vivos.get(l.id) !== l || tec === 'plano' || (tipo === 'bordado' && tec !== 'bordado')) return;
+        if (!this.vivo || this.vivos.get(l.id) !== l || !l.estilo || !extrasDe(l.estilo).includes(tipo)) return;
         poner(t);
         this.ajustarFaltantes(l);
         this.pedirCuadro();
@@ -953,12 +965,12 @@ function unirAlfas(capas: Texture[]): Alfa {
   return { datos, ancho, alto };
 }
 
-function alfaCerca(a: Alfa, u: number, v: number, ru: number, rv: number): boolean {
+function alfaCerca(a: Alfa, u: number, v: number, ru: number, rv: number, minimo: number): boolean {
   if (u < -ru || u > 1 + ru || v < -rv || v > 1 + rv) return false;
   const cx = u * a.ancho, cy = (1 - v) * a.alto, rx = Math.max(1, ru * a.ancho), ry = Math.max(1, rv * a.alto);
   for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(a.alto - 1, Math.ceil(cy + ry)); y++)
     for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(a.ancho - 1, Math.ceil(cx + rx)); x++) {
-      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && a.datos[y * a.ancho + x]! > 110) return true;
+      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && a.datos[y * a.ancho + x]! > minimo) return true;
     }
   return false;
 }

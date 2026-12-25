@@ -26,8 +26,8 @@ interface Props {
   onTraerLogo(id: string, pose: PoseLogo): void;
   /** El guante giró solo a esta vista. */
   onVista(id: string): void;
-  /** El visor ya cargó, o dejó de existir (null). */
-  onVisor(v: Visor3D | null): void;
+  /** El visor ya cargó, no se pudo (null) o dejó de existir. */
+  onVisor(v: Visor3D | null | undefined): void;
   etiqueta: string;
 }
 
@@ -52,12 +52,16 @@ export default function Guante3D(props: Props) {
     const c = lienzo.current!;
     let vivo = true;
     let v: Visor3D;
+    const alFallar = (e: unknown) => {
+      setEstado({ error: e instanceof Error ? e.message : String(e) });
+      ultimo.current.onVisor(null);
+    };
     colocada.current = false;
     setEstado('cargando');
     try {
       v = new Visor3D(c, modelo, urlBase);
     } catch (e) {
-      setEstado({ error: e instanceof Error ? e.message : String(e) });
+      alFallar(e);
       return;
     }
     visor.current = v;
@@ -98,11 +102,11 @@ export default function Guante3D(props: Props) {
         ultimo.current.onVisor(v);
         if (new URLSearchParams(location.search).has('debug')) (window as unknown as { visor?: Visor3D }).visor = v;
       },
-      (e: unknown) => vivo && setEstado({ error: e instanceof Error ? e.message : String(e) }),
+      (e: unknown) => vivo && alFallar(e),
     );
     return () => {
       vivo = false;
-      ultimo.current.onVisor(null);
+      ultimo.current.onVisor(undefined);
       g.terminar();
       gestos.current = null;
       c.removeEventListener('wheel', rueda);

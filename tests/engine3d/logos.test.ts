@@ -126,7 +126,7 @@ describe('logos de quien diseña', () => {
   const medio = (): Dibujo => pinta(8, 4, (x) => (x < 4 ? [200, 0, 0, 255] : [0, 0, 0, 0]));
   const arte = (clave: string) => ({
     clave, medida: [2, 1] as [number, number], escala: [0.5, 2] as [number, number], color: medio(),
-    relieve: vi.fn(async () => medio()), bordado: vi.fn(async () => ({ puntadas: medio(), color: medio() })),
+    unTono: vi.fn(async () => medio()), relieve: vi.fn(async () => medio()), bordado: vi.fn(async () => ({ puntadas: medio(), color: medio() })),
   }) satisfies ArteLogo;
   const lugar: Vec3 = [0, 8, -3];
   const con = (propios: [string, ArteLogo, string?][]): EstilosLogos3D => ({
@@ -176,6 +176,29 @@ describe('logos de quien diseña', () => {
     logos.aplicar(estilos(), null);
     logos.aplicar(con([['a', a, 'bordado']]), null);
     expect([a.relieve.mock.calls.length, a.bordado.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('con una sola tinta usa el dibujo recortado, sólo en lo plano', async () => {
+    const a = arte('A'), pintar = (app: string, color: string | null) => {
+      const e = con([['a', a, app]]);
+      logos.aplicar({ ...e, a: { ...e['a']!, colores: [color] } }, null);
+    };
+    const tinta = () => dibujo('a').u.uColor0!.value.toArray()[3], capa = () => dibujo('a').u.uCapa0!.value;
+    pintar('impreso', null);
+    const original = capa();
+    pintar('impreso', '#D4AF37');
+    expect([tinta(), capa()]).toEqual([0, original]); // mientras se recorta conserva sus colores
+    await llegue();
+    await llegue();
+    expect(tinta()).toBe(1);
+    expect(capa()).not.toBe(original);
+    pintar('hule', '#D4AF37');
+    expect([tinta(), capa()]).toEqual([1, original]);
+    pintar('vinil', '#C8102E');
+    expect(tinta()).toBe(1); // ya estaba: el color cambia al momento
+    pintar('impreso', null);
+    expect([tinta(), capa()]).toEqual([0, original]);
+    expect(a.unTono.mock.calls.length).toBe(1);
   });
 
   it('cambiar el dibujo conserva el lugar; el que lleva el dedo no se mueve', () => {

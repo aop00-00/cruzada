@@ -5,6 +5,7 @@ import { registrarPWA } from '../pwa/registro';
 import { useUI } from '../store/ui';
 import { AvisoActualizacion } from './components/AvisoActualizacion';
 import { AvisoBreve } from './components/AvisoBreve';
+import { Avisos } from './components/Avisos';
 import { iniciarNavegacion } from './navegacion';
 import { Editor } from './screens/Editor';
 import { MisDisenos } from './screens/MisDisenos';
@@ -51,7 +52,6 @@ export function App() {
 
   return (
     <>
-      <AvisoActualizacion />
       {carga.estado === 'listo' ? (
         <ContextoServicios.Provider value={carga.servicios}>
           {/* El editor sigue montado debajo de la lista: así regresar es inmediato y él saca las miniaturas. */}
@@ -59,7 +59,6 @@ export function App() {
             <Editor />
           </div>
           {pantalla === 'disenos' && <MisDisenos />}
-          <AvisoBreve />
         </ContextoServicios.Provider>
       ) : carga.estado === 'error' ? (
         <div className="grid h-full place-items-center p-8 text-center">
@@ -71,6 +70,10 @@ export function App() {
       ) : (
         <div className="grid h-full place-items-center text-sm tracking-[0.3em] text-neutral-500">CRUZADA</div>
       )}
+      <Avisos>
+        <AvisoActualizacion />
+        <AvisoBreve />
+      </Avisos>
     </>
   );
 }

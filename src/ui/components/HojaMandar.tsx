@@ -13,8 +13,9 @@ const GUARDADO = { nuevo: '', guardado: ' Tu diseño ya está guardado en este e
 export function HojaMandar({ e: { ruta, modelo, diseno, vistas }, onCerrar }: { e: EstadoEditor; onCerrar(): void }) {
   const titulo = useRef<HTMLHeadingElement>(null), dialogo = useDialogo(onCerrar), { de, fotos } = useFotos(), mias = de.startsWith(`${diseno.id} `);
   const par = modelo?.vistas.find((v) => v.guante === 'par'), otras = modelo?.vistas.filter((v) => v !== par) ?? [], { catalogo } = useServicios(), guardado = useGuardado(diseno.id);
-  // Los de las partes y los de los logos del cliente. Una imagen con sus propios colores no es de ninguno del catálogo.
-  const deLogos = diseno.elementos.flatMap((e) => (e.colorId ? [[hexDeColor(catalogo, e.colorId) ?? '#ffffff', nombreDeColor(catalogo, e.colorId)] as const] : [])), colores = [...new Map([...ruta.zonas.map((z) => [z.hex, z.color] as const), ...deLogos]).entries()];
+  // Los de las partes y los de los logos del cliente. Una imagen con sus propios colores no es de ninguno del catálogo, y el grabado no lleva color.
+  const grabado = (id: string) => modelo?.aplicaciones.find((a) => a.id === id)?.tecnica === 'grabado';
+  const deLogos = diseno.elementos.flatMap((e) => (e.colorId && !grabado(e.aplicacionId) ? [[hexDeColor(catalogo, e.colorId) ?? '#ffffff', nombreDeColor(catalogo, e.colorId)] as const] : [])), colores = [...new Map([...ruta.zonas.map((z) => [z.hex, z.color] as const), ...deLogos]).entries()];
   const n = ruta.faltan.length, lados = vistas.length - ruta.vistasVistas.length;
   const pendiente = [n && (n === 1 ? '1 parte sigue como venía' : `${n} partes siguen como venían`), ruta.faltaLogo && 'no lleva logo de tu cliente', lados && `te ${lados === 1 ? 'falta ver 1 lado' : `faltan ver ${lados} lados`}`].filter((x) => typeof x === 'string');
   // Se empieza a leer desde arriba, no desde el primer botón.

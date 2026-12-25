@@ -5,7 +5,7 @@ import type { Molde } from '../model/molde';
 import type { Almacen, Miniatura } from '../storage/almacen';
 import { Autoguardado, type EstadoGuardado } from '../storage/autoguardado';
 import { archivosDe, crearRespaldo, leerRespaldo } from '../storage/respaldo';
-import { huella, type Avance } from '../model/ruta';
+import { huella, SIN_AVANCE, type Avance } from '../model/ruta';
 import { copiarAvance, limpiarAvance, ponerAvance, useAvance } from './avance';
 import { useDiseno } from './diseno';
 
@@ -93,9 +93,11 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   });
 
   // Decidir que algo se queda como venía también es trabajo hecho: un diseño nuevo se guarda desde entonces, aunque no se le haya cambiado nada.
+  // Mirarlo por un lado no es decidir nada.
+  const decidido = ({ zonas, asiVan, sinLogo }: Avance = SIN_AVANCE) => `${zonas.length} ${asiVan} ${sinLogo}`;
   const dejarDeVer = useAvance.subscribe(({ de }, antes) => {
     const d = abierto();
-    if (d && de[d.id] && de[d.id] !== antes.de[d.id] && !buscar(d.id)) auto.cambio(d);
+    if (d && de[d.id] && decidido(de[d.id]) !== decidido(antes.de[d.id]) && !buscar(d.id)) auto.cambio(d);
   });
 
   /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. */

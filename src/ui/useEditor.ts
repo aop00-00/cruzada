@@ -118,7 +118,7 @@ function aLaVista(servicios: Servicios, paso: 'undo' | 'redo') {
     ui.enfocarLogo();
   } else if (cambio.zonas[0]) {
     if (aqui && zonaDe(aqui) === cambio.zonas[0]) ui.enfocarLogo(); // es el color del logo que se está cambiando
-    else irAZona(servicios, cambio.zonas[0]);
+    else irAZona(servicios, cambio.zonas[0], 0); // con que se vea algo basta: girarlo escondería lo que se estaba viendo
   }
 }
 

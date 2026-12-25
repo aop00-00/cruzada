@@ -33,8 +33,8 @@ export function elegirZona(id: string) {
   useTurno.setState({ zona: id });
 }
 
-/** Elige una zona de una lista y gira el guante hasta que se vea bien. Si ya se ve, no lo mueve. */
-export function irAZona({ modelo, molde, visor }: Servicios, id: string) {
+/** Elige una zona de una lista y gira el guante hasta que se vea bien. Si ya se ve, no lo mueve: `basta` es cuánto de la pantalla debe ocupar. */
+export function irAZona({ modelo, molde, visor }: Servicios, id: string, basta = 0.03) {
   const ui = useUI.getState(), v = visor.getState().actual, logo = modelo && logoDeZona(modelo, id)?.id;
   if (ui.pestana === 'logos') ui.setPestana('color');
   elegirZona(id);
@@ -46,13 +46,16 @@ export function irAZona({ modelo, molde, visor }: Servicios, id: string) {
     if (a) ui.marcarVista3d(a);
   } else if (v) {
     const vista = v.mapa.vistaDe(id), aqui = v.mapa.dondeEsta(id);
-    if (vista && (!aqui || (aqui.area < 0.03 && vista !== usePostura.getState().vista))) ui.setVista3d(vista);
+    if (vista && (!aqui || (aqui.area < basta && vista !== usePostura.getState().vista))) ui.setVista3d(vista);
   }
 }
 
 /** Desde la revisión: abre una parte, un logo o el panel de logos para cambiarlo. */
 export function corregir(e: EstadoEditor, que: { zona: string } | { logo: string } | 'logos') {
-  if (que === 'logos') e.ui.setPestana('logos');
+  if (que === 'logos') {
+    e.soltarLogo(); // si no, se abre el último que se corrigió
+    e.ui.setPestana('logos');
+  }
   else if ('zona' in que) irAZona(e.servicios, que.zona);
   else e.elegirLogo(que.logo, true);
   irACorregir();
@@ -114,7 +117,7 @@ export function useSacarFotos(activo: boolean, { servicios: { molde, catalogo, m
         if (!vivo || !f) return;
         fotos[v.id] = f.toDataURL('image/webp', 0.86);
         // Las del mismo diseño, aunque ya no estén al día, se quedan mientras llegan las nuevas.
-        useFotos.setState((s) => ({ de: clave, fotos: s.de.startsWith(`${diseno.id} `) ? { ...s.fotos, ...fotos } : { ...fotos } }));
+        useFotos.setState((s) => ({ de: clave, completas: '', fotos: s.de.startsWith(`${diseno.id} `) ? { ...s.fotos, ...fotos } : { ...fotos } }));
         await espera(60);
       }
       useFotos.setState({ completas: clave });

@@ -45,6 +45,8 @@ describe('en qué va un diseño', () => {
 
   it('en un equipo sin 3D no pide logos y se revisan los lados del molde plano', () => {
     const d = nuevo(), a = { asiVan: true, de: huella(d), vistas: molde.vistas.map((v) => v.id) };
+    // El orden en que se guardaron las cosas no es un cambio.
+    expect(huella({ ...d, zonas: Object.fromEntries(Object.entries(d.zonas).reverse()) })).toBe(huella(d));
     expect(ruta(d, { asiVan: true }, false).pasos.map((p) => p.id)).toEqual(['colores', 'revisar', 'mandar']);
     expect([ruta(d, { asiVan: true }, false).actual, ruta(d, a, false).actual]).toEqual(['revisar', 'mandar']);
   });

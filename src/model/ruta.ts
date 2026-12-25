@@ -32,9 +32,12 @@ export const SIN_AVANCE: Avance = { zonas: [], vistas: [], de: '', asiVan: false
 export interface RenglonZona { id: string; nombre: string; color: string; hex: string; acabado: string; /** Distinta del guante base, o ya confirmada. */ decidida: boolean }
 export interface RenglonLogo { id: string; nombre: string; aplicacion: string; color: string; propio: boolean }
 
+/** Las llaves de un objeto, siempre en el mismo orden: al guardar y volver a leer un diseño pueden cambiar de lugar. */
+const enOrden = (_: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+
 /** Cambia si cambia algo que se ve en el guante. El nombre no cuenta; deshacer hasta donde estaba regresa a la misma. */
 export function huella({ zonas, logos, elementos }: Diseno): string {
-  const t = JSON.stringify([zonas, logos, elementos]);
+  const t = JSON.stringify([zonas, logos, elementos], enOrden);
   let h = 5381;
   for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i);
   return `${(h >>> 0).toString(36)}-${t.length}`;

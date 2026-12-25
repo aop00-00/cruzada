@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { Almacen } from '../../src/storage/almacen';
 import { crearRespaldo } from '../../src/storage/respaldo';
-import { SIN_AVANCE } from '../../src/model/ruta';
+import { huella, SIN_AVANCE } from '../../src/model/ruta';
 import { asiVan, avanceDe, marcarVista, marcarZona, useAvance } from '../../src/store/avance';
 import { crearBiblioteca, type Biblioteca } from '../../src/store/biblioteca';
 import { useDiseno } from '../../src/store/diseno';
 import { catalogo, molde } from '../helpers/datos';
-import { imagen, PNG } from '../helpers/elementos';
+import { imagen, PNG, texto } from '../helpers/elementos';
 
 let n = 0, prefijo: string, almacen: Almacen, b: Biblioteca;
 const alFallar = vi.fn(), retratar = vi.fn(async (d: Diseno): Promise<string | null> => `data:,${d.nombre}`);
@@ -55,6 +55,20 @@ describe('biblioteca de diseños', () => {
     await b.eliminar(id);
     await b.vaciar();
     expect([nombres(), (await almacen.leerDisenos()).disenos]).toEqual([[], []]);
+  });
+
+  it('verlo por un lado no lo guarda, ni revive el que eliminó otra ventana', async () => {
+    marcarVista('dorso');
+    await b.vaciar();
+    expect((await almacen.leerDisenos()).disenos).toEqual([]);
+    pintar('negro');
+    await b.vaciar();
+    await new Almacen(prefijo).eliminarDiseno(abierto().id);
+    await b.refrescar();
+    expect(nombres()).toEqual([]);
+    marcarVista('palma');
+    await b.vaciar();
+    expect((await almacen.leerDisenos()).disenos).toEqual([]);
   });
 
   it('un diseño de antes, sin una parte que el molde ya tiene, se completa al leerlo', async () => {
@@ -300,13 +314,17 @@ describe('importar y exportar', () => {
     marcarZona('dorso');
     marcarVista('palma');
     await b.vaciar();
-    const avance = avanceDe(abierto().id), { texto } = (await b.exportar())!;
-    expect(avance.vistas).toEqual(['palma']);
+    useDiseno.getState().agregarElemento(texto('t1')); // al leerlo, sus datos cambian de orden
+    marcarVista('palma');
+    await b.vaciar();
+    const avance = avanceDe(abierto().id), { texto: respaldo } = (await b.exportar())!;
+    expect([avance.vistas, avance.de]).toEqual([['palma'], huella(abierto())]);
     prefijo = `b${n++}`;
     useAvance.setState({ de: {} });
     await abrirApp();
-    const { nuevos } = await b.importar(texto);
+    const { nuevos } = await b.importar(respaldo);
     expect(avanceDe(nuevos[0]!.id)).toEqual(avance);
+    expect(huella(nuevos[0]!)).toBe(avance.de);
   });
 
   it('una versión distinta del mismo diseño entra como otro, sin encimarse', async () => {

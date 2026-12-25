@@ -1,9 +1,9 @@
-"""Hornea la oclusion ambiental por vertice (Cycles) y escribe guante.glb. uso: exportar.py carpeta"""
+"""Hornea la oclusion ambiental por vertice (Cycles) y escribe guante.glb. uso: exportar.py carpeta [archivo.glb] [piezas movibles, separadas por coma]"""
 import sys, pickle, json, struct, numpy as np, bpy, time
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); R = __file__.rsplit('/', 2)[0]; SAL = sys.argv[1]; t0 = time.time()
 from vista_rapida import escena, malla
 P = pickle.load(open(SAL + '/piezas.pkl', 'rb'))
-MOVIBLES = {'ovalo'}   # piezas que el usuario cambia de lugar
+ARCHIVO = sys.argv[2] if len(sys.argv) > 2 else 'guante.glb'; MOVIBLES = set((sys.argv[3] if len(sys.argv) > 3 else 'ovalo').split(','))   # piezas que el usuario cambia de lugar
 s = escena(samples=128); s.cycles.use_denoising = False; w = s.world; w.light_settings.distance = 4.5
 obs = {k: malla(s, k, p['v'], p['f'], (.8, .8, .8)) for k, p in P.items()}
 for o in obs.values(): o.data.color_attributes.active_color = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT')
@@ -37,4 +37,4 @@ for k, p in sorted(P.items()):
     meshes.append(dict(name=k, primitives=[dict(attributes=at, indices=agrega(p['f'].astype('<u4').ravel(), 'SCALAR', 5125, 34963))])); nodes.append(dict(name=k, mesh=len(meshes) - 1))
 g = dict(asset=dict(version='2.0', generator='modelado/exportar.py'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))])
 j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); buf.extend(b'\0' * (-len(buf) % 4))
-open(SAL + '/guante.glb', 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(buf), b'BIN\0') + buf); print('glb', len(buf) // 1024, 'KB', {k: round(float(a.mean()), 2) for k, a in AO.items()})
+open(SAL + '/' + ARCHIVO, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(buf), b'BIN\0') + buf); print('glb', len(buf) // 1024, 'KB', {k: round(float(a.mean()), 2) for k, a in AO.items()})

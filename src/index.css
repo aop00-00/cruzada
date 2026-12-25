@@ -161,15 +161,16 @@ dialog::backdrop {
 .grano { opacity: 0.5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); }
 
 /* ---------- Bienvenida ---------- */
-.portada { height: 100%; -webkit-mask: linear-gradient(#000 45%, transparent 60%); mask: linear-gradient(#000 45%, transparent 60%); animation: aparece 0.6s ease-out; }
-.portada img { position: absolute; top: 1dvh; left: 52%; height: 80dvh; max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* El guante se desvanece justo donde empieza la frase, mida lo que mida la pantalla. */
+.portada { --frase: 318px; height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
+.portada img { position: absolute; top: 1dvh; left: 52%; height: calc((100dvh - var(--frase)) * 1.28); max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes llega { from { transform: translateX(-50%) translateY(2.5%) scale(1.035); } }
 .titular { font-size: clamp(2.25rem, 11.4vw, 3rem); font-weight: 650; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
 
 /* Con lugar a lo ancho: la frase a un lado y el guante al otro. Es la misma medida que usa Escena.tsx. */
 @media (orientation: landscape) and (max-height: 500px), (min-width: 760px) {
   .bienvenida > .portada { left: 42%; -webkit-mask: none; mask: none; }
-  .bienvenida > .portada img { top: 4dvh; left: 50%; height: 92dvh; }
+  .bienvenida > .portada img { --alto: min(92dvh, 88vw); top: calc((100dvh - var(--alto)) / 2); left: 50%; height: var(--alto); }
   .bienvenida > div:last-child { width: min(26rem, 44%); margin-block: auto; margin-left: max(0px, calc(50% - 34rem)); }
   .titular { font-size: clamp(2rem, 11dvh, 4rem); }
 }

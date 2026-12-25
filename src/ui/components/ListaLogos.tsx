@@ -70,7 +70,7 @@ const Agregar = ({ icono }: { icono: NombreIcono }) => (
 function Propio({ artes, elemento, estilo }: { artes: Artes; elemento: ElementoGrafico; estilo: EstiloLogo3D | undefined }) {
   const clave = claveDeArte(elemento);
   const arte = useStore(artes.estado, (s) => s.listos.get(clave)), falla = useStore(artes.estado, (s) => s.fallas.has(clave));
-  const color = estilo?.colores[0] ?? null, plano = estilo?.aplicacion.tecnica === 'plano';
-  if (arte) return <MiniaturaLogo medida={arte.medida} capas={[{ imagen: color && plano ? arte.vistaTono : arte.vista, color }]} />;
+  const color = estilo?.aplicacion.tecnica === 'grabado' ? null : (estilo?.colores[0] ?? null); // el grabado no lleva color: marca el dibujo completo
+  if (arte) return <MiniaturaLogo medida={arte.medida} capas={[{ imagen: color ? arte.vistaTono : arte.vista, color }]} />;
   return <span className={`grid h-14 w-full place-items-center rounded-xl bg-panel-2 text-lg font-bold ${falla ? 'text-amber-400' : 'text-texto-2'}`}>{falla ? '!' : '…'}</span>;
 }

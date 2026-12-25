@@ -28,6 +28,16 @@ export function fondoLiso({ ancho: w, alto: h, datos }: Dibujo): FondoLiso | nul
     }
   if (orilla.filter((p) => datos[p + 3]! < 245).length > orilla.length * 0.02) return null;
   const esquinas = [0, w - 1, (h - 1) * w, h * w - 1].map((i) => i * 4);
+  /** El papel que rodea un dibujo toma la forma que éste le deja. Si las cuatro esquinas son rectángulos, es una bandera o una etiqueta: ese blanco es suyo. */
+  const enCuadros = (color: Color) => {
+    const m = new Uint8Array(w * h);
+    for (let i = 0; i < m.length; i++) m[i] = distinto(datos, i * 4, color) <= TOLERANCIA ? 1 : 0;
+    const { etiqueta, area, caja } = componentes(m, w, h);
+    return esquinas.every((p) => {
+      const e = etiqueta[p / 4]!, [x0, y0, x1, y1] = caja[e]!;
+      return area[e]! >= 0.95 * (x1 - x0 + 1) * (y1 - y0 + 1);
+    });
+  };
   /** `pide`: cuántas esquinas tiene que ocupar, por lo menos, el color de ese grupo de píxeles. */
   const probar = (grupo: number[], pide: number): FondoLiso | null => {
     if (!grupo.length) return null;
@@ -36,10 +46,14 @@ export function fondoLiso({ ancho: w, alto: h, datos }: Dibujo): FondoLiso | nul
     const parte = orilla.filter(igual).length / orilla.length, cuantas = esquinas.filter(igual).length;
     if (cuantas < pide) return null;
     // Un escudo recortado al ras puede tapar casi todo el contorno, pero nunca las cuatro esquinas del papel.
-    if ((cuantas && parte >= 0.92) || (cuantas === 4 && (parte >= 0.75 || esClaro(color)))) return { color, seguro: true };
+    if (cuantas && parte >= 0.92) return { color, seguro: true };
+    if (cuantas === 4 && (parte >= 0.75 || esClaro(color))) return { color, seguro: !enCuadros(color) };
     return cuantas === 4 || (parte >= 0.3 && esClaro(color)) ? { color, seguro: false } : null;
   };
-  // Primero el color que más se repite, contando juntos los que casi no se distinguen. Si no llega a ninguna esquina
+  // El de en medio de todo el contorno: en la foto de una hoja la luz nunca es pareja, y así caben el lado claro y el oscuro.
+  const hoja = probar(orilla, 1);
+  if (hoja?.seguro) return hoja;
+  // Si no, el que más se repite, contando juntos los que casi no se distinguen. Si no llega a ninguna esquina
   // es del dibujo (una insignia que llena su cuadro): se prueba el de las esquinas, y al final el blanco.
   const cubo = (p: number) => ((datos[p]! >> 4) << 8) | ((datos[p + 1]! >> 4) << 4) | (datos[p + 2]! >> 4), cuantos = new Map<number, number>();
   for (const p of orilla) cuantos.set(cubo(p), (cuantos.get(cubo(p)) ?? 0) + 1);

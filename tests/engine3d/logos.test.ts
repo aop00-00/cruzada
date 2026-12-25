@@ -109,6 +109,17 @@ describe('logos sobre la piel del guante real', () => {
     logos.aplicar(estilos(), null);
   });
 
+  it('los puntos con que se revisa si algo lo tapa van por todo el logo, con su tamaño y su giro', () => {
+    logos.aplicar(estilos({ espada: { escala: 0.5, giro: 90 } }), null);
+    const { centro } = logos.pose('espada')!, [w, h] = modelo.logos.espada!.medida;
+    const lejos = logos.repartido('espada').map((p) => p.map((v, i) => Math.abs(v - centro[i]!)));
+    const maximo = (i: number) => Math.max(...lejos.map((d) => d[i]!));
+    expect(lejos).toHaveLength(9);
+    expect(maximo(0)).toBeCloseTo(0.4 * h * 0.5, 1); // acostada
+    expect(maximo(1)).toBeCloseTo(0.4 * w * 0.5, 1);
+    logos.aplicar(estilos(), null);
+  });
+
   it('avisa si un logo quedó escondido debajo del óvalo de hule', () => {
     const { centro, eje } = modelo.logos.ovalo!;
     expect(logos.tapado('arco')).toBe(false);

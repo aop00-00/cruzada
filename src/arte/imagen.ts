@@ -2,7 +2,7 @@ import type { Dibujo } from '../engine3d/tipos';
 import { cajaVisible, type Caja } from './dibujo';
 import { cajaSinFondo } from './fondo';
 import { decidirFondo, ErrorDeImagen, opaca, type Fondo } from './preparar';
-import { tipoDeImagen } from './tipos';
+import { textoDeSvg, tipoDeImagen } from './tipos';
 
 /** Lado mayor con el que se lee una imagen. Más que esto no se nota en el guante. */
 const LADO = 1600;
@@ -82,19 +82,27 @@ export async function leerImagen(datos: ArrayBuffer, pedido?: Fondo): Promise<Le
 }
 
 async function leerSvg(datos: ArrayBuffer, pedido?: Fondo): Promise<Lectura> {
-  const doc = new DOMParser().parseFromString(new TextDecoder().decode(datos), 'image/svg+xml'), raiz = doc.documentElement;
+  const doc = new DOMParser().parseFromString(textoDeSvg(new Uint8Array(datos)), 'image/svg+xml'), raiz = doc.documentElement;
   if (raiz.localName !== 'svg' || doc.querySelector('parsererror')) throw new ErrorDeImagen('El archivo SVG está dañado.');
   const hoja = hojaDeSvg(raiz.getAttribute('viewBox'), raiz.getAttribute('width'), raiz.getAttribute('height'));
   if (!hoja) throw new ErrorDeImagen('El SVG no dice su tamaño. Expórtalo otra vez o súbelo como PNG.');
-  const fotos = [...doc.querySelectorAll('image')];
-  const aviso = loQueFalta(fotos, [...doc.querySelectorAll('text')], [...doc.querySelectorAll('style')]);
+  // Con pedazos en HTML el navegador no deja leer el dibujo. Casi siempre son los datos con los que Illustrator lo vuelve a editar, dentro de un <switch>.
+  const html = [...doc.querySelectorAll('foreignObject')], sueltos = html.filter((e) => !e.closest('switch'));
+  const imagenes = [...doc.querySelectorAll('image')], ligadas = imagenes.filter(ligada), hayFotos = imagenes.length > ligadas.length;
+  const aviso = loQueFalta(ligadas, [...doc.querySelectorAll('text'), ...sueltos], [...doc.querySelectorAll('style')]);
+  for (const e of [...html, ...ligadas]) e.remove();
   const leer = async ([x, y, w, h]: Caja) => {
     // Con medidas en píxeles: sin ellas, cada navegador lo dibuja de otro tamaño o no lo dibuja.
     const k = LADO / Math.max(w, h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
-    for (const [n, v] of Object.entries({ viewBox: `${x} ${y} ${w} ${h}`, width: W, height: H, preserveAspectRatio: 'none' })) raiz.setAttribute(n, String(v));
-    return conImagen(new XMLSerializer().serializeToString(raiz), 'image/svg+xml', async (img) => {
+    // El original va adentro con su hoja completa: sus porcentajes se miden sobre ella, no sobre lo que se está leyendo.
+    const marco = doc.implementation.createDocument(raiz.namespaceURI, 'svg').documentElement, original = raiz.cloneNode(true) as Element;
+    const poner = (e: Element, a: Record<string, unknown>) => { for (const [n, v] of Object.entries(a)) e.setAttribute(n, String(v)); };
+    poner(marco, { viewBox: `${x} ${y} ${w} ${h}`, width: W, height: H, preserveAspectRatio: 'none' });
+    poner(original, { viewBox: hoja.join(' '), x: hoja[0], y: hoja[1], width: hoja[2], height: hoja[3], preserveAspectRatio: 'none' });
+    marco.append(original);
+    return conImagen(new XMLSerializer().serializeToString(marco), 'image/svg+xml', async (img) => {
       const dibujar = () => pintar(W, H, 1, (c) => c.drawImage(img, 0, 0, W, H));
-      if (fotos.length) {
+      if (hayFotos) {
         // Safari abre las fotos de un SVG hasta que se dibuja por primera vez, y esa vez salen vacías.
         dibujar();
         await new Promise((r) => setTimeout(r, 150));
@@ -107,10 +115,12 @@ async function leerSvg(datos: ArrayBuffer, pedido?: Fondo): Promise<Lectura> {
   return { ...l, aviso };
 }
 
+/** ¿La imagen está fuera del archivo? */
+const ligada = (e: Element) => !/^\s*(data:|#|$)/i.test(e.getAttribute('href') ?? e.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '');
+
 /** Un SVG no puede traer nada de afuera: lo que no venga dentro del archivo se ve distinto o no se ve. */
-function loQueFalta(fotos: Element[], textos: Element[], estilos: Element[]): string | null {
-  const ligada = (e: Element) => !/^\s*(data:|#|$)/i.test(e.getAttribute('href') ?? e.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '');
-  if (fotos.some(ligada)) return 'Este SVG usa una imagen que no viene dentro del archivo y no se puede ver. Súbelo como PNG.';
+function loQueFalta(ligadas: Element[], textos: Element[], estilos: Element[]): string | null {
+  if (ligadas.length) return 'Este SVG usa una imagen que no viene dentro del archivo y no se puede ver. Súbelo como PNG.';
   const conLetra = estilos.some((e) => /@font-face[^}]*data:/i.test(e.textContent ?? ''));
   if (!conLetra && textos.some((e) => e.textContent?.trim())) return 'Este SVG trae texto sin convertir a curvas y puede salir con otra letra. Conviértelo a curvas o súbelo como PNG.';
   return null;

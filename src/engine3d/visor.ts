@@ -438,29 +438,26 @@ export class Visor3D {
     const AIRE = 0.2, aire = AIRE * px;
     /** Cortado, encimado o sobre otra zona, por punto; y lo que se suma por estorbar aunque sea en uno: ahí no se puede imprimir ni bordar. */
     const CORTADO = 8, OTRA_ZONA = 0.6, ESTORBA = 12;
-    /** Qué tan malo es que el logo llegue a ese punto. `lado`: hacia dónde queda la orilla del logo; 0 si es de adentro. */
-    const costo = (x: number, y: number, lado: number, centro: Golpe, zona: string | null) => {
+    /** Qué tan malo es que el logo llegue a ese punto. `orilla`: es de los de afuera, que ya llevan el aire. `lado`: hacia dónde queda de su centro. */
+    const costo = (x: number, y: number, orilla: boolean, lado: number, centro: Golpe, zona: string | null) => {
       if (!this.enPantalla(x, y)) return CORTADO;
       const g = this.golpeEn(grupo, x, y);
       // Las agujetas y el vivo tapan además un poco de la piel que está junto a la abertura.
-      if (!g ? this.dentro(grupo, x, y) : lado && abierto(x + lado * 0.25 * px, y)) return CORTADO;
+      if (!g ? this.dentro(grupo, x, y) : orilla && lado && abierto(x + lado * 0.25 * px, y)) return CORTADO;
       if (!g) return 4; // da la vuelta: no se vería completo
       const vecino = Math.min(9, ...otros.map((o) => logos.distanciaACaja(o, g.punto, g.normal)));
-      if (vecino < 0.1) return vecino < -AIRE ? CORTADO : 4; // encimado, o sólo apretado
+      if (vecino < 0.1) return vecino < (orilla ? -AIRE : 0) ? CORTADO : 4; // encimado, o sólo apretado
       if (!mismaCara(g.punto, centro.punto, centro.normal)) return 4; // cruza el pliegue del pulgar
-      return g.frente < 0.45 ? 1.5 : logos.zonaDe(g.tri) === zona ? 0 : OTRA_ZONA;
+      return logos.zonaDe(g.tri) !== zona ? OTRA_ZONA : g.frente < 0.45 ? 1.5 : 0;
     };
-    const hilos = this.costuras.map((p) => ({ p, ...this.aPantalla(grupo, p) }));
-    /** Hasta qué tamaño se puede poner ahí sin tapar el hilo de una costura ni un orificio. */
-    const sinTapar = (x: number, y: number, { punto, normal }: Golpe) => {
-      let k = Infinity;
-      for (const { p, x: hx, y: hy } of hilos) {
-        const dx = hx - x, dy = hy - y;
-        const llega = Math.max((Math.abs(dx * cos + dy * sen) - aire) / w, (Math.abs(dy * cos - dx * sen) - aire) / h);
-        if (llega < k && mismaCara(p, punto, normal)) k = llega;
-      }
-      return k;
-    };
+    const verlos = (ps: Vec3[]) => ps.map((p) => ({ p, ...this.aPantalla(grupo, p) }));
+    // Un logo chico cabe entero entre dos de los puntos con que se revisa el nuevo: se ve también al revés, cuánto de él quedaría debajo.
+    const hilos = verlos(this.costuras), ajenos = verlos(otros.flatMap((o) => logos.repartido(o)));
+    /** Con qué tamaño empezaría a tapar cada uno de esos puntos si se pusiera ahí. */
+    const alcances = (puntos: typeof hilos, x: number, y: number, { punto, normal }: Golpe) => puntos.flatMap(({ p, x: hx, y: hy }) => {
+      const dx = hx - x, dy = hy - y;
+      return mismaCara(p, punto, normal) ? Math.max((Math.abs(dx * cos + dy * sen) - aire) / w, (Math.abs(dy * cos - dx * sen) - aire) / h) : [];
+    });
     // Más chico es mejor que cortado o encimado. A uno que ya tenía tamaño no se le baja de la mitad.
     const tallas = (cada?: number, tope?: number) => {
       const t: { k: number; puntos: [number, number][] }[] = [];
@@ -474,15 +471,15 @@ export class Visor3D {
         if (!g || g.frente < 0.6) continue;
         const lejos = Math.hypot(x - c.x, y - c.y) / px;
         const zona = logos.zonaDe(g.tri), base = 6 * (1 - g.frente) + lejos * 0.35; // de frente pesa más que centrado: en la orilla casi no se ve
-        const libre = sinTapar(x, y, g);
+        const libre = Math.min(...alcances(hilos, x, y, g)), debajo = alcances(ajenos, x, y, g); // sin tapar el hilo de una costura ni un orificio
         for (const { k, puntos } of opciones) {
           if (g.punto[1] < logos.piso(def, { ...pose, eje: g.normal, escala: pose.escala * k })) continue; // se subiría solo, quizá encima de otro
           let estorba = k > libre;
-          let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0); // achicarlo un poco casi no se nota; mucho, sí
+          let total = base + 5 * (1 - k) + 16 * (1 - k) ** 2 + (estorba ? ESTORBA : 0) + CORTADO * debajo.filter((d) => d < k).length; // achicarlo un poco casi no se nota; mucho, sí
           for (const [ox, oy] of puntos) {
             if (mejor && total >= mejor.costo) break;
             const X = ox * (w * k + aire), Y = oy * (h * k + aire), dx = X * cos - Y * sen, dy = X * sen + Y * cos;
-            const este = costo(x + dx, y + dy, Math.max(Math.abs(ox), Math.abs(oy)) === 1 ? Math.sign(dx) : 0, g, zona);
+            const este = costo(x + dx, y + dy, Math.max(Math.abs(ox), Math.abs(oy)) === 1, Math.sign(dx), g, zona);
             total += (9 / puntos.length) * este;
             if (!estorba && (este === CORTADO || este === OTRA_ZONA)) {
               estorba = true;

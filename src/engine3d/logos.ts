@@ -476,6 +476,15 @@ export class Logos {
     return Math.max(Math.abs(x) - (l.def.medida[0] * l.pose.escala) / 2, Math.abs(y) - (l.def.medida[1] * l.pose.escala) / 2);
   }
 
+  /** Nueve puntos repartidos por el logo, en espacio del guante. */
+  repartido(id: string): Vec3[] {
+    const { marco: { c, t, b }, def: { medida: [w, h] }, pose: { escala } } = this.vivos.get(id)!;
+    return [-0.4, 0, 0.4].flatMap((x) => [-0.4, 0, 0.4].map((y): Vec3 => {
+      const u = x * w * escala, v = y * h * escala;
+      return [c[0] + t[0] * u + b[0] * v, c[1] + t[1] * u + b[1] * v, c[2] + t[2] * u + b[2] * v];
+    }));
+  }
+
   /** ¿Quedó escondido debajo de una pieza de hule? Ésas siempre van encima de lo demás. */
   tapado(id: string): boolean {
     const l = this.vivos.get(id);

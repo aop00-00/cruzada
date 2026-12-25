@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cercania, componentes, adentro, ajustar, desenfocar } from '../../src/arte/mapas';
+import { paleta } from '../../src/arte/colores';
 import { ErrorDeImagen, preparar } from '../../src/arte/preparar';
 import { elegirTinta, pintarTono } from '../../src/arte/tono';
 import { acercar, hojaDeSvg } from '../../src/arte/imagen';
@@ -113,6 +114,24 @@ describe('preparar una imagen', () => {
     expect([pixel(otra, 5, 5)[3], enMedio(otra)]).toEqual([0, BLANCO]);
   });
 
+  it('en la foto de una hoja, el papel se quita aunque la luz no sea pareja', () => {
+    const hoja = (claro: number, oscuro: number) => pinta(200, 160, (x, y) => {
+      const v = Math.round(claro - ((claro - oscuro) * x) / 199);
+      return Math.hypot(x - 100, y - 80) < 60 ? ROJO : [v, v, v, 255];
+    });
+    const p = preparar(hoja(250, 208), REGLAS);
+    expect(p.fondo).toBe('orilla');
+    expect([pixel(p.color, 2, 2)[3], pixel(p.color, p.color.ancho - 3, 2)[3]]).toEqual([0, 0]);
+  });
+
+  it('una bandera conserva sus cuadros blancos, pero se pueden quitar', () => {
+    const bandera = pinta(210, 140, (x, y) => (Math.abs(x - 105) < 14 || Math.abs(y - 70) < 14 ? ROJO : BLANCO));
+    const p = preparar(bandera, REGLAS);
+    expect(p.fondo).toBe('dejar');
+    expect(pixel(p.color, 5, 5)).toEqual(BLANCO);
+    expect(pixel(preparar(bandera, REGLAS, 'orilla').color, 5, 5)[3]).toBe(0);
+  });
+
   it('un fondo de color vivo no se quita solo', () => {
     expect(preparar(dona([255, 236, 0, 255]), REGLAS).fondo).toBe('dejar');
   });
@@ -175,6 +194,22 @@ describe('preparar una imagen', () => {
   });
 });
 
+describe('colores de una imagen', () => {
+  it('un detalle chico conserva su color, aunque casi todo sea orilla suavizada', () => {
+    const colores = paleta(pinta(60, 60, (x, y) => {
+      const k = Math.max(0, Math.min(1, (8 - Math.hypot(x - 30, y - 30)) / 4)); // rojo que se funde en negro
+      return [10 + 200 * k, 10 + 20 * k, 10 + 20 * k, 255];
+    }));
+    expect(Math.max(...colores.map((c) => c[0]))).toBeGreaterThan(200);
+  });
+
+  it('de un degradado toma el centro de cada parte, no una punta', () => {
+    const colores = paleta(pinta(256, 40, (x) => [x, x, x, 255]));
+    const grises = colores.map((c) => c[0]).sort((a, b) => a - b), pasos = grises.slice(1).map((v, i) => v - grises[i]!);
+    expect(Math.max(...pasos) / Math.min(...pasos)).toBeLessThan(2.2);
+  });
+});
+
 describe('pintar con un solo color', () => {
   const NEGRO: RGBA = [15, 15, 15, 255], AZUL: RGBA = [20, 40, 150, 255], ORO: RGBA = [220, 170, 40, 255];
   /** Opacidad, con una sola tinta, en cada punto que se pregunta. */
@@ -218,6 +253,9 @@ describe('archivos y texto', () => {
     expect(tipoDeImagen(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe('image/jpeg');
     expect(tipoDeImagen(bytes('RIFF1234WEBPVP8 '))).toBe('image/webp');
     expect(tipoDeImagen(bytes('\uFEFF<?xml version="1.0"?>\n<!-- hecho a mano -->\n<svg xmlns="http://www.w3.org/2000/svg">'))).toBe('image/svg+xml');
+    expect(tipoDeImagen(bytes('<svg:svg xmlns:svg="http://www.w3.org/2000/svg">'))).toBe('image/svg+xml');
+    const corel = [...'\uFEFF<?xml version="1.0" encoding="UTF-16"?><svg>'].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8]);
+    expect(tipoDeImagen(new Uint8Array(corel))).toBe('image/svg+xml');
     for (const no of ['', 'hola', '<html><body>svg</body></html>', '%PDF-1.7', 'GIF89a']) expect(tipoDeImagen(bytes(no))).toBeNull();
   });
 

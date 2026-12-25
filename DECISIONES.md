@@ -222,12 +222,16 @@ El pellizco para zoom queda para H3.
 - **PNG, JPG, WebP o SVG de hasta 8 MB** y 64 millones de puntos: con más, un celular se
   queda sin memoria. Se revisa el contenido, no el nombre. Un SVG se abre como imagen: no
   puede ejecutar código ni pedir nada a internet. Si trae texto sin convertir a curvas o una
-  imagen ligada, la app lo avisa, porque se vería distinto que en la computadora.
+  imagen ligada, la app lo avisa, porque se vería distinto que en la computadora. Los datos
+  propios de Illustrator (`foreignObject`) se quitan al leerlo: con ellos el navegador no deja
+  usar la imagen.
 - **La imagen se lee a 1600 puntos.** Si el dibujo ocupa poco de una hoja grande, se lee otra
   vez sólo esa parte, para que no llegue borroso.
-- **Un fondo blanco se quita solo** si rodea casi todo el dibujo u ocupa las cuatro esquinas.
-  Uno de otro color, o el de una foto, lo decide quien diseña con un botón. «Quitar huecos»
-  quita también el que quedó encerrado, como el centro de una «O». No usa IA: compara colores.
+- **Un fondo blanco se quita solo** si rodea casi todo el dibujo u ocupa las cuatro esquinas,
+  aunque sea la foto de una hoja con luz dispareja. No si las esquinas son cuadros completos:
+  puede ser una bandera o una etiqueta. Ése, uno de otro color o el de una foto lo decide quien
+  diseña con un botón. «Quitar huecos» quita también el que quedó encerrado, como el centro de
+  una «O». No usa IA: compara colores.
 - **Una imagen llega con sus colores** y se puede hacer de uno solo. Entonces cada color del
   dibujo lleva tinta o deja ver la piel, según lo que mejor se lea: un escudo no queda como
   una mancha. Así calado se imprime, se borda y se moldea. El grabado no lleva color y marca
@@ -242,8 +246,8 @@ El pellizco para zoom queda para H3.
   se junta con otro, para que no queden hilos atravesados. El proveedor hace su propio
   ponchado a partir del archivo original.
 - **Un logo nuevo llega al mejor espacio libre de lo que se está viendo,** también con
-  acercamiento. Prefiere llegar más chico que cortado, encimado o sobre una costura; el hilo y
-  los orificios los lee del modelo. Si no pierde tamaño, queda alineado con los logos de la
+  acercamiento. Prefiere llegar más chico que cortado, encimado o sobre una costura, y no tapa a
+  ninguno de los que ya están, por chicos que sean; el hilo y los orificios los lee del modelo. Si no pierde tamaño, queda alineado con los logos de la
   marca. En el par usa el guante que más se ve y, si ahí no hay lugar, el otro.
 - **«Al 100 %, sin giro» no lo mueve:** un logo propio no tiene un lugar original.
 - **Los dibujos se preparan de uno en uno,** fuera de la pantalla (Web Worker). Los que se están

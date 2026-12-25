@@ -28,7 +28,8 @@ logos ni las costuras. Sin mensualidades y sin IA dentro de la app.
 | 8 | Visor en la app: girar, acercar, tocar zona | Hecho | 13 de 13 zonas responden al toque |
 | 9 | **Validar la forma de perfil con fotos reales** | Falta Iván | Mismo criterio que la etapa 2 |
 | 10 | **Medir en celulares reales** | Pendiente | ≥ 30 cuadros por segundo |
-| 11 | Lista de zonas, comparar, panel de 3 alturas (H3) | Pendiente | |
+| 11 | Lista de zonas y panel de varias alturas (H3) | Hecho | |
+| 11b | Comparar dos diseños (H3) | Pendiente | |
 | 12 | Mover los logos de Cruzada, con tamaño, giro y 6 aplicaciones | Hecho | Arrastrar con el dedo a cualquier parte de la piel |
 | 13 | Logos y texto del cliente sobre el 3D (H4) | Hecho | Imagen o texto con las 6 aplicaciones, sin salirse de la piel |
 | 14 | Ficha A4 con renders del 3D y envío por WhatsApp (H5) | Pendiente | |

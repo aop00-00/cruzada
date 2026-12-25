@@ -18,6 +18,9 @@ donde hubo que elegir entre opciones. La más reciente va al final.
 | vitest | 5.1.2 | |
 | @napi-rs/canvas | 1.2.1 | Canvas en Node para pruebas y scripts (binario precompilado, sin compilar nada). |
 | tsx | 4.23.15 | Ejecuta los scripts en TypeScript. |
+| motion | 15.0.3 | Resortes del cajón y de la guía. Sólo se carga lo que se usa (`LazyMotion`). |
+| lucide-react | 1.96.0 | Íconos. Entran sólo los que se usan. |
+| @fontsource-variable/saira | 5.3.1 | La letra de la app, incluida en ella: 33 KB para todos los gruesos. |
 
 Sin librería de gestos: tocar y deslizar se manejan con Pointer Events.
 El pellizco para zoom queda para H3.
@@ -183,7 +186,7 @@ El pellizco para zoom queda para H3.
   guantes en blanco.
 - **Cada escritura se cierra al momento** (`transaction.commit()`). Si no, el navegador tira
   la que siga abierta al recargar o cerrar la página, y se perdía el último cambio.
-- **Qué se guarda:** el diseño en JSON, una miniatura JPG y los archivos originales de los
+- **Qué se guarda:** el diseño en JSON, una miniatura y los archivos originales de los
   logos. La imagen del guante, el relieve y los hilos se vuelven a calcular.
 - **Los archivos se guardan una sola vez** aunque se usen en varios diseños (su id es el
   SHA-256 del contenido). Se borran un día después de que ningún diseño los usa: en otra
@@ -263,3 +266,55 @@ El pellizco para zoom queda para H3.
 - **Hasta ocho por diseño** (`maximo` en `molde.json`), por la memoria de los celulares.
 - **Falta probar en un iPhone** los SVG que traen una foto adentro. Safari la abre hasta que se
   dibuja por primera vez; por eso se dibujan dos veces.
+
+## Rediseño «El guante manda» (diciembre)
+
+Opción B de las tres que se presentaron. El guante llena la pantalla y los controles se
+apartan.
+
+- **Un solo guante para toda la app,** siempre montado. Cambiar de pantalla no lo vuelve a
+  cargar, y desde la lista sigue sacando las fotos de cada diseño.
+- **El escenario toma el color del guante,** muy oscurecido, y un guante oscuro lleva más luz
+  detrás para que no se pierda su orilla. El color sale de la zona que más se ve, medida en el
+  modelo: no hay una tabla de zonas en el código.
+- **Tocar pinta lo que se ve.** En un logo de la marca se elige la piel de abajo, salvo en los
+  dibujos que tienen su propio color, como el interior de la cruz. Para mover un logo se abre
+  «Logos» o se deja el dedo sobre él.
+- **El cajón se jala con el dedo** y tiene hasta cuatro alturas: el guante solo, una fila, todo lo
+  de esa parte y la lista completa. Mientras se mueve sólo se estira la imagen; el guante se vuelve
+  a dibujar una vez, al soltarlo.
+- **En pantallas anchas o con el celular acostado** los mismos controles van en una columna.
+- **Componentes de 21st.dev** adaptados: el selector de color, el cajón magnético, la barra de
+  herramientas y el foco del recorrido. Están copiados en `src/ui/components/21st/` con su origen
+  anotado: la app no depende de ese servicio ni se conecta a él.
+
+### Guía de flechas
+
+- **Señala sobre la pantalla real y avanza cuando la persona hace la cosa.** No hay láminas ni
+  «Siguiente», y no bloquea nada: si alguien se va por otro lado, la guía lo sigue. La primera vez
+  explica; después sólo recuerda qué falta.
+- **Se fija en lo que se hace, no en lo que pidió.** Elegir el color que ya tenía también cuenta.
+- **La × quita esa señal; dos seguidas apagan la guía** y le enseñan a la persona dónde se prende
+  («Guíame»).
+- **Qué señalar se decide en una función sin pantalla** (`src/ui/guia/senal.ts`), con sus pruebas.
+- **Dónde está cada parte se lee del guante:** se dibuja en chico con cada zona de un color liso y se
+  busca el punto más despejado. No hay coordenadas escritas, así que sirve para otro molde.
+
+### Los cuatro pasos: Colores, Logos, Revisar, Mandar
+
+- **Un paso está listo cuando se decidió, no cuando se visitó.** Una parte cuenta si se le eligió
+  color o acabado, o si se dijo «Así van bien». Entrar a revisar no da nada por hecho.
+- **Lo revisado vale para el guante que se vio.** Si después cambia algo, hay que verlo otra vez;
+  si se deshace el cambio, vuelve a valer.
+- **En qué va cada diseño se guarda aparte** (`localStorage`): es de ese equipo, no viaja en los
+  respaldos ni le cambia la fecha al diseño.
+- **«Mandar al proveedor» todavía no manda nada, y lo dice.** Enseña cómo va a ser la ficha, que
+  llega en la siguiente entrega.
+
+### Portada y velocidad
+
+- **La portada sale sólo cuando no hay nada guardado.** Su guante es el de fábrica fotografiado con el
+  mismo motor, no una imagen aparte ni hecha con IA.
+- **El guante 3D se empieza a cargar después de la portada,** para no hacerla esperar.
+- **Sin WebGL** la app usa el guante plano: se pintan y se revisan sus dos lados, y no se ofrecen
+  logos. La guía se adapta.

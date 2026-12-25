@@ -15,6 +15,8 @@ npm run preview      # sirve dist/ (con service worker)
 ```
 
 Agrega `?debug` a la URL para tener el visor en `window.visor` desde la consola.
+La foto de la portada (`public/portada.webp`) sale de ahí: `await visor.capturar('dorso', 2400, 3000)`,
+recortada a 1100 px de alto.
 
 ### Scripts
 
@@ -30,8 +32,9 @@ src/engine/    motor 2D por capas (respaldo sin WebGL 2)
 src/arte/      convierte una imagen o un texto en logo: fondo, relieve y bordado (en un Web Worker)
 src/model/     tipos, esquemas zod, diseños y migraciones
 src/storage/   IndexedDB, guardado automático y respaldos .cruzada.json
-src/store/     Zustand (diseño con historial, biblioteca de diseños, dibujos listos; estado de la interfaz)
-src/ui/        pantallas y componentes
+src/store/     Zustand (diseño con historial, biblioteca, dibujos listos, avance de cada diseño; estado de la interfaz)
+src/ui/        pantallas y componentes; components/21st/ son de 21st.dev, adaptados
+src/ui/guia/   la guía de flechas: qué señalar (senal.ts), dónde (Guia.tsx) y cómo se ve (Reflector.tsx)
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
 public/catalogo/ colores y materiales del proveedor; letras para los textos

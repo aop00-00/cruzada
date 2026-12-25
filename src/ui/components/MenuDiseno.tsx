@@ -22,7 +22,7 @@ const NOMBRE_MAXIMO = 60;
 export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor = false, onCerrar }: Props) {
   const { biblioteca } = useServicios();
   const { avisar } = useUI.getState();
-  const [paso, setPaso] = useState(inicio);
+  const [paso, setPaso] = useState(inicio), [lleno, setLleno] = useState(false);
   const hacer = (accion: () => Promise<unknown>) => () => {
     onCerrar();
     accion().catch((e: unknown) => avisar(porQueNoGuarda(e), 'mal'));
@@ -40,9 +40,10 @@ export function MenuDiseno({ diseno: { id, nombre }, inicio = 'menu', enEditor =
         >
           <input
             name="nombre" defaultValue={nombre} maxLength={NOMBRE_MAXIMO} required autoFocus autoComplete="off" enterKeyHint="done" aria-label="Nombre del diseño"
-            onFocus={(e) => e.currentTarget.select()}
+            onFocus={(e) => e.currentTarget.select()} onInput={(e) => setLleno(e.currentTarget.value.length >= NOMBRE_MAXIMO)}
             className="h-14 w-full rounded-[18px] bg-panel-2 px-4 text-[19px] font-medium"
           />
+          <p role="status" className="px-1 pt-1.5 text-sm text-texto-2 empty:hidden">{lleno && `Hasta aquí: caben ${NOMBRE_MAXIMO} letras.`}</p>
           <button className={`mt-3 ${PRINCIPAL}`}>Guardar nombre</button>
         </form>
       </Hoja>

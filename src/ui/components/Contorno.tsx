@@ -14,10 +14,10 @@ export function Contorno({ elegida }: { elegida: string | null }) {
   const [trazo, setTrazo] = useState<{ clave: string; d: string } | null>(null);
   useEffect(() => {
     if (!clave || !zona || !visor) return;
-    // Un respiro: primero responde el toque, luego se dibuja la orilla.
-    const t = setTimeout(() => setTrazo({ clave, d: visor.mapa.contorno(zona) }), 30);
+    // Un respiro: primero responde el toque, luego se dibuja la orilla. Si mientras tanto el guante empezó a girar, ésa ya no sería.
+    const t = setTimeout(() => { if (visor.postura().clave === quieto) setTrazo({ clave, d: visor.mapa.contorno(zona) }); }, 30);
     return () => clearTimeout(t);
-  }, [clave, zona, visor]);
+  }, [clave, zona, quieto, visor]);
   const listo = !!clave && trazo?.clave === clave && !!trazo.d;
   return (
     <svg className="contorno pointer-events-none absolute inset-0 h-full w-full" data-listo={listo || undefined} data-sigue={(senalada && listo) || undefined} aria-hidden>

@@ -1,27 +1,32 @@
 import { z } from 'zod';
 import { PESO_MAXIMO, tipoDeImagen } from '../arte/tipos';
 import { migrarDiseno, type Diseno } from '../model/diseno';
+import type { Avance } from '../model/ruta';
 import type { Archivo } from './almacen';
 
 export const EXTENSION = '.cruzada.json';
 
+const AvanceSchema = z.object({ zonas: z.array(z.string()), vistas: z.array(z.string()), de: z.string(), asiVan: z.boolean(), sinLogo: z.boolean() });
 const RespaldoSchema = z.object({
   formato: z.literal('cruzada'),
   version: z.number().int(),
   exportado: z.string(),
   disenos: z.array(z.unknown()).min(1),
   archivos: z.record(z.string(), z.object({ tipo: z.string(), nombre: z.string(), datos: z.string() })).default({}),
+  /** En qué va cada diseño. Los respaldos anteriores no lo traen, y si viene mal no vale la pena rechazar el diseño por eso. */
+  avances: z.record(z.string(), AvanceSchema).catch({}).default({}),
 });
 const VERSION = 1;
 
 /** Diseños con los archivos originales de sus logos, en un solo JSON. */
-export async function crearRespaldo(disenos: Diseno[], leerArchivo: (id: string) => Promise<Archivo | null>, ahora = new Date()): Promise<string> {
+export async function crearRespaldo(disenos: Diseno[], leerArchivo: (id: string) => Promise<Archivo | null>, avanceDe: Record<string, Avance> = {}, ahora = new Date()): Promise<string> {
   const archivos: z.input<typeof RespaldoSchema>['archivos'] = {};
   for (const id of archivosDe(disenos)) {
     const a = await leerArchivo(id);
     if (a) archivos[id] = { tipo: a.tipo, nombre: a.nombre, datos: aBase64(a.datos) };
   }
-  return JSON.stringify({ formato: 'cruzada', version: VERSION, exportado: ahora.toISOString(), disenos, archivos } satisfies z.input<typeof RespaldoSchema>);
+  const avances = Object.fromEntries(disenos.flatMap(({ id }) => (avanceDe[id] ? [[id, avanceDe[id]]] : [])));
+  return JSON.stringify({ formato: 'cruzada', version: VERSION, exportado: ahora.toISOString(), disenos, archivos, avances } satisfies z.input<typeof RespaldoSchema>);
 }
 
 /** Archivos que usan estos diseños. */
@@ -32,7 +37,7 @@ export function archivosDe(disenos: Iterable<Diseno>): Set<string> {
 }
 
 export type Respaldo =
-  | { ok: true; disenos: Diseno[]; archivos: Map<string, Omit<Archivo, 'creado'>>; errores: string[] }
+  | { ok: true; disenos: Diseno[]; archivos: Map<string, Omit<Archivo, 'creado'>>; avances: Record<string, Avance>; errores: string[] }
   | { ok: false; error: string };
 
 /** Lee un respaldo. Lo que venga mal se deja fuera y se dice por qué; lo demás se aprovecha. */
@@ -60,7 +65,7 @@ export function leerRespaldo(texto: string): Respaldo {
     if (tipo) archivos.set(id, { tipo, nombre: a.nombre, datos: bytes!.buffer });
     else errores.push(`La imagen «${a.nombre}» está dañada.`);
   }
-  return { ok: true, disenos, archivos, errores };
+  return { ok: true, disenos, archivos, avances: r.data.avances, errores };
 }
 
 /** «Rojo campeón» → «rojo-campeon.cruzada.json» */

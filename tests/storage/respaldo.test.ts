@@ -29,6 +29,13 @@ describe('respaldo', () => {
     expect(r.errores).toEqual([]);
   });
 
+  it('si el avance no viene o viene mal, el diseño entra igual', async () => {
+    for (const avances of [undefined, 'x', { [d1.id]: { zonas: 3 } }]) {
+      const r = await cambiado((x) => { x.avances = avances; });
+      expect(r.ok && [r.disenos.length, r.avances]).toEqual([2, {}]);
+    }
+  });
+
   it('un archivo que no es un respaldo lo dice sin romperse', () => {
     for (const t of ['', '{', 'hola', '[]', 'null', '{"formato":"otro"}', JSON.stringify(d1)]) {
       const r = leerRespaldo(t);

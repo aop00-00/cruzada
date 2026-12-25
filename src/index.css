@@ -188,10 +188,11 @@ dialog::backdrop {
 .barra > div { position: relative; }
 .barra[data-abierta]::before { opacity: 1; }
 .barra[data-abierta] > div { box-shadow: none; }
-.linea { transition: opacity 0.16s; }
+.linea [data-cede-aqui], .linea[data-linea="vistas"] { transition: opacity 0.16s, visibility 0.16s; }
 /* Celular acostado: el renglón de «Mis diseños» le quitaría la mitad a la lista. */
-@media (max-height: 500px) { .barra .linea { display: none; } }
-:root[data-cede="barra"] .linea[data-linea="barra"], :root[data-cede="linea"] .linea[data-linea="vistas"] { opacity: 0; }
+@media (max-height: 500px) { .mis-disenos .linea { display: none; } }
+/* Donde va a caer la frase de la guía. Lo que se aparta tampoco se puede tocar: nadie le daría a algo que no ve. */
+:root[data-cede="barra"] [data-linea="barra"] [data-cede-aqui], :root[data-cede="linea"] [data-linea="vistas"] { opacity: 0; visibility: hidden; }
 .sin-color { background: linear-gradient(135deg, transparent 46%, #fff 46% 54%, transparent 54%), var(--color-panel-2); }
 .avanza { transition: stroke-dasharray 0.4s ease-out; }
 .pasos { animation: abre-pasos 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: calc(100% - 60px) 0; }

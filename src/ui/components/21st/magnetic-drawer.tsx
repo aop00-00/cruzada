@@ -51,8 +51,9 @@ export function MagneticDrawer({ children, snapPoints, snap, onSnap, onMove, onR
     const cambio = alto.current !== drawerHeight;
     if (cambio) { y.set(drawerHeight - (alto.current - y.get())); alto.current = drawerHeight; }
     irA(visible, cambio);
+    // También con otra parada del mismo alto: no se mueve, pero hay que avisar que ahí se quedó.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, drawerHeight]);
+  }, [visible, snap, drawerHeight]);
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     const velocity = info.velocity.y, current = alto.current - y.get();
@@ -60,7 +61,7 @@ export function MagneticDrawer({ children, snapPoints, snap, onSnap, onMove, onR
     snapPoints.forEach((p, i) => { const diff = Math.abs(current - p); if (diff < minDiff) { minDiff = diff; best = i; } });
     if (velocity < -500) { const next = snapPoints.findIndex((p) => p > current); if (next >= 0) best = next; }
     else if (velocity > 500) { const prev = snapPoints.findLastIndex((p) => p < current); if (prev >= 0) best = prev; }
-    if (best === snap) irA(snapPoints[best]!);
+    if (Math.abs(snapPoints[best]! - visible) < 1) irA(visible); // regresa a donde estaba
     else onSnap(best);
   };
 

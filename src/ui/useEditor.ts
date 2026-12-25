@@ -8,10 +8,12 @@ import { calcularRuta, nombreCorto, type Ruta } from '../model/ruta';
 import type { Artes } from '../store/artes';
 import { avanceDe, marcarZona, useAvance } from '../store/avance';
 import { useDiseno, useHistorial } from '../store/diseno';
+import { andar } from '../store/historial';
 import { conLogoEnVivo, useUI } from '../store/ui';
+import { irAZona } from './guante';
 import { sentidoDeGiro, zonaDeLogo } from './logos';
 import { accionesPropios } from './propios';
-import { useServicios } from './servicios';
+import { useServicios, type Servicios } from './servicios';
 
 const SIN_ARTES: Artes['estado'] = createStore(() => ({ listos: new Map(), fallas: new Map() }));
 
@@ -97,22 +99,30 @@ export function irAVista({ modelo, molde }: Pick<ReturnType<typeof useServicios>
 
 /** Deshacer y rehacer: siempre a la vista. */
 export function useDeshacer() {
-  const { undo, redo } = useDiseno.temporal.getState();
+  const servicios = useServicios();
   return {
-    deshacer: () => conLogoALaVista(undo), rehacer: () => conLogoALaVista(redo),
+    deshacer: () => aLaVista(servicios, 'undo'), rehacer: () => aLaVista(servicios, 'redo'),
     puedeDeshacer: useHistorial((s) => s.pastStates.length > 0), puedeRehacer: useHistorial((s) => s.futureStates.length > 0),
   };
 }
 
-/** Si deshacer o rehacer cambió de lugar al logo elegido, gira el guante para que se vea a dónde se fue. */
-function conLogoALaVista(paso: () => void) {
-  const { logoSeleccionado: id, enfocarLogo } = useUI.getState();
-  const lugar = () => {
-    const d = useDiseno.getState().diseno;
-    return id && d ? logoDe(d, id) : null;
-  };
-  const antes = lugar();
-  paso();
-  const ahora = lugar();
-  if (antes && ahora && !mismaPose(antes, ahora)) enfocarLogo();
+/** Deshace o rehace, y enseña lo que cambió: si era una parte o un logo que no se estaba viendo, lo elige y gira el guante. */
+function aLaVista(servicios: Servicios, paso: 'undo' | 'redo') {
+  const cambio = andar(paso), ui = useUI.getState(), d = useDiseno.getState().diseno, { modelo } = servicios, aqui = ui.logoSeleccionado;
+  if (!cambio || !d) return;
+  const zonaDe = (id: string) => (modelo && id in modelo.logos ? zonaDeLogo(modelo, id) : null);
+  ui.quitarAviso(); // «Se quitó…» ya no es cierto
+  const logo = cambio.logos.findLast((id) => logoDe(d, id));
+  if (logo) {
+    if (aqui !== logo) ui.seleccionarLogo(logo, zonaDe(logo) ?? ui.zonaSeleccionada);
+    ui.enfocarLogo();
+  } else if (cambio.zonas[0]) {
+    if (aqui && zonaDe(aqui) === cambio.zonas[0]) ui.enfocarLogo(); // es el color del logo que se está cambiando
+    else irAZona(servicios, cambio.zonas[0]);
+  }
+}
+
+/** Cómo va el guardado de este diseño. `nuevo`: todavía no se le hace nada, y no está en la lista. */
+export function useGuardado(id: string) {
+  return useStore(useServicios().biblioteca.estado, (s) => (s.guardado !== 'guardado' ? s.guardado : s.disenos.some((d) => d.id === id) ? 'guardado' : 'nuevo'));
 }

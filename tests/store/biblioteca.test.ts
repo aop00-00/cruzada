@@ -4,7 +4,7 @@ import { crearDiseno, type Diseno } from '../../src/model/diseno';
 import { Almacen } from '../../src/storage/almacen';
 import { crearRespaldo } from '../../src/storage/respaldo';
 import { SIN_AVANCE } from '../../src/model/ruta';
-import { avanceDe, marcarZona, useAvance } from '../../src/store/avance';
+import { asiVan, avanceDe, marcarVista, marcarZona, useAvance } from '../../src/store/avance';
 import { crearBiblioteca, type Biblioteca } from '../../src/store/biblioteca';
 import { useDiseno } from '../../src/store/diseno';
 import { catalogo, molde } from '../helpers/datos';
@@ -43,6 +43,25 @@ describe('biblioteca de diseños', () => {
     await b.vaciar();
     expect(nombres()).toEqual(['Diseño 1']);
     expect((await almacen.leerDisenos()).disenos[0]!.zonas['dorso']!.colorId).toBe('rojo-ferrari');
+  });
+
+  it('decidir que algo se queda como venía también lo guarda, y eliminarlo no lo revive', async () => {
+    const { id } = abierto();
+    asiVan();
+    await b.vaciar();
+    expect((await almacen.leerDisenos()).disenos.map((d) => d.id)).toEqual([id]);
+    expect(await abrirApp()).toBe('editor');
+    expect([abierto().id, avanceDe(id).asiVan]).toEqual([id, true]);
+    await b.eliminar(id);
+    await b.vaciar();
+    expect([nombres(), (await almacen.leerDisenos()).disenos]).toEqual([[], []]);
+  });
+
+  it('un diseño de antes, sin una parte que el molde ya tiene, se completa al leerlo', async () => {
+    const { muneca: _, ...zonas } = abierto().zonas;
+    await almacen.guardarDiseno({ ...abierto(), id: 'viejo', zonas });
+    await abrirApp();
+    expect(b.estado.getState().disenos[0]!.zonas['muneca']).toBeDefined();
   });
 
   it('se guarda solo y al volver a abrir la app sigue donde se quedó', async () => {
@@ -274,6 +293,20 @@ describe('importar y exportar', () => {
     // Dos veces el mismo no lo duplica.
     const otra = await b.importar(texto);
     expect([otra.nuevos.length, otra.repetidos]).toEqual([0, 1]);
+  });
+
+  it('en qué iba el diseño viaja con él', async () => {
+    pintar('negro');
+    marcarZona('dorso');
+    marcarVista('palma');
+    await b.vaciar();
+    const avance = avanceDe(abierto().id), { texto } = (await b.exportar())!;
+    expect(avance.vistas).toEqual(['palma']);
+    prefijo = `b${n++}`;
+    useAvance.setState({ de: {} });
+    await abrirApp();
+    const { nuevos } = await b.importar(texto);
+    expect(avanceDe(nuevos[0]!.id)).toEqual(avance);
   });
 
   it('una versión distinta del mismo diseño entra como otro, sin encimarse', async () => {

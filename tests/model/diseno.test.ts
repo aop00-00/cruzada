@@ -231,7 +231,7 @@ describe('colores', () => {
   it('resuelve colores personalizados y del catálogo', () => {
     expect(hexDeColor(catalogo, 'rojo-ferrari')).toBe('#C8102E');
     expect(hexDeColor(catalogo, colorPersonalizado('#00ff00'))).toBe('#00FF00');
-    expect(nombreDeColor(catalogo, colorPersonalizado('#00ff00'))).toBe('Color personalizado #00FF00');
+    expect(nombreDeColor(catalogo, colorPersonalizado('#00ff00'))).toBe('Color #00FF00');
     expect(hexDeColor(catalogo, 'no-existe')).toBeNull();
   });
   it('resolverEstilos da hex y acabado a cada zona', () => {

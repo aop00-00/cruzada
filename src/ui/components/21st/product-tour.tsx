@@ -54,14 +54,14 @@ export function Tour({ luz, sombra, aro, children }: TourProps) {
   }
 }
 
-interface TarjetaProps { left: number; top: number; discreta: boolean; /** De qué se habla: un renglón chico arriba de la frase. */ de?: string; /** Sin ella no lleva botón de cerrar. */ onSkip?: () => void; children: ReactNode }
+interface TarjetaProps { left: number; top: number; /** Lo más que puede medir, en px. */ ancho?: number; discreta: boolean; /** De qué se habla: un renglón chico arriba de la frase. */ de?: string; /** Sin ella no lleva botón de cerrar. */ onSkip?: () => void; children: ReactNode }
 
 /** La tarjeta del recorrido: la frase y el botón de cerrarla. */
-export const Tarjeta = forwardRef<HTMLDivElement, TarjetaProps>(function Tarjeta({ left, top, discreta, de, onSkip, children }, ref) {
+export const Tarjeta = forwardRef<HTMLDivElement, TarjetaProps>(function Tarjeta({ left, top, ancho, discreta, de, onSkip, children }, ref) {
   const reduce = useReducedMotion();
   return (
     <m.div
-      ref={ref} role="status" data-discreta={discreta || undefined} data-fija={!onSkip || undefined} className="tarjeta"
+      ref={ref} role="status" data-discreta={discreta || undefined} data-fija={!onSkip || undefined} className="tarjeta" style={ancho ? { maxWidth: ancho } : undefined}
       initial={reduce ? false : { opacity: 0, scale: 0.96, x: left, y: top }} animate={{ opacity: 1, scale: 1, x: left, y: top }} transition={reduce ? { duration: 0 } : SPRING}
     >
       <span className="frase">{de && <span className="de">{de}</span>}<span className="dice">{children}</span></span>

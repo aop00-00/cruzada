@@ -49,9 +49,12 @@ export function Cajon({ e, modo, H, techo, barra, onMover, onQuieto }: Props) {
   const px = (id: Parada) => paradas.find((p) => p.id === id)?.px;
 
   const [quieto, setQuieto] = useState<number | null>(null), [nivel, setNivel] = useState<Nivel>('fila'), caja = useRef<HTMLDivElement>(null);
+  /** Lo que enseña detenida en una parada. No sale de su alto: en una pantalla bajita «medio» y «completo» miden lo mismo. */
+  const enParada: Nivel = paradas[snap]!.id === 'completo' && modo !== 'revisar' ? 'lista' : paradas[snap]!.id === 'medio' || paradas[snap]!.id === 'completo' ? 'todo' : 'fila';
+  /** Lo que enseña mientras se mueve, según por dónde va. */
   const nivelDe = (v: number): Nivel => {
     const asomado = px('asomado') ?? 0, medio = px('medio'), completo = px('completo'), m = medio ?? completo;
-    if (modo !== 'revisar' && completo && v > (medio ? (medio + completo) / 2 : asomado + 40)) return 'lista';
+    if (modo !== 'revisar' && completo && (medio && completo - medio < 40 ? enParada === 'lista' && v > (asomado + completo) / 2 : v > (medio ? (medio + completo) / 2 : asomado + 40))) return 'lista';
     return m && v > asomado + Math.min(70, (m - asomado) * 0.4) ? 'todo' : 'fila';
   };
   const mover = (v: number) => {
@@ -62,12 +65,12 @@ export function Cajon({ e, modo, H, techo, barra, onMover, onQuieto }: Props) {
   };
   const parar = (v: number) => {
     useCajon.setState({ moviendo: false });
-    setNivel(nivelDe(v));
+    setNivel(enParada);
     setQuieto(v);
     onQuieto(v);
   };
   // Cambió lo que se enseña sin que la hoja se moviera.
-  useEffect(() => { setNivel(nivelDe(paradas[snap]!.px)); if (caja.current) caja.current.scrollTop = 0; }, [modo, pestana]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setNivel(enParada); if (caja.current) caja.current.scrollTop = 0; }, [modo, pestana]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const alto = Math.max(0, (quieto ?? paradas.at(-1)!.px) - AGARRE - barra), desliza = nivel !== 'fila', revisa = modo === 'revisar';
   return (

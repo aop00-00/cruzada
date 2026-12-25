@@ -37,7 +37,7 @@ export function ColorSelectorList({ layout, children, guia }: { layout: 'row' | 
     if (r.right > c.right - 24) f.scrollLeft += r.left + r.width / 2 - (c.left + c.width / 2);
   }, [layout]);
   return (
-    <m.div ref={caja} layoutScroll data-guia={guia} className={layout === 'row' ? 'pan-x sin-scrollbar orilla-libre flex items-center gap-3 overflow-x-auto px-4 py-1.5' : 'grid grid-cols-7 place-items-center gap-y-1 px-2.5 pt-1'}>
+    <m.div ref={caja} layoutScroll data-guia={guia} data-paleta className={layout === 'row' ? 'pan-x sin-scrollbar orilla-libre flex items-center gap-3 overflow-x-auto px-4 py-1.5' : 'grid grid-cols-7 place-items-center gap-y-1 px-2.5 pt-1'}>
       {children}
     </m.div>
   );

@@ -42,6 +42,7 @@ export function Escribir({ actual, onListo, onCerrar }: { actual?: Texto; /** De
             onChange={(e) => setTexto((e.nativeEvent as InputEvent).isComposing ? e.target.value : limpiarTexto(e.target.value))}
             className="h-14 w-full rounded-[18px] bg-panel-2 px-4 text-[19px] font-medium outline-offset-0! placeholder:text-texto-2"
           />
+          <p role="status" className="px-1 pt-1.5 text-sm text-texto-2 empty:hidden">{texto.length >= LARGO_MAXIMO && `Hasta aquí: caben ${LARGO_MAXIMO} letras.`}</p>
         </div>
         <div ref={fila} role="radiogroup" aria-label="Tipo de letra" className="sin-scrollbar orilla-libre mt-3 flex gap-2 overflow-x-auto px-4 pr-12">
           {letras.map((l) => (

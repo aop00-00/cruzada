@@ -1,3 +1,4 @@
+import { Minimize2 } from 'lucide-react';
 import { domMax, LazyMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -12,11 +13,12 @@ import { Escenario, useTono } from '../components/Escenario';
 import { Escribir } from '../components/Escribir';
 import { GuanteVivo, textoQueSeEscribe } from '../components/GuanteVivo';
 import { HojaMandar } from '../components/HojaMandar';
+import { SinEstorbar } from '../components/NoSePudo';
 import { Panel } from '../components/Paneles';
 import { PRINCIPAL } from '../components/Piezas';
 import { useSacarFotos, useSeguirGuante } from '../guante';
 import { Guia } from '../guia/Guia';
-import { posturaPlana, useMarcarVistas } from '../postura';
+import { cambioLienzo, posturaPlana, useMarcarVistas, usePostura } from '../postura';
 import { useServicios } from '../servicios';
 import { useEditor, type EstadoEditor } from '../useEditor';
 import { Bienvenida } from './Bienvenida';
@@ -30,7 +32,7 @@ const ANCHA = matchMedia('(orientation: landscape) and (max-height: 500px), (min
 /** Toda la app: un solo guante, siempre montado, y los controles de la pantalla en la que se está. */
 export function Escena() {
   const e = useEditor(), { ruta, ui, modelo, diseno } = e, { pantalla } = ui, enEditor = pantalla === 'editor', conGuante = enEditor || pantalla === 'revisar';
-  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), [mandando, setMandando] = useState(false);
+  const modo = useModo(!!e.logo), abierto = useAbierto(), alLado = useCajon((s) => s.alLado), { parada, vistas, moviendo, pasos } = useCajon(), tono = useTono(), cerca = usePostura((s) => s.cerca), [mandando, setMandando] = useState(false);
   const raiz = useRef<HTMLDivElement>(null), barra = useRef<HTMLDivElement>(null), m = useMedidas(raiz, barra, `${conGuante} ${alLado}`), lienzo = useLienzo(m, alLado);
   useMarcarVistas();
   useSeguirGuante(e);
@@ -96,6 +98,11 @@ export function Escena() {
               </>
             )}
             {ui.preparando && <div className="sobre-guante pointer-events-none absolute left-0 z-30 flex justify-center" style={{ top: m.techo + 8 }}><p role="status" className="aparece whitespace-nowrap rounded-full bg-panel px-4 py-2.5 text-[15px] font-medium">Preparando logo…</p></div>}
+            {cerca && !moviendo && (
+              <div className="sobre-guante pointer-events-none absolute left-0 z-10 flex justify-end px-3" style={{ top: m.techo + 4 }}>
+                <button type="button" onClick={() => ui.setVista3d(ui.vista3d)} className="aparece pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-[15px] font-medium active:bg-panel-2"><Minimize2 size={18} strokeWidth={2} aria-hidden />Ver completo</button>
+              </div>
+            )}
             {mandando && <HojaMandar e={e} onCerrar={() => setMandando(false)} />}
           </>
         )}
@@ -104,11 +111,11 @@ export function Escena() {
 
         {/* Aquí y no en el panel: el panel cambia cuando termina de prepararse una imagen, y se perdería lo escrito. */}
         {ui.escribiendo && <Escribir actual={texto} onListo={(t) => e.propios.escribir(t, texto)} onCerrar={() => ui.setEscribiendo(null)} />}
-        <Avisos donde={`top-[66px] ${enColumna ? 'sobre-guante' : ''}`}>
+        <Avisos alPie={pantalla === 'disenos'} donde={pantalla === 'disenos' ? 'bottom-[136px]' : `top-[66px] ${enColumna ? 'sobre-guante' : ''}`}>
           {conGuante && <AvisoActualizacion />}
           <AvisoBreve />
         </Avisos>
-        <Guia e={e} />
+        <SinEstorbar><Guia e={e} /></SinEstorbar>
       </div>
     </LazyMotion>
   );
@@ -156,6 +163,7 @@ function useLienzo({ W, H, techo, barra }: Medidas, alLado: boolean) {
   const fijar = (visible: number) => {
     const alto = libre(visible), c = caja.current;
     if (!c) return;
+    if (visor && puesto.current !== alto) cambioLienzo();
     puesto.current = alto;
     c.style.height = `${alto}px`;
     c.style.transform = '';

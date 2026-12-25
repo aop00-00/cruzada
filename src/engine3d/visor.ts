@@ -24,6 +24,8 @@ const SEPARACION = 7.9;
 const EJE_X = 0.55;
 /** Grados que se le perdonan a una vista: más que esto ya enseña otro lado. */
 const CERCA = 12;
+/** Con más acercamiento que éste ya no se ve completo. */
+const ENTERO = 1.35;
 
 interface PiezaViva extends MaterialPieza {
   def: Pieza3D;
@@ -253,13 +255,14 @@ export class Visor3D {
    * Cómo quedó puesto el guante. `clave` cambia con cada postura y es null mientras se mueve o lleva un logo en el dedo.
    * `vista` es la del molde en la que está, o a la que va; null si se giró a otro lado o se ve de cerca.
    */
-  postura(): { clave: string | null; vista: string | null } {
+  postura(): { clave: string | null; vista: string | null; cerca: boolean } {
     const e = this.estado, va = this.meta && !this.interrumpida ? this.meta : e, { w, h } = this.tam;
     const aparte = (v: Vista3D) => Math.max(Math.abs(normalizarGiro(va.giro - v.giro)), Math.abs(va.inclinacion - v.inclinacion));
-    const cerca = va.zoom > 1.35 ? undefined : this.modelo.vistas.filter((v) => Math.abs(focoDe(v) - va.foco) < 0.1).sort((a, b) => aparte(a) - aparte(b))[0];
+    const vista = va.zoom > ENTERO ? undefined : this.modelo.vistas.filter((v) => Math.abs(focoDe(v) - va.foco) < 0.1).sort((a, b) => aparte(a) - aparte(b))[0];
     return {
       clave: this.meta || this.tomado || w <= 2 ? null : `${[e.giro, e.inclinacion, e.zoom, e.mx, e.my, e.foco].map((n) => n.toFixed(2)).join(' ')} ${w} ${h}`,
-      vista: cerca && aparte(cerca) <= CERCA ? cerca.id : null,
+      vista: vista && aparte(vista) <= CERCA ? vista.id : null,
+      cerca: va.zoom > ENTERO,
     };
   }
 

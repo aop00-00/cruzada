@@ -32,7 +32,7 @@ export function MisDisenos({ tono }: { tono(zonas: Diseno['zonas']): string }) {
   useEffect(() => { if (cargado) void biblioteca.retratos(); }, [biblioteca, disenos, cargado]);
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col">
+    <div className="mis-disenos absolute inset-0 z-10 flex flex-col">
       <header className="pt-seguro">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center pl-5 pr-2">
           <h1 ref={titulo} tabIndex={-1} className="flex-1 text-[28px] font-semibold leading-none outline-none!">Mis diseños</h1>
@@ -55,7 +55,7 @@ export function MisDisenos({ tono }: { tono(zonas: Diseno['zonas']): string }) {
         {EN_SAFARI && disenos.length > 0 && <p className={NOTA}>Agrega Cruzada a tu pantalla de inicio (Compartir → Agregar a inicio) y úsala desde ahí: Safari puede borrar los diseños si pasa una semana sin abrirla. Para llevarte los que ya tienes, expórtalos e impórtalos allá.</p>}
         {ilegibles > 0 && <p className={NOTA}>{ilegibles === 1 ? 'Hay un diseño' : `Hay ${ilegibles} diseños`} que esta versión de la app no puede abrir. No se {ilegibles === 1 ? 'borró' : 'borraron'}: actualiza la app.</p>}
       </main>
-      <BarraAbajo renglon={<p className="w-full px-3 text-[15px] text-texto-2">{disenos.length === 0 ? 'Se guardan solos en este equipo' : disenos.length === 1 ? '1 diseño guardado en este equipo' : `${disenos.length} diseños guardados en este equipo`}</p>}>
+      <BarraAbajo renglon={<p data-cede-aqui className="w-full px-3 text-[15px] text-texto-2">{disenos.length === 0 ? 'Se guardan solos en este equipo' : disenos.length === 1 ? '1 diseño guardado en este equipo' : `${disenos.length} diseños guardados en este equipo`}</p>}>
         <button type="button" data-guia="nuevo" onClick={() => void abrirDiseno(servicios, null)} className={PRINCIPAL}><Plus size={23} strokeWidth={2.4} aria-hidden />Nuevo diseño</button>
       </BarraAbajo>
 

@@ -129,12 +129,12 @@ export default function Guante3D(props: Props) {
     colocada.current = true;
   }, [pulsoVista, listo]);
   useEffect(() => {
-    if (!listo || pulsoEnfocar === enfocado.current) return;
+    // La petición puede llegar antes que el logo: al elegirlo en Revisar, todavía no se puede mover y aquí no hay ninguno elegido.
+    if (!listo || !logoSeleccionado || pulsoEnfocar === enfocado.current) return;
     enfocado.current = pulsoEnfocar;
-    const id = ultimo.current.logoSeleccionado;
-    const ida = id && visor.current?.enfocarLogo(id, duracionCamara());
+    const ida = visor.current?.enfocarLogo(logoSeleccionado, duracionCamara());
     if (ida) ultimo.current.onVista(ida);
-  }, [pulsoEnfocar, listo]);
+  }, [pulsoEnfocar, logoSeleccionado, listo]);
   useEffect(() => {
     const zona = ultimo.current.zonaSeleccionada;
     if (listo && pulso > 0 && zona) visor.current?.resaltar(zona);

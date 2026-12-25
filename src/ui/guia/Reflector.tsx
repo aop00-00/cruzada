@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCajon } from '../../store/cajon';
 import { useUI } from '../../store/ui';
 import { Tarjeta, Tour } from '../components/21st/product-tour';
+import { seVe } from '../seVe';
 import { cerrarSenal } from './estado';
 import type { SenalPuesta } from './Guia';
 
-const caja = (sel: string) => [...document.querySelectorAll(sel)].find((e) => e.checkVisibility({ visibilityProperty: true }))?.getBoundingClientRect() ?? null;
+const caja = (sel: string) => [...document.querySelectorAll(sel)].find((e) => seVe(e))?.getBoundingClientRect() ?? null;
+/** Lo que se aparta del renglón de la barra, esté apartado o no. */
+const hueco = () => [...document.querySelectorAll('[data-linea="barra"] [data-cede-aqui]')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0) ?? null;
 const entre = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 type P = { x: number; y: number };
 /**
@@ -13,6 +16,8 @@ type P = { x: number; y: number };
  * hay que verlo. Con estos valores el texto que queda en la sombra sigue leyéndose bien (4.5 a 1 o más).
  */
 const SOMBRA: Partial<Record<SenalPuesta['id'], number>> = { zona: 0.22, girar: 0.22, mover: 0.22, logo: 0.26, color: 0.26, acabado: 0.26, aplicacion: 0.26, empezar: 0.22 };
+/** Lugar en el renglón de la barra, en px: con menos de `ANGOSTO` la frase va sin decir de qué habla, y con menos de `MUY_ANGOSTO` queda sólo el aro. */
+const ANGOSTO = 200, MUY_ANGOSTO = 150;
 /** Éstas sólo llevan el aro: lo señalado ya dice qué hace, y no hay dónde poner la frase sin tapar algo. */
 const SOLO_ARO = (s: SenalPuesta) => s.id === 'listo' || (s.id === 'sigue' && !s.enGuante);
 
@@ -30,16 +35,20 @@ export function Reflector({ s }: { s: SenalPuesta }) {
   const deColumna = alLado && !enGuante && !!cajon && cx > cajon.left, enLaLista = revisa && (s.id === 'vistas' || s.id === 'faltan'), enBarra = !enGuante && !pasos && !!barra && cy > barra.top && cy < barra.bottom && cx > barra.left, enColumna = deColumna && !enLaLista && !enBarra, enLinea = enLaLista || (s.id === 'faltan' && !enBarra);
 
   // Donde cae la frase hay un renglón que dice algo menos urgente: mientras ella ocupa su lugar, se aparta.
-  const cede = enColumna || (s.fuera && !enGuante) ? null : enLinea ? 'linea' : enBarra && !SOLO_ARO(s) ? 'barra' : null;
+  const soloAro = SOLO_ARO(s) || (enBarra && (hueco()?.width ?? W) < MUY_ANGOSTO);
+  const cede = enColumna || (s.fuera && !enGuante) ? null : enLinea ? 'linea' : enBarra && !soloAro ? 'barra' : null;
   useEffect(() => {
     if (!cede) return;
     document.documentElement.dataset.cede = cede;
     return () => { delete document.documentElement.dataset.cede; };
   }, [cede]);
 
-  const orilla = alLado && !deColumna && lienzo ? lienzo.right : W, izq = (x: number) => entre(x - t.w / 2, (deColumna ? cajon.left : 0) + 10, orilla - t.w - 10);
-  const frase = (left: number, top: number) => <Tarjeta ref={tarjeta} left={Math.round(left)} top={Math.round(entre(top, 8, H - t.h - 8))} discreta={discreta || !!cede} de={s.de} onSkip={s.fija ? undefined : () => cerrarSenal(s.id)}>{s.dice}</Tarjeta>;
-  const sombra = discreta || (s.id === 'empezar' && s.fija) ? 0 : (SOMBRA[s.id] ?? 0); // en la portada manda el guante: ahí no se apaga nada
+  // En el renglón de la barra, sin salirse de lo que se apartó: a la derecha pueden estar «Listo», quitar o la parte que sigue.
+  const lugar = cede === 'barra' ? hueco() : null, orilla = alLado && !deColumna && lienzo ? lienzo.right : W;
+  const izq = (x: number) => (lugar ? entre(x - t.w / 2, lugar.left, Math.max(lugar.left, lugar.right - t.w)) : entre(x - t.w / 2, (deColumna ? cajon.left : 0) + 10, orilla - t.w - 10));
+  const frase = (left: number, top: number) => <Tarjeta ref={tarjeta} ancho={lugar ? Math.floor(lugar.width) : undefined} left={Math.round(left)} top={Math.round(entre(top, 8, H - t.h - 8))} discreta={discreta || !!cede} de={lugar && lugar.width < ANGOSTO ? undefined : s.de} onSkip={s.fija ? undefined : () => cerrarSenal(s.id)}>{s.dice}</Tarjeta>;
+  // En la portada manda el guante: ahí no se apaga nada. Con los colores a la vista, tampoco: en la sombra serían otros.
+  const sombra = discreta || (s.id === 'empezar' && s.fija) || (s.id !== 'color' && caja('[data-paleta]')) ? 0 : (SOMBRA[s.id] ?? 0);
 
   /* ---------- Sobre el guante ---------- */
   if (enGuante) {
@@ -74,7 +83,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
     return <Tour luz={[]} sombra={0} aro={null}><Flecha de={{ x, y: y + dy }} a={{ x, y }} />{frase(izq(x), baja ? y + dy - t.h + 1 : y + dy - 1)}</Tour>;
   }
   const marco = { ...c, radio: c.h > 60 ? 18 : Math.min(28, c.h / 2) };
-  if (enColumna && !SOLO_ARO(s)) {
+  if (enColumna && !soloAro) {
     // Nunca sobre la barra de arriba: si lo señalado queda a esa altura, la flecha sube desde abajo de ella.
     const y = Math.max(cy, (lienzo?.top ?? 0) + t.h / 2), a = { x: Math.max(c.x, cajon!.left) - 8, y: Math.min(y, c.y + c.h - 8) }, de = { x: cajon!.left - 34, y };
     return <Tour luz={[]} sombra={0} aro={marco}><Flecha de={de} a={a} />{frase(Math.max(10, de.x - t.w + 1), y - t.h / 2)}</Tour>;
@@ -82,7 +91,7 @@ export function Reflector({ s }: { s: SenalPuesta }) {
   // El guante y lo señalado quedan iluminados; baja lo demás.
   const luces: [number, number][] = [[c.y - 10, c.y + c.h + 10]];
   if (lienzo && barra && s.id !== 'empezar') luces.push([lienzo.top, lienzo.bottom]);
-  if (SOLO_ARO(s)) return <Tour luz={luces} sombra={0} aro={marco}><span className="sr-only" role="status">{s.de ? `${s.de}: ` : ''}{s.dice}</span></Tour>;
+  if (soloAro) return <Tour luz={luces} sombra={0} aro={marco}><span className="sr-only" role="status">{s.de ? `${s.de}: ` : ''}{s.dice}</span></Tour>;
   // En la lista de los pasos el renglón ya dice a dónde va: basta con la flecha, que entra por la orilla libre.
   if (pasos) return <Tour luz={luces} sombra={0} aro={{ ...c, radio: 16 }}><Flecha de={{ x: c.x - 58, y: cy }} a={{ x: c.x - 10, y: cy }} /><span className="sr-only" role="status">{s.dice}</span></Tour>;
 

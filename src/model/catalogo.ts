@@ -70,7 +70,7 @@ export function hexDeColor(catalogo: Catalogo, colorId: string): string | null {
 }
 
 export function nombreDeColor(catalogo: Catalogo, colorId: string): string {
-  if (esColorPersonalizado(colorId)) return `Color personalizado ${colorId.slice(PREFIJO_PERSONALIZADO.length)}`;
+  if (esColorPersonalizado(colorId)) return `Color ${colorId.slice(PREFIJO_PERSONALIZADO.length)}`;
   return catalogo.colores.colores.find((c) => c.id === colorId)?.nombre ?? colorId;
 }
 

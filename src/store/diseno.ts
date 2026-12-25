@@ -20,6 +20,7 @@ interface EstadoDiseno {
   agregarElemento(e: ElementoGrafico): void;
   cambiarElemento(id: string, cambios: CambiosElemento, gesto?: string): void;
   eliminarElemento(id: string): void;
+  /** No es un paso de historial. */
   renombrar(nombre: string): void;
 }
 
@@ -82,8 +83,12 @@ export const useDiseno = create<EstadoDiseno>()(
           if (d?.elementos.some((e) => e.id === id)) poner({ elementos: d.elementos.filter((e) => e.id !== id) });
         },
         renombrar(nombre) {
-          const limpio = nombre.trim(), d = get().diseno;
-          if (d && limpio && limpio !== d.nombre) poner({ nombre: limpio });
+          const limpio = nombre.trim(), d = get().diseno, historial = useDiseno.temporal.getState();
+          if (!d || !limpio || limpio === d.nombre) return;
+          // Fuera del historial: ↶ es para el guante, y deshacer un color no debe regresar el nombre anterior.
+          historial.pause();
+          set({ diseno: { ...d, nombre: limpio, editado: new Date().toISOString() } });
+          historial.resume();
         },
       };
     },

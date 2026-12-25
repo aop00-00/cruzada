@@ -4,6 +4,7 @@ import type { Visor3D } from '../../engine3d';
 import { useTurno } from '../../store/avance';
 import { useCajon } from '../../store/cajon';
 import { usePostura } from '../postura';
+import { seVe } from '../seVe';
 import type { EstadoEditor } from '../useEditor';
 import { useAprender } from './aprender';
 import { aprendio, useGuia } from './estado';
@@ -46,7 +47,6 @@ function useSenal({ ui, ruta, zona, logo, modelo, vistas }: EstadoEditor): Senal
   });
 }
 
-const visible = (e: Element) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
 /** La parte de la pantalla donde se vería: la de las cajas que se deslizan y lo contienen. */
 function recorte(e: Element) {
   let c = { x0: 0, y0: 0, x1: innerWidth, y1: innerHeight };
@@ -63,7 +63,7 @@ function recorte(e: Element) {
 function ubicar(s: Senal, visor: Visor3D | null): SenalPuesta | null {
   for (const b of s.blancos) {
     if ('control' in b) {
-      const e = [...document.querySelectorAll(`[data-guia="${CSS.escape(b.control)}"]`)].find(visible);
+      const e = [...document.querySelectorAll(`[data-guia="${CSS.escape(b.control)}"]`)].find((x) => seVe(x, true));
       if (!e) continue;
       const r = e.getBoundingClientRect(), c = recorte(e), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if (r.width < 2 || c.x1 - c.x0 < 2) continue;
@@ -102,7 +102,7 @@ function useSenalPuesta(s: Senal | null, { servicios, diseno, modelo }: EstadoEd
       // Lo que está sobre el guante se busca una vez por postura, cuando se queda quieto. Los controles, a cada rato: medirlos no cuesta.
       if (enGuante && q.gesto !== 'girar') {
         const { quieto } = usePostura.getState();
-        if (!quieto || useCajon.getState().moviendo) return quitar();
+        if (!quieto || useCajon.getState().moviendo || (visor && visor.postura().clave !== quieto)) return quitar();
         if (medida === `${quieto} ${editado}`) return;
         medida = `${quieto} ${editado}`;
       }

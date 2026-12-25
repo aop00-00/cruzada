@@ -5,10 +5,9 @@ import { logoDeZona } from '../../engine3d/colocacion';
 import { claveDeArte } from '../../model/diseno';
 import type { Ruta } from '../../model/ruta';
 import { asiVan, sinLogo } from '../../store/avance';
-import { pararEn, useCajon, type Modo } from '../../store/cajon';
+import { pararEn, type Modo } from '../../store/cajon';
 import { elegirArchivo, IMAGENES } from '../elegirArchivo';
-import { irAZona, useFotos } from '../guante';
-import { irA } from '../navegacion';
+import { corregir, irAZona, useFotos } from '../guante';
 import { usePostura } from '../postura';
 import type { EstadoEditor } from '../useEditor';
 import { AjustesLogo } from './AjustesLogo';
@@ -65,7 +64,7 @@ function PanelLogos({ e: { ruta, propios, logos, elegirLogo, ui }, nivel }: Prop
     <div data-guia="agregar-logo" className="flex shrink-0 gap-2">
       <Agregar icono={<ImageUp size={24} strokeWidth={1.9} />} onClick={() => propios.cabeOtro() && elegirArchivo((f) => void propios.subir(f), IMAGENES)}>Subir imagen</Agregar>
       <Agregar icono={<Type size={24} strokeWidth={1.9} />} onClick={() => propios.cabeOtro() && ui.setEscribiendo({ id: null })}>Escribir texto</Agregar>
-      {!ruta.propios && <Agregar icono={<Ban size={24} strokeWidth={1.9} />} puesto={ruta.sinLogo} onClick={() => sinLogo(!ruta.sinLogo)}>No lleva</Agregar>}
+      {!ruta.propios && <Agregar icono={<Ban size={24} strokeWidth={1.9} />} puesto={ruta.sinLogo} onClick={() => sinLogo(!ruta.sinLogo)}>Sin más logos</Agregar>}
     </div>
   );
   if (nivel === 'fila') return (
@@ -178,11 +177,9 @@ function TiraVistas({ e, vistas, guia }: { e: EstadoEditor; vistas?: string[]; g
 /** Las vistas y su renglón se quedan fijos; lo que se desliza es la lista. Lo que falta por decidir va primero. */
 function PanelRevisar({ e, nivel }: Props) {
   const { ruta } = e, { vistasVistas, faltan, faltaLogo, cambio } = ruta, total = e.vistas.length;
-  const aEditar = () => { irA('editor'); useCajon.setState({ parada: 'asomado', vistas: false }); };
-  const zona = (id: string) => { irAZona(e.servicios, id); aEditar(); }, logo = (id: string) => { e.elegirLogo(id, true); aEditar(); };
   const fila = (z: Ruta['zonas'][number]) => (
     <li key={z.id}>
-      <button type="button" onClick={() => zona(z.id)} aria-label={`${z.nombre}: ${z.color}, ${z.acabado}. Cambiar`} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-white/10">
+      <button type="button" onClick={() => corregir(e, { zona: z.id })} aria-label={`${z.nombre}: ${z.color}, ${z.acabado}. Cambiar`} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-white/10">
         <Muestra hex={z.hex} className="h-9 w-9" />
         <span className="min-w-0 flex-1"><span className="block truncate text-base font-semibold leading-5">{z.nombre}</span><span className="block truncate text-sm leading-5 text-texto-2">{z.color} · {z.acabado}</span></span>
         <ChevronRight size={20} className="shrink-0 text-texto-2" aria-hidden />
@@ -205,7 +202,7 @@ function PanelRevisar({ e, nivel }: Props) {
         {faltaLogo && (
           <section aria-label="Logo del cliente" className="mb-2">
             <Cabeza titulo="Sin logo de tu cliente" accion="No lleva" guia="sin-logo" onAccion={() => sinLogo(true)} />
-            <button type="button" onClick={() => { e.ui.setPestana('logos'); aEditar(); }} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-white/10">
+            <button type="button" onClick={() => corregir(e, 'logos')} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left active:bg-white/10">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-panel-2"><Shield size={19} strokeWidth={2} aria-hidden /></span>
               <span className="min-w-0 flex-1 text-base font-semibold">Ponerle un logo o un nombre</span>
               <ChevronRight size={20} className="shrink-0 text-texto-2" aria-hidden />
@@ -214,7 +211,7 @@ function PanelRevisar({ e, nivel }: Props) {
         )}
         {decididas.length > 0 && <><Cabeza titulo={faltan.length ? 'Las que ya decidiste' : 'Partes'} /><ul>{decididas.map(fila)}</ul></>}
         {ruta.logos.length > 0 && <div className="mt-2"><Cabeza titulo="Logos" /></div>}
-        {ruta.logos.map((l) => <RenglonLogo key={l.id} l={l} estilo={e.logos[l.id]} onClick={() => logo(l.id)} />)}
+        {ruta.logos.map((l) => <RenglonLogo key={l.id} l={l} estilo={e.logos[l.id]} onClick={() => corregir(e, { logo: l.id })} />)}
       </div>
     </>
   );

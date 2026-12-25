@@ -207,8 +207,8 @@ export class MapaDeZonas {
   private despejado(m: Dibujo, n: number, id: string) {
     const { v } = this, cajas = (v.logos?.ids ?? []).flatMap((l) => this.cajas(l)), es = (i: number) => esDe(m, i, n);
     const vale = (x: number, y: number) => {
-      const p = this.aLienzo(m, x + 0.5, y + 0.5), q = v.tocarEn(p.x, p.y);
-      return !q.logo && q.zona === id;
+      const p = this.aLienzo(m, x + 0.5, y + 0.5);
+      return this.quePinta(p.x, p.y).zona === id; // lo mismo que se pregunta al tocar: alrededor de un dibujo chico gana el dibujo
     };
     for (const aire of AIRE) {
       const estorba = new Uint8Array(m.w * m.h);
@@ -220,7 +220,8 @@ export class MapaDeZonas {
       const l = adentro(m.w, m.h, es, vale, estorba);
       if (l && (l.hondo >= HONDO || !aire)) return l;
     }
-    return adentro(m.w, m.h, es);
+    // Es muy chica, o casi toda está debajo de un logo: cuadro por cuadro. Si ni así, no hay dónde tocarla desde este lado.
+    return adentro(m.w, m.h, es, vale, undefined, { intentos: 400, aparte: 0 });
   }
 
   /* ---------- Zonas que son un dibujo dentro de un logo ---------- */

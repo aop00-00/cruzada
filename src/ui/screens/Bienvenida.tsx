@@ -4,6 +4,7 @@ import { importar } from '../entregar';
 import { abrirDiseno } from '../guante';
 import { irA } from '../navegacion';
 import { useServicios } from '../servicios';
+import { useUI } from '../../store/ui';
 
 /** El guante en blanco con el que se empieza, fotografiado con el mismo motor (`visor.capturar`). */
 export const PORTADA = `${import.meta.env.BASE_URL}portada.webp`;
@@ -11,7 +12,8 @@ export const PORTADA = `${import.meta.env.BASE_URL}portada.webp`;
 /** Lo primero que se ve cuando todavía no hay nada guardado. */
 export function Bienvenida() {
   const servicios = useServicios(), { biblioteca } = servicios;
-  const traer = (f: File) => void importar(biblioteca, f).then(() => { if (biblioteca.estado.getState().disenos.length) irA('disenos'); });
+  // Si mientras se leía ya empezó un guante, ahí se queda.
+  const traer = (f: File) => void importar(biblioteca, f, () => { if (useUI.getState().pantalla === 'bienvenida') irA('disenos'); });
   return (
     <main className="bienvenida absolute inset-0 z-10 flex flex-col overflow-hidden">
       <div className="portada absolute inset-0" aria-hidden><img src={PORTADA} alt="" fetchPriority="high" /></div>

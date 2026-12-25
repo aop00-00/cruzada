@@ -22,6 +22,8 @@ export interface LogoEnVivo {
 
 interface EstadoUI {
   pantalla: Pantalla;
+  /** En el editor: se llegó desde la revisión a cambiar algo, y ahí se regresa. */
+  corrige: boolean;
   aviso: Aviso | null;
   /** Hay una versión nueva de la app: esto la instala. */
   actualizar: (() => void) | null;
@@ -45,7 +47,7 @@ interface EstadoUI {
   yaArrastro: boolean;
   pestana: Pestana;
   pestanaLogo: PestanaLogo;
-  setPantalla(p: Pantalla): void;
+  setPantalla(p: Pantalla, corrige?: boolean): void;
   avisar(texto: string, tono?: Aviso['tono']): void;
   quitarAviso(): void;
   setEscribiendo(e: EstadoUI['escribiendo']): void;
@@ -70,6 +72,7 @@ interface EstadoUI {
 
 export const useUI = create<EstadoUI>()((set, get) => ({
   pantalla: 'editor',
+  corrige: false,
   aviso: null,
   actualizar: null,
   escribiendo: null,
@@ -85,7 +88,7 @@ export const useUI = create<EstadoUI>()((set, get) => ({
   yaArrastro: false,
   pestana: 'color',
   pestanaLogo: 'aplicacion',
-  setPantalla: (pantalla) => set((s) => (s.pantalla === pantalla ? {} : { pantalla, aviso: null })), // el aviso hablaba de la otra pantalla
+  setPantalla: (pantalla, corrige = false) => set((s) => (s.pantalla === pantalla ? { corrige } : { pantalla, corrige, aviso: null })), // el aviso hablaba de la otra pantalla
   avisar: (texto, tono = 'bien') => set({ aviso: { texto, tono } }),
   quitarAviso: () => set({ aviso: null }),
   setEscribiendo: (escribiendo) => set({ escribiendo, aviso: null }),

@@ -5,7 +5,8 @@ import type { Molde } from '../model/molde';
 import type { Almacen, Miniatura } from '../storage/almacen';
 import { Autoguardado, type EstadoGuardado } from '../storage/autoguardado';
 import { archivosDe, crearRespaldo, leerRespaldo } from '../storage/respaldo';
-import { copiarAvance, limpiarAvance } from './avance';
+import { huella, type Avance } from '../model/ruta';
+import { copiarAvance, limpiarAvance, ponerAvance, useAvance } from './avance';
 import { useDiseno } from './diseno';
 
 interface EstadoBiblioteca {
@@ -91,13 +92,22 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     if (!cargando && s.diseno && s.diseno !== antes.diseno) auto.cambio(s.diseno);
   });
 
+  // Decidir que algo se queda como venía también es trabajo hecho: un diseño nuevo se guarda desde entonces, aunque no se le haya cambiado nada.
+  const dejarDeVer = useAvance.subscribe(({ de }, antes) => {
+    const d = abierto();
+    if (d && de[d.id] && de[d.id] !== antes.de[d.id] && !buscar(d.id)) auto.cambio(d);
+  });
+
+  /** Lo guardado, del que se cambió hace menos al que hace más, y con las partes que el molde tenga ahora. */
+  const enOrden = (lista: Diseno[]) => lista.map((d) => completarConMolde(d, molde, catalogo)).sort(porFecha);
+
   const nuevo = () => cargar(crearDiseno(molde, catalogo, nombreLibre(nombres(), (n) => `Diseño ${n}`)));
 
   async function abrir(id: string): Promise<boolean> {
     await auto.vaciar();
     const d = buscar(id);
     if (!d) return false;
-    if (abierto()?.id !== id) cargar(completarConMolde(d, molde, catalogo));
+    if (abierto()?.id !== id) cargar(d);
     await almacen.guardarUltimo(id).catch(() => undefined);
     return true;
   }
@@ -110,10 +120,10 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     const antes = escrituras, { disenos, ilegibles } = await almacen.leerDisenos();
     if ((atrasada = auto.hayPendiente)) return;
     if (escrituras !== antes) return refrescar(); // lo leído ya es viejo
-    poner({ disenos: disenos.sort(porFecha), ilegibles });
-    const d = abierto(), otro = d && disenos.find((x) => x.id === d.id);
+    poner({ disenos: enOrden(disenos), ilegibles });
+    const d = abierto(), otro = d && buscar(d.id);
     // Distinta, no más nueva: allá pudieron deshacer. Si allá lo eliminaron, aquí sigue a la vista y sólo vuelve si se cambia.
-    if (otro && otro.editado !== d.editado) cargar(completarConMolde(otro, molde, catalogo));
+    if (otro && otro.editado !== d.editado) cargar(otro);
   }
   const dejarDeAtender = almacen.alCambiarAfuera(() => void refrescar().catch(() => undefined));
 
@@ -130,7 +140,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
     async iniciar(): Promise<'editor' | 'disenos' | 'bienvenida'> {
       try {
         const [{ disenos, ilegibles }, miniaturas, ultimo] = await Promise.all([almacen.leerDisenos(), almacen.leerMiniaturas(), almacen.leerUltimo()]);
-        poner({ disenos: disenos.sort(porFecha), miniaturas, ilegibles });
+        poner({ disenos: enOrden(disenos), miniaturas, ilegibles });
         // Los ilegibles pueden usar archivos que aquí no se ven.
         if (!ilegibles) {
           almacen.limpiarArchivos(archivosDe(disenos)).catch(() => undefined);
@@ -193,7 +203,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
       await auto.vaciar();
       const d = id ? alDia(id) : null, lista = d ? [d] : id ? [] : leer().disenos;
       if (!lista.length) return null;
-      return { nombre: d?.nombre ?? `cruzada ${new Date().toISOString().slice(0, 10)}`, texto: await crearRespaldo(lista, (a) => almacen.leerArchivo(a)) };
+      return { nombre: d?.nombre ?? `cruzada ${new Date().toISOString().slice(0, 10)}`, texto: await crearRespaldo(lista, (a) => almacen.leerArchivo(a), useAvance.getState().de) };
     },
 
     /** Agrega los diseños de un respaldo. Nunca encima uno sobre otro. */
@@ -220,6 +230,9 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
         await guardar(n);
         enLista(n);
         nuevos.push(n);
+        const avance = r.avances[d.id];
+        // Si ya se había visto completo, sigue visto, aunque aquí el molde le haya agregado algo.
+        if (avance) ponerAvance(n.id, { ...avance, de: avance.de === huella(d) ? huella(n) : avance.de } satisfies Avance);
       }
       return { nuevos, repetidos, errores };
     },
@@ -238,6 +251,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
 
     liberar() {
       dejarDeOir();
+      dejarDeVer();
       dejarDeAtender();
     },
   };

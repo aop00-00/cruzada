@@ -6,7 +6,7 @@ import { resolverEstilos3D } from '../model/estilos';
 import { useTurno } from '../store/avance';
 import { asomar, pararEn, useCajon } from '../store/cajon';
 import { useUI } from '../store/ui';
-import { irA } from './navegacion';
+import { irA, irACorregir } from './navegacion';
 import { usePostura } from './postura';
 import type { Servicios } from './servicios';
 import type { EstadoEditor } from './useEditor';
@@ -50,6 +50,15 @@ export function irAZona({ modelo, molde, visor }: Servicios, id: string) {
   }
 }
 
+/** Desde la revisión: abre una parte, un logo o el panel de logos para cambiarlo. */
+export function corregir(e: EstadoEditor, que: { zona: string } | { logo: string } | 'logos') {
+  if (que === 'logos') e.ui.setPestana('logos');
+  else if ('zona' in que) irAZona(e.servicios, que.zona);
+  else e.elegirLogo(que.logo, true);
+  irACorregir();
+  useCajon.setState({ parada: 'asomado', vistas: false });
+}
+
 /** Lleva a cada paso de la ruta. */
 export function irAPaso(id: PasoId) {
   const ui = useUI.getState();
@@ -81,18 +90,17 @@ export function useSeguirGuante({ ruta, vistas }: EstadoEditor) {
 
 /* ---------- El mismo guante, visto por cada lado ---------- */
 
-export const useFotos = create<{ de: string; fotos: Record<string, string> }>()(() => ({ de: '', fotos: {} }));
+/** `de`: de qué diseño son, y de cuándo. `completas`: la última vez que se sacaron todas; antes, alguna puede ser vieja o faltar. */
+export const useFotos = create<{ de: string; completas: string; fotos: Record<string, string> }>()(() => ({ de: '', completas: '', fotos: {} }));
 const ALTO_FOTO = 176;
 const espera = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 /** Saca una foto chica de cada vista del diseño abierto, de una en una y cuando no se está moviendo nada. */
 export function useSacarFotos(activo: boolean, { servicios: { molde, catalogo, modelo, visor: caja }, diseno, logos }: EstadoEditor) {
-  const visor = useStore(caja, (v) => v.actual), clave = `${diseno.id} ${diseno.editado}`, listos = Object.keys(logos).length, actuales = useRef(logos);
+  const visor = useStore(caja, (v) => v.actual), clave = `${diseno.id} ${diseno.editado} ${Object.keys(logos).length}`, actuales = useRef(logos);
   actuales.current = logos;
   useEffect(() => {
-    if (!activo || !visor || !modelo) return;
-    const { de, fotos: hay } = useFotos.getState();
-    if (de === `${clave} ${listos}` && Object.keys(hay).length === modelo.vistas.length) return;
+    if (!activo || !visor || !modelo || useFotos.getState().completas === clave) return;
     let vivo = true;
     const estilos = resolverEstilos3D(diseno, molde, catalogo);
     const t = setTimeout(async () => {
@@ -100,16 +108,19 @@ export function useSacarFotos(activo: boolean, { servicios: { molde, catalogo, m
       for (const [i, v] of modelo.vistas.entries()) {
         while (vivo && !usePostura.getState().quieto) await espera(80);
         if (!i) await espera(320); // primero lo que se toca; luego las fotos
-        const f = vivo && (await visor.retratar(estilos, actuales.current, v.id, ALTO_FOTO));
-        if (!vivo) return;
-        if (f) fotos[v.id] = f.toDataURL('image/webp', 0.86);
+        // Con un logo en la mano, o si el equipo le quitó la tarjeta de video a la app por un momento, no hay foto: se vuelve a intentar.
+        let f: HTMLCanvasElement | null = null;
+        while (vivo && !(f = await visor.retratar(estilos, actuales.current, v.id, ALTO_FOTO))) await espera(600);
+        if (!vivo || !f) return;
+        fotos[v.id] = f.toDataURL('image/webp', 0.86);
         // Las del mismo diseño, aunque ya no estén al día, se quedan mientras llegan las nuevas.
-        useFotos.setState((s) => ({ de: `${clave} ${listos}`, fotos: s.de.startsWith(`${diseno.id} `) ? { ...s.fotos, ...fotos } : { ...fotos } }));
+        useFotos.setState((s) => ({ de: clave, fotos: s.de.startsWith(`${diseno.id} `) ? { ...s.fotos, ...fotos } : { ...fotos } }));
         await espera(60);
       }
+      useFotos.setState({ completas: clave });
     }, 260);
     return () => { vivo = false; clearTimeout(t); };
     // El diseño cambia en cada paso de un control: basta con saber cuál es, cuándo se guardó y si ya están sus dibujos.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activo, visor, modelo, clave, listos]);
+  }, [activo, visor, modelo, clave]);
 }

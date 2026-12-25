@@ -1,6 +1,5 @@
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronsUpDown, Contrast, Image, Palette, Redo2, Rotate3d, Scaling, Shield, Signpost, Stamp, Trash2, Type, Undo2 } from 'lucide-react';
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useStore } from 'zustand';
 import type { PasoId, Ruta } from '../../model/ruta';
 import { marcarZona } from '../../store/avance';
 import { abrirModo, cerrarPasos, pararEn, useAbierto, useCajon, type Modo } from '../../store/cajon';
@@ -8,8 +7,7 @@ import { useUI, type PestanaLogo } from '../../store/ui';
 import { irAPaso, irAZona } from '../guante';
 import { encenderGuia } from '../guia/estado';
 import { irA } from '../navegacion';
-import { useServicios } from '../servicios';
-import { useDeshacer, type EstadoEditor } from '../useEditor';
+import { useDeshacer, useGuardado, type EstadoEditor } from '../useEditor';
 import { ToolbarDock, type ToolbarDockItem } from './21st/toolbar-dock';
 import { MenuDiseno } from './MenuDiseno';
 import { pestanaDeLogo } from './Paneles';
@@ -20,12 +18,11 @@ const GUARDADO = { nuevo: 'Sin cambios', guardado: 'Guardado', pendiente: 'Guard
 /* ---------- Arriba ---------- */
 
 export function BarraArriba({ e: { diseno, ruta } }: { e: EstadoEditor }) {
-  const { biblioteca } = useServicios(), pantalla = useUI((s) => s.pantalla), [menu, setMenu] = useState(false);
-  const guardado = useStore(biblioteca.estado, (s) => (s.guardado !== 'guardado' ? s.guardado : s.disenos.some((d) => d.id === diseno.id) ? 'guardado' : 'nuevo'));
+  const pantalla = useUI((s) => s.pantalla), corrige = useUI((s) => s.corrige), [menu, setMenu] = useState(false), guardado = useGuardado(diseno.id);
   return (
     <header className="pt-seguro sobre-guante absolute left-0 top-0 z-20">
       <div className="flex h-[60px] items-center gap-0.5 pl-1 pr-2">
-        <Redondo etiqueta={pantalla === 'revisar' ? 'Volver al diseño' : 'Mis diseños'} onClick={() => irA(pantalla === 'revisar' ? 'editor' : 'disenos')}><ChevronLeft size={28} strokeWidth={2.2} /></Redondo>
+        <Redondo etiqueta={corrige ? 'Volver a revisar' : pantalla === 'revisar' ? 'Volver al diseño' : 'Mis diseños'} onClick={() => irA(corrige ? 'revisar' : pantalla === 'revisar' ? 'editor' : 'disenos')}><ChevronLeft size={28} strokeWidth={2.2} /></Redondo>
         <button type="button" onClick={() => setMenu(true)} aria-label={`${diseno.nombre}. Opciones del diseño`} className="flex h-12 min-w-0 flex-1 flex-col justify-center rounded-xl px-1 text-left active:bg-white/10">
           <span className="flex min-w-0 items-center gap-0.5"><span className="truncate text-[17px] font-semibold leading-[22px]">{diseno.nombre}</span><ChevronDown size={16} className="shrink-0 opacity-70" aria-hidden /></span>
           <span className={`truncate text-[13px] leading-4 ${guardado === 'error' ? 'font-semibold text-[#ffd0c7]' : 'text-white/75'}`}>{GUARDADO[guardado]}</span>
@@ -121,8 +118,9 @@ export const BarraAbajo = forwardRef<HTMLDivElement, PropsBarra>(function BarraA
   );
 });
 
-export const Titulo = ({ titulo, detalle }: { titulo: ReactNode; detalle: ReactNode }) => (
-  <span className="min-w-0 flex-1"><span className="block truncate text-[16.5px] font-semibold leading-[22px] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
+/** `cede`: es lo único del renglón que se aparta cuando la frase de la guía cae ahí; los botones se quedan. */
+export const Titulo = ({ titulo, detalle, cede = true }: { titulo: ReactNode; detalle: ReactNode; cede?: boolean }) => (
+  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="block truncate text-[16.5px] font-semibold leading-[22px] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
 );
 
 /** Qué parte o qué logo se está cambiando. */
@@ -141,9 +139,9 @@ export function RenglonEditor({ e, modo }: { e: EstadoEditor; modo: Modo }) {
   if (!r || (!abierto && ruta.decididas === 0)) return <div className="flex w-full px-3"><Titulo titulo="Toca una parte del guante" detalle="Aquí le cambias el color y el acabado" /></div>;
   return (
     <div className="flex w-full items-center gap-1 pr-1">
-      <button type="button" onClick={() => pararEn(parada === 'completo' ? 'asomado' : 'completo')} aria-label={`${r.nombre}, ${r.color}, ${r.acabado}. Ver todas las partes`} className="flex h-[50px] min-w-0 flex-1 items-center gap-2 rounded-2xl pl-2 pr-0.5 text-left active:bg-white/10">
+      <button type="button" onClick={() => pararEn(parada === 'completo' ? 'asomado' : 'completo')} aria-label={`${r.nombre}, ${r.color}, ${r.acabado}. Ver todas las partes`} data-cede-aqui className="flex h-[50px] min-w-0 flex-1 items-center gap-2 rounded-2xl pl-2 pr-0.5 text-left active:bg-white/10">
         <Muestra hex={r.hex} className="h-8 w-8" />
-        <Titulo titulo={r.nombre} detalle={`${r.color} · ${r.acabado}`} />
+        <Titulo titulo={r.nombre} detalle={`${r.color} · ${r.acabado}`} cede={false} />
         <ChevronsUpDown size={18} className="shrink-0 text-texto-2" aria-hidden />
       </button>
       {/* Pasar a la que sigue es decir que ésta así está bien. */}

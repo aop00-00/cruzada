@@ -27,13 +27,13 @@ export function dentro(poligono: Punto[], x: number, y: number): boolean {
 }
 
 /** Cuántos lugares se prueban antes de rendirse, y cuánto se aparta uno del que no sirvió. */
-const INTENTOS = 24, APARTE = 4;
+const BUSCAR = { intentos: 24, aparte: 4 };
 
 /**
  * El punto más metido en la mancha, lejos de su orilla. `hondo`: a cuántos cuadros de ella; `n`: cuadros de toda la mancha.
  * `vale` descarta puntos (se busca otro lejos de ellos) y `estorba` marca los que no se pueden usar.
  */
-export function adentro(w: number, h: number, es: EsDe, vale?: (x: number, y: number) => boolean, estorba?: Uint8Array): { n: number; x: number; y: number; hondo: number } | null {
+export function adentro(w: number, h: number, es: EsDe, vale?: (x: number, y: number) => boolean, estorba?: Uint8Array, { intentos, aparte } = BUSCAR): { n: number; x: number; y: number; hondo: number } | null {
   // Distancia de cada cuadro a la orilla, en dos pasadas.
   const d = new Uint16Array(w * h);
   let n = 0;
@@ -43,13 +43,13 @@ export function adentro(w: number, h: number, es: EsDe, vale?: (x: number, y: nu
     if (!estorba?.[i]) d[i] = 1 + Math.min(i % w ? d[i - 1]! : 0, i >= w ? d[i - w]! : 0);
   }
   for (let i = d.length - 1; i >= 0; i--) if (d[i]) d[i] = Math.min(d[i]!, 1 + Math.min(i % w < w - 1 ? d[i + 1]! : 0, i < w * (h - 1) ? d[i + w]! : 0));
-  for (let k = 0; k < INTENTOS; k++) {
+  for (let k = 0; k < intentos; k++) {
     let m = 0;
     for (let i = 1; i < d.length; i++) if (d[i]! > d[m]!) m = i;
     if (!d[m]) return null;
     const x = m % w, y = (m / w) | 0;
     if (!vale || vale(x, y)) return { n, x, y, hondo: d[m]! };
-    for (let j = Math.max(0, y - APARTE); j <= Math.min(h - 1, y + APARTE); j++) for (let i = Math.max(0, x - APARTE); i <= Math.min(w - 1, x + APARTE); i++) d[j * w + i] = 0;
+    for (let j = Math.max(0, y - aparte); j <= Math.min(h - 1, y + aparte); j++) for (let i = Math.max(0, x - aparte); i <= Math.min(w - 1, x + aparte); i++) d[j * w + i] = 0;
   }
   return null;
 }

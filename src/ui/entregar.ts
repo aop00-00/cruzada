@@ -16,7 +16,8 @@ export async function exportar(biblioteca: Biblioteca, id?: string): Promise<voi
   }
 }
 
-export async function importar(biblioteca: Biblioteca, archivo: File): Promise<void> {
+/** `alEntrar`: ya se agregó algo y todavía no se avisa. Quien cambia de pantalla lo hace ahí, porque al cambiar se quita el aviso. */
+export async function importar(biblioteca: Biblioteca, archivo: File, alEntrar?: () => void): Promise<void> {
   const { avisar } = useUI.getState();
   if (/^(image|video|audio)\//.test(archivo.type)) return avisar('Ese archivo no es un respaldo de Cruzada.', 'mal'); // leer un video entero trabaría el celular
   try {
@@ -27,6 +28,7 @@ export async function importar(biblioteca: Biblioteca, archivo: File): Promise<v
       ...errores.slice(0, 2),
       errores.length > 2 ? `Y ${errores.length - 2} problemas más.` : '',
     ];
+    if (nuevos.length || repetidos) alEntrar?.();
     avisar(partes.filter(Boolean).join(' '), errores.length ? 'mal' : 'bien');
   } catch (e) {
     console.error(e);

@@ -10,6 +10,15 @@ export const NoSePudo = ({ titulo, error }: { titulo: string; error: unknown }) 
   </div>
 );
 
+/** Para lo que ayuda pero no hace falta (la guía): si truena, se quita y la app sigue. */
+export class SinEstorbar extends Component<{ children: ReactNode }, { mal: boolean }> {
+  override state = { mal: false };
+  static getDerivedStateFromError = () => ({ mal: true });
+  override render() {
+    return this.state.mal ? null : this.props.children;
+  }
+}
+
 /** Si algo truena o no llega una parte de la app, un aviso en lugar de la página en blanco. */
 export class Respaldo extends Component<{ children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: null };

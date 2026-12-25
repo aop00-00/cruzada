@@ -283,6 +283,7 @@ apartan.
 - **El cajón se jala con el dedo** y tiene hasta cuatro alturas: el guante solo, una fila, todo lo
   de esa parte y la lista completa. Mientras se mueve sólo se estira la imagen; el guante se vuelve
   a dibujar una vez, al soltarlo.
+- **«Ver completo»** aparece al acercarse, para regresar de un toque.
 - **En pantallas anchas o con el celular acostado** los mismos controles van en una columna.
 - **Componentes de 21st.dev** adaptados: el selector de color, el cajón magnético, la barra de
   herramientas y el foco del recorrido. Están copiados en `src/ui/components/21st/` con su origen
@@ -297,6 +298,9 @@ apartan.
 - **La × quita esa señal; dos seguidas apagan la guía** y le enseñan a la persona dónde se prende
   («Guíame»).
 - **Qué señalar se decide en una función sin pantalla** (`src/ui/guia/senal.ts`), con sus pruebas.
+- **Si algo de la guía falla, se quita sola** y la app sigue: nunca debe impedir usarla.
+- **Qué control está a la vista se calcula en la app** (`src/ui/seVe.ts`): la función del navegador
+  que lo dice no existe en los iPhone anteriores a iOS 17.4.
 - **Dónde está cada parte se lee del guante:** se dibuja en chico con cada zona de un color liso y se
   busca el punto más despejado. No hay coordenadas escritas, así que sirve para otro molde.
 
@@ -306,8 +310,15 @@ apartan.
   color o acabado, o si se dijo «Así van bien». Entrar a revisar no da nada por hecho.
 - **Lo revisado vale para el guante que se vio.** Si después cambia algo, hay que verlo otra vez;
   si se deshace el cambio, vuelve a valer.
-- **En qué va cada diseño se guarda aparte** (`localStorage`): es de ese equipo, no viaja en los
-  respaldos ni le cambia la fecha al diseño.
+- **En qué va cada diseño se guarda aparte** (`localStorage`) y no le cambia la fecha al diseño. Sí
+  viaja en los respaldos, para no volver a empezar en otro equipo. Un respaldo de antes, o con ese
+  dato dañado, entra igual.
+- **Un diseño nuevo se guarda desde la primera decisión,** aunque sea «Así van bien» y no cambie nada.
+- **Deshacer también regresa el paso:** la parte que se despinta vuelve a contar como pendiente. Si lo
+  que cambió no se está viendo, el guante gira para enseñarlo. Cambiar el nombre no es un paso.
+- **Desde Revisar se corrige y se regresa.** Tocar una parte, un renglón o un logo abre sus controles, y
+  la flecha o «atrás» vuelven a Revisar, no a la lista.
+- **«Atrás» con una hoja abierta sólo cierra la hoja.**
 - **«Mandar al proveedor» todavía no manda nada, y lo dice.** Enseña cómo va a ser la ficha, que
   llega en la siguiente entrega.
 

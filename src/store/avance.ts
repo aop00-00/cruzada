@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { huella, SIN_AVANCE, type Avance } from '../model/ruta';
 import { useDiseno } from './diseno';
 
-/** En qué va cada diseño se guarda aparte: es de este equipo, no viaja en los respaldos ni le cambia la fecha al diseño. */
+/** En qué va cada diseño se guarda aparte: no le cambia la fecha al diseño. En los respaldos viaja junto a él. */
 const LLAVE = 'cruzada:avance';
 type Avances = Record<string, Avance>;
 const leer = (): Avances => {
@@ -32,6 +32,8 @@ export function marcarZona(zona: string) {
   cambiar(({ zonas }) => (zonas.includes(zona) ? {} : { zonas: [...zonas, zona] }));
   if (useTurno.getState().zona === zona) useTurno.setState({ zona: null });
 }
+/** Al deshacer también se regresa lo que estaba decidido. */
+export const ponerDecididas = (f: (zonas: string[]) => string[]) => cambiar(({ zonas }) => ({ zonas: f(zonas) }));
 /** El guante de ahorita ya se vio por ese lado. */
 export function marcarVista(vista: string) {
   const { diseno } = useDiseno.getState();
@@ -43,10 +45,11 @@ export function marcarVista(vista: string) {
 export const asiVan = () => cambiar(() => ({ asiVan: true }));
 export const sinLogo = (si: boolean) => cambiar(() => ({ sinLogo: si }));
 
+export const ponerAvance = (id: string, avance: Avance) => useAvance.setState((s) => ({ de: { ...s.de, [id]: avance } }));
 /** Una copia va donde iba el original. */
 export function copiarAvance(de: string, a: string) {
   const avance = useAvance.getState().de[de];
-  if (avance) useAvance.setState((s) => ({ de: { ...s.de, [a]: avance } }));
+  if (avance) ponerAvance(a, avance);
 }
 /** Olvida el de los diseños que ya no existen. */
 export function limpiarAvance(existe: (id: string) => boolean) {

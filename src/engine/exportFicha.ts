@@ -27,6 +27,7 @@ export interface Ficha {
   /** Logo blanco del encabezado. */
   marca: Foto | null;
   fecha: Date;
+  /** Otra familia para toda la hoja. */
   letra?: string;
 }
 
@@ -35,13 +36,13 @@ const M = 100, HUECO = 40;
 const TITULO = 96, CABEZA = 122, CABEZA_LOGOS = 70;
 /** Lo más alto de un renglón de la tabla de partes, y la letra más chica que se lee sin esfuerzo. */
 const FILA_MAXIMA = 100, LEGIBLE = 26;
-const TINTA = '#101114', GRIS = '#50535a', RAYA = '#d5d7dc', FONDO = '#e3e5e9', TENUE = '#f3f4f6';
-const LETRA = '"Saira Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const TINTA = '#000002', GRIS = '#50535a', RAYA = '#d5d7dc', FONDO = '#e3e5e9', TENUE = '#f3f4f6';
+const LETRA = '"Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif', TITULOS = '"Fraunces Suave", Georgia, "Times New Roman", serif';
 
 /** Dibuja la ficha completa, a su tamaño real. */
 export function componerFicha(plataforma: Plataforma, f: Ficha): Superficie {
-  const hoja = plataforma.crearCanvas(FICHA.ancho, FICHA.alto), x = ctx2d(hoja), letra = f.letra ?? LETRA;
-  const t = (grueso: number, px: number) => { x.font = `${grueso} ${px}px ${letra}`; };
+  const hoja = plataforma.crearCanvas(FICHA.ancho, FICHA.alto), x = ctx2d(hoja), letra = f.letra ?? LETRA, titulos = f.letra ?? TITULOS;
+  const t: Tipo = (grueso, px) => { x.font = grueso === 'titulo' ? `600 ${px}px ${titulos}` : `${grueso} ${px}px ${letra}`; };
   x.imageSmoothingEnabled = true;
   x.imageSmoothingQuality = 'high';
   x.textBaseline = 'middle';
@@ -75,7 +76,7 @@ export function componerVista(plataforma: Plataforma, { imagen, ancho, alto }: F
   return c;
 }
 
-type Tipo = (grueso: number, px: number) => void;
+type Tipo = (grueso: number | 'titulo', px: number) => void;
 
 /* ---------- Encabezado, notas y pie ---------- */
 
@@ -105,10 +106,10 @@ function encabezado(x: Ctx2D, { datos, marca, fecha }: Ficha, t: Tipo): number {
   x.fillText(hora, der, medio + 36);
   x.textAlign = 'left';
   const cabe = der - ancho - 60 - izq;
-  const px = ajustar(x, datos.nombre, cabe, 92, 60, (p) => t(700, p));
+  const px = ajustar(x, datos.nombre, cabe, 92, 60, (p) => t('titulo', p));
   let nombre = [datos.nombre];
   if (x.measureText(datos.nombre).width > cabe) { // muy largo: en dos renglones
-    t(700, 52);
+    t('titulo', 52);
     nombre = enRenglones(x, datos.nombre, cabe);
     if (nombre.length > 2) nombre = [nombre[0]!, cortar(x, nombre.slice(1).join(' '), cabe)];
   }
@@ -145,7 +146,7 @@ function lasNotas(x: Ctx2D, notas: string, piso: number, t: Tipo): number {
   x.fillStyle = TENUE;
   redondo(x, M, y, w, alto, 26);
   x.fill();
-  t(700, 40);
+  t('titulo', 42);
   x.fillStyle = TINTA;
   x.fillText('Notas', M + 36, y + 42);
   t(500, px);
@@ -158,7 +159,7 @@ function lasNotas(x: Ctx2D, notas: string, piso: number, t: Tipo): number {
 
 function lasZonas(x: Ctx2D, { zonas }: DatosFicha, m: Marco, FILA: number, t: Tipo) {
   const cols = { zona: 96, material: 655, acabado: 892, color: 1104 }, px = Math.min(42, Math.round(FILA * 0.48));
-  t(700, 44);
+  t('titulo', 46);
   x.fillStyle = TINTA;
   x.fillText('Partes del guante', m.x, m.y + 26);
   t(600, 34);
@@ -280,7 +281,7 @@ function acomodarLogos(x: Ctx2D, { datos, logos }: Ficha, w: number, alto: numbe
 }
 
 function losLogos(x: Ctx2D, { datos }: Ficha, m: Marco, { partes, filas, lado, r }: Acomodo, t: Tipo) {
-  t(700, 44);
+  t('titulo', 46);
   x.fillStyle = TINTA;
   x.fillText('Logos y textos', m.x, m.y + 26);
   let y = m.y + CABEZA_LOGOS;

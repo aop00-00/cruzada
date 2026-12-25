@@ -22,7 +22,7 @@ recortada a 1100 px de alto.
 
 - `npm run molde:provisional`: regenera `public/moldes/agujeta/` a partir de
   `referencia/mapa-zonas.webp`.
-- `npm run iconos`: regenera los íconos de la app desde `referencia/logos/logo-ovalo.png`.
+- `npm run iconos`: regenera los íconos de la app desde `src/marca/ovalo.svg`.
 
 ## Estructura
 
@@ -36,6 +36,7 @@ src/store/     Zustand (diseño con historial, biblioteca, dibujos listos, avanc
 src/ui/        pantallas y componentes; components/21st/ son de 21st.dev, adaptados
 src/ui/ficha.ts fotografía el guante, arma la ficha y la deja lista para compartir
 src/ui/guia/   la guía de flechas: qué señalar (senal.ts), dónde (Guia.tsx) y cómo se ve (Reflector.tsx)
+src/marca/     logotipos oficiales en vector (un color, sin fondo) y la letra de los títulos
 src/pwa/       registro del service worker
 public/moldes/ un molde = una carpeta con molde.json y sus capas por vista
 public/catalogo/ colores y materiales del proveedor; letras para los textos

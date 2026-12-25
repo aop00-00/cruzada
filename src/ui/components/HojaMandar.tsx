@@ -49,7 +49,7 @@ export function HojaMandar({ e: { ruta, diseno, vistas, servicios }, onCerrar }:
       <div className="mandar-marco"><div className="mandar-caja sin-scrollbar" data-escribe={escribe || undefined}>
         <header className="area-titulo flex items-center gap-2 pl-4 pr-2 pt-2">
           <div className="min-w-0 flex-1">
-            <h2 ref={titulo} id="titulo-ficha" tabIndex={-1} className="text-[19px] font-semibold leading-tight outline-none!">Ficha para el proveedor</h2>
+            <h2 ref={titulo} id="titulo-ficha" tabIndex={-1} className="titulo text-[19px] leading-tight outline-none!">Ficha para el proveedor</h2>
             {ruta.mandado && <p className="flex items-center gap-1.5 text-sm leading-5 text-texto-2"><Check size={16} strokeWidth={2.6} aria-hidden />Ya la tienes, y el guante sigue igual</p>}
             {ruta.fichaVieja && <p className="text-sm leading-5 text-texto-2">Cambió desde la última que sacaste</p>}
           </div>

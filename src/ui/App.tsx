@@ -3,6 +3,7 @@ import { cargarMolde } from '../engine';
 import { cargarCatalogo } from '../model/cargar';
 import { registrarPWA } from '../pwa/registro';
 import { useUI } from '../store/ui';
+import { Logotipo } from './components/Logotipo';
 import { NoSePudo, Respaldo } from './components/NoSePudo';
 import { iniciarNavegacion } from './navegacion';
 import { Escena } from './screens/Escena';
@@ -53,7 +54,7 @@ export function App() {
       ) : carga.estado === 'error' ? (
         <NoSePudo titulo="No se pudo abrir el configurador" error={carga.error} />
       ) : (
-        <div className="grid h-full place-items-center text-sm tracking-[0.3em] text-white/50">CRUZADA</div>
+        <div className="grid h-full place-items-center"><Logotipo ancho={200} /></div>
       )}
     </Respaldo>
   );

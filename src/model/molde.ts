@@ -132,8 +132,8 @@ export const Modelo3DSchema = z.object({
   /** Si falta, no se pueden agregar logos ni textos. */
   propios: PropiosSchema.optional(),
   vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par']), giro: grados, inclinacion: grados })).min(1),
-  /** La hoja para el proveedor: qué vistas lleva siempre y el logo de su encabezado. */
-  ficha: z.object({ vistas: z.array(z.string().min(1)).min(1), marca: ruta.optional() }).optional(),
+  /** La hoja para el proveedor: qué vistas lleva siempre. */
+  ficha: z.object({ vistas: z.array(z.string().min(1)).min(1) }).optional(),
 });
 
 export const MoldeSchema = z

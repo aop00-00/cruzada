@@ -24,7 +24,7 @@ export function BarraArriba({ e: { diseno, ruta } }: { e: EstadoEditor }) {
       <div className="flex h-[60px] items-center gap-0.5 pl-1 pr-2">
         <Redondo etiqueta={corrige ? 'Volver a revisar' : pantalla === 'revisar' ? 'Volver al diseño' : 'Mis diseños'} onClick={() => irA(corrige ? 'revisar' : pantalla === 'revisar' ? 'editor' : 'disenos')}><ChevronLeft size={28} strokeWidth={2.2} /></Redondo>
         <button type="button" onClick={() => setMenu(true)} aria-label={`${diseno.nombre}. Opciones del diseño`} className="flex h-12 min-w-0 flex-1 flex-col justify-center rounded-xl px-1 text-left active:bg-white/10">
-          <span className="flex min-w-0 items-center gap-0.5"><span className="truncate text-[17px] font-semibold leading-[22px]">{diseno.nombre}</span><ChevronDown size={16} className="shrink-0 opacity-70" aria-hidden /></span>
+          <span className="flex min-w-0 items-center gap-0.5"><span className="titulo truncate text-[17px] leading-[22px]">{diseno.nombre}</span><ChevronDown size={16} className="shrink-0 opacity-70" aria-hidden /></span>
           <span className={`truncate text-[13px] leading-4 ${guardado === 'error' ? 'font-semibold text-[#ffd0c7]' : 'text-white/75'}`}>{GUARDADO[guardado]}</span>
         </button>
         <button type="button" data-guia="guiame" onClick={() => { cerrarPasos(); encenderGuia(); }} className="flex h-12 w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[13px] font-medium leading-4 active:bg-white/15">
@@ -120,7 +120,7 @@ export const BarraAbajo = forwardRef<HTMLDivElement, PropsBarra>(function BarraA
 
 /** `cede`: es lo único del renglón que se aparta cuando la frase de la guía cae ahí; los botones se quedan. */
 export const Titulo = ({ titulo, detalle, cede = true }: { titulo: ReactNode; detalle: ReactNode; cede?: boolean }) => (
-  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="block truncate text-[16.5px] font-semibold leading-[22px] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
+  <span data-cede-aqui={cede || undefined} className="min-w-0 flex-1"><span className="titulo block truncate text-[16.5px] leading-[22px] max-[389px]:text-[15px]">{titulo}</span><span className="block truncate text-sm leading-[18px] text-texto-2">{detalle}</span></span>
 );
 
 /** Qué parte o qué logo se está cambiando. */
@@ -130,7 +130,7 @@ export function RenglonEditor({ e, modo }: { e: EstadoEditor; modo: Modo }) {
     <div className="flex w-full items-center gap-1 pl-3 pr-1">
       <Titulo titulo={logo.nombre} detalle={ui.yaArrastro ? logo.aplicacion?.detalle : 'Arrástralo a donde quieras'} />
       {logo.elemento && <Redondo etiqueta={`Quitar ${logo.nombre}`} onClick={() => e.propios.eliminar(logo.elemento!)}><Trash2 size={21} strokeWidth={1.9} /></Redondo>}
-      <button type="button" data-guia="listo" onClick={e.soltarLogo} className="h-11 shrink-0 rounded-full bg-white px-5 text-[15px] font-semibold text-tinta active:bg-white/80">Listo</button>
+      <button type="button" data-guia="listo" onClick={e.soltarLogo} className="h-11 shrink-0 rounded-full bg-marca px-5 text-[15px] font-semibold text-white active:brightness-125">Listo</button>
     </div>
   );
   if (modo === 'logos') return <div className="flex w-full px-3"><Titulo titulo="Logos" detalle="Toca uno en el guante o agrega el tuyo" /></div>;

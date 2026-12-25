@@ -1,9 +1,11 @@
 import { Component, type ReactNode } from 'react';
+import { Logotipo } from './Logotipo';
 
 /** Algo no cargó. Instalada en el celular, la app no tiene otra forma de recargarse: por eso el botón. */
 export const NoSePudo = ({ titulo, error }: { titulo: string; error: unknown }) => (
   <div role="alert" className="flex h-full flex-col items-center justify-center p-6 text-center">
-    <p className="text-lg font-semibold">{titulo}</p>
+    <Logotipo ancho={160} />
+    <p className="titulo mt-7 text-xl leading-snug">{titulo}</p>
     <p className="mt-2 max-w-sm text-sm text-neutral-300">Revisa tu conexión a internet o cierra otras apps. Tus diseños siguen guardados en este equipo.</p>
     {error instanceof Error && <p className="mt-2 max-w-sm text-xs text-texto-2 wrap-anywhere">{error.message}</p>}
     <button onClick={() => location.reload()} className="mt-5 h-12 shrink-0 rounded-xl bg-white px-6 font-semibold text-neutral-900">Volver a intentar</button>

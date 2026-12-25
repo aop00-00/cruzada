@@ -21,6 +21,9 @@ export interface ToolbarDockItem {
 /* El recorte casi no rebota: es el resorte del original. */
 const SPRING_CLIP = { type: 'spring' as const, stiffness: 720, damping: 52, mass: 0.7 };
 
+/* Los botones y el riel se reparten igual, para que coincidan. En lo más angosto, según su nombre: por igual, los largos no caben. */
+const LUGAR = 'flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 max-[359px]:min-w-11 max-[359px]:flex-auto';
+
 interface ToolbarDockProps {
   items: ToolbarDockItem[];
   /** El que está abierto; null si ninguno. */
@@ -46,13 +49,13 @@ export function ToolbarDock({ items, active, pinned, label, className }: Toolbar
   useLayoutEffect(() => {
     medir();
     const ro = new ResizeObserver(medir);
-    if (strip.current) ro.observe(strip.current);
+    for (const e of [strip.current, ...btns.current]) if (e) ro.observe(e);
     return () => ro.disconnect();
   }, [medir, items.length]);
   const aparece = visible && !antes.current;
   useLayoutEffect(() => { antes.current = visible; }, [visible]);
 
-  const cara = (i: ToolbarDockItem) => <><span className="block h-[22px] w-[22px] [&>svg]:h-full [&>svg]:w-full">{i.icon}</span><span className="text-[13px] font-medium leading-4">{i.label}</span></>;
+  const cara = (i: ToolbarDockItem) => <><span className="block h-[22px] w-[22px] [&>svg]:h-full [&>svg]:w-full">{i.icon}</span><span className="whitespace-nowrap text-[13px] font-medium leading-4">{i.label}</span></>;
 
   return (
     <div role="toolbar" aria-label={label} className={cn('flex items-stretch', className)}>
@@ -60,7 +63,7 @@ export function ToolbarDock({ items, active, pinned, label, className }: Toolbar
         {items.map((i, n) => (
           <button
             key={i.id} ref={(e) => { btns.current[n] = e; }} type="button" aria-pressed={i.id === active} data-guia={i.guia} onClick={i.onClick}
-            className="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-white/85 transition-[background-color] duration-150 active:bg-white/10"
+            className={`${LUGAR} rounded-2xl text-white/85 transition-[background-color] duration-150 active:bg-white/10`}
           >
             {cara(i)}
           </button>
@@ -71,7 +74,7 @@ export function ToolbarDock({ items, active, pinned, label, className }: Toolbar
           transition={{ opacity: { duration: 0.16 }, clipPath: reduce || aparece ? { duration: 0 } : SPRING_CLIP }}
           className="pointer-events-none absolute inset-0 flex bg-white text-tinta"
         >
-          {items.map((i) => <span key={i.id} className="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1">{cara(i)}</span>)}
+          {items.map((i) => <span key={i.id} className={LUGAR}>{cara(i)}</span>)}
         </m.div>
       </div>
       <span className="mx-1.5 my-3 w-px bg-white/15" aria-hidden />

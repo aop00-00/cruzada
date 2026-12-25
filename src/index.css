@@ -1,20 +1,31 @@
 @import "tailwindcss";
 
-/* Una sola letra para toda la app, de todos los gruesos. Sólo el alfabeto latino: así pesa 33 KB. */
-@font-face {
-  font-family: "Saira Variable";
+/* Libres (OFL) y parecidas a las del manual, Exposure -20 y Apercu, que piden licencia web. Ver DECISIONES.md. Sólo el alfabeto latino: 51 KB las dos. */
+@font-face { /* Los títulos: un solo grueso. Se saca con scripts/letra-titulos.py. */
+  font-family: "Fraunces Suave";
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("@fontsource-variable/saira/files/saira-latin-wght-normal.woff2") format("woff2-variations");
+  src: url("./marca/letras/fraunces-titulos.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2-variations");
 }
 
 @theme {
-  --color-tinta: #0e0f11;
+  /* Marca: Pantone Black 6 C y Pantone 7421 C. El rojo sólo va de fondo con texto blanco: sobre negro no se lee. */
+  --color-tinta: #000002;
+  --color-marca: #901226;
+  /* Neutros de la interfaz. */
   --color-panel: #17181b;
   --color-panel-2: #292b30;
   --color-texto-2: #b6b9c0;
-  --font-sans: "Saira Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-titulo: "Fraunces Suave", Georgia, "Times New Roman", serif;
+  --font-sans: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   /* Nada por debajo de 13 px. */
   --text-xs: 0.8125rem;
 }
@@ -47,6 +58,21 @@ body {
 }
 #root {
   position: relative;
+}
+
+.titulo {
+  font-family: var(--font-titulo);
+  font-weight: 600;
+}
+/* El manual pide no deformarlo: sólo se elige el ancho. */
+.logotipo {
+  display: block;
+  flex-shrink: 0;
+}
+.logotipo svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .pt-seguro {
@@ -193,11 +219,11 @@ dialog::backdrop {
 .grano { opacity: 0.5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); }
 
 /* ---------- Bienvenida ---------- */
-/* El guante se desvanece justo donde empieza la frase, mida lo que mida la pantalla. */
-.portada { --frase: 318px; height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
+/* El guante se desvanece justo donde empieza el logotipo, mida lo que mida la pantalla. */
+.portada { --frase: calc(290px + min(22vw, 100px)); height: 100%; -webkit-mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); mask: linear-gradient(#000 calc(100% - var(--frase) - 90px), transparent calc(100% - var(--frase))); animation: aparece 0.6s ease-out; }
 .portada img { position: absolute; top: 1dvh; left: 52%; height: calc((100dvh - var(--frase)) * 1.28); max-width: none; transform: translateX(-50%); animation: llega 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes llega { from { transform: translateX(-50%) translateY(2.5%) scale(1.035); } }
-.titular { font-size: clamp(2.25rem, 11.4vw, 3rem); font-weight: 650; line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
+.titular { font-size: clamp(2rem, 10.6vw, 3rem); line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
 
 /* Con lugar a lo ancho: la frase a un lado y el guante al otro. Es la misma medida que usa Escena.tsx. */
 @media (orientation: landscape) and (max-height: 500px), (min-width: 760px) {
@@ -205,6 +231,12 @@ dialog::backdrop {
   .bienvenida > .portada img { --alto: min(92dvh, 88vw); top: calc((100dvh - var(--alto)) / 2); left: 50%; height: var(--alto); }
   .bienvenida > div:last-child { width: min(26rem, 44%); margin-block: auto; margin-left: max(0px, calc(50% - 34rem)); }
   .titular { font-size: clamp(2rem, 11dvh, 4rem); }
+}
+@media (orientation: landscape) and (max-height: 500px) { .titular { font-size: clamp(1.75rem, 9dvh, 2.4rem); } }
+/* Donde no caben el logotipo y el guante, basta con el guante: también trae la marca. */
+@media (max-height: 359px), (orientation: portrait) and (max-height: 540px) {
+  .firma { display: none; }
+  .portada { --frase: calc(229px + min(22vw, 100px)); }
 }
 
 /* ---------- Cajón y barra de abajo ---------- */

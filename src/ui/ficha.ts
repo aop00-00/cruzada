@@ -6,6 +6,7 @@ import { datosDeFicha, type LogoDeFicha } from '../model/ficha';
 import { claveDeArte, nombreDeElemento, type Diseno } from '../model/diseno';
 import { resolverEstilos, resolverEstilos3D, resolverLogos3D } from '../model/estilos';
 import { loQueSeManda } from '../model/ruta';
+import logotipo from '../marca/cruzada-boxing.svg?raw';
 import { enLimpio } from '../storage/respaldo';
 import type { Servicios } from './servicios';
 
@@ -96,7 +97,7 @@ async function fotografiar(s: Servicios, d: Diseno, avanzar: (parte: number) => 
       cerca.set(id, { foto: enFoto((await tomar({ logo: id, alto: LADO_LOGO, guante })).lienzo), ...visor.sobreElGuante(id, logos)!, espejo: guante === 'izquierdo' });
       await listo();
     }
-    return { vistas, logos: cerca, marca: await leerMarca(s), sinDibujo, plana: false };
+    return { vistas, logos: cerca, marca: await leerMarca(), sinDibujo, plana: false };
   } catch (e) {
     soltarFotos({ vistas, logos: cerca });
     throw e;
@@ -149,7 +150,7 @@ async function enPlano(s: Servicios, d: Diseno, avanzar: (parte: number) => void
   }
   // Los logos de este guante van pintados en su lugar de siempre: los del cliente, y los que se movieron o van de otra forma, no salen.
   const m = molde.modelo3d, original = (l: LogoDeFicha) => !l.propio && l.original && d.logos[l.id]?.aplicacionId === m?.logos[l.id]?.aplicacion;
-  return { vistas, logos: new Map(), marca: await leerMarca(s), sinDibujo: datosDeFicha(d, molde, catalogo).logos.filter((l) => !original(l)), plana: true };
+  return { vistas, logos: new Map(), marca: await leerMarca(), sinDibujo: datosDeFicha(d, molde, catalogo).logos.filter((l) => !original(l)), plana: true };
 }
 
 /** En qué cuadros de una cuadrícula tiene dibujo una imagen. */
@@ -169,11 +170,13 @@ const enFoto = (imagen: HTMLCanvasElement): Foto => ({ imagen, ancho: imagen.wid
 const soltar = (c: Foto['imagen']) => { if (c instanceof HTMLCanvasElement) c.width = c.height = 0; };
 const soltarFotos = (f: Pick<Fotos, 'vistas' | 'logos'> | null) => { f?.vistas.forEach((v) => soltar(v.foto.imagen)); f?.logos.forEach((l) => l.foto && soltar(l.foto.imagen)); };
 
-/** Sin él la ficha lleva el nombre escrito: no vale la pena dejar de hacerla por eso. */
-async function leerMarca({ molde, urlMolde }: Servicios): Promise<Foto | null> {
-  const archivo = molde.modelo3d?.ficha?.marca, imagen = new Image();
-  if (!archivo) return null;
-  imagen.src = `${urlMolde}/${archivo}`;
+/** Las que usa la ficha: en un lienzo no se cargan solas. */
+const LETRAS = [...[500, 600, 700, 800].map((g) => `${g} 40px "Hanken Grotesk Variable"`), '600 40px "Fraunces Suave"'];
+
+/** El logotipo, en blanco y del tamaño al que se dibuja. Sin él la ficha lleva el nombre escrito: no vale la pena dejar de hacerla por eso. */
+async function leerMarca(): Promise<Foto | null> {
+  const [, w, h] = /viewBox="\S+ \S+ (\S+) (\S+)"/.exec(logotipo)!.map(Number) as [number, number, number], imagen = new Image();
+  imagen.src = `data:image/svg+xml,${encodeURIComponent(logotipo.replace('currentColor', '#fff').replace('<svg ', `<svg width="${w}" height="${h}" `))}`;
   return imagen.decode().then(() => ({ imagen, ancho: imagen.naturalWidth, alto: imagen.naturalHeight }), () => null);
 }
 
@@ -247,7 +250,7 @@ export function useFicha(servicios: Servicios, diseno: Diseno, cual: string) {
       if (!vivo) return;
       primera.current = false;
       olvidar(COMPLETA);
-      const [{ componerFicha }, { plataformaNavegador }] = await Promise.all([import('../engine/exportFicha'), import('../engine'), ...[500, 600, 700, 800].map((g) => document.fonts.load(`${g} 40px "Saira Variable"`).catch(() => null))]);
+      const [{ componerFicha }, { plataformaNavegador }] = await Promise.all([import('../engine/exportFicha'), import('../engine'), ...LETRAS.map((l) => document.fonts.load(l).catch(() => null))]);
       if (!vivo) return;
       const d = actual.current, { vistas, logos, marca } = fotos, hoja = componerFicha(plataformaNavegador, { datos: datosDeFicha(d, servicios.molde, servicios.catalogo), vistas, logos, marca, sinDibujo: fotos.sinDibujo.map((l) => l.id), fecha: new Date() });
       const lista = await aPng(hoja as HTMLCanvasElement, `${enLimpio(d.nombre)}-ficha`);

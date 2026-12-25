@@ -116,7 +116,7 @@ describe('biblioteca de diseños', () => {
     await b.retratos();
     const copia = (await b.duplicar(abierto().id))!, otra = (await b.duplicar(copia.id))!;
     expect([copia.nombre, otra.nombre]).toEqual(['Copia de Diseño 1', 'Copia 2 de Diseño 1']);
-    expect(b.estado.getState().miniaturas[otra.id]).toEqual({ editado: otra.editado, imagen: 'data:,Diseño 1' });
+    expect(b.estado.getState().miniaturas[otra.id]).toMatchObject({ editado: otra.editado, imagen: 'data:,Diseño 1' });
     pintar('oro');
     await b.vaciar();
     expect(b.estado.getState().disenos.find((d) => d.id === copia.id)!.zonas['dorso']!.colorId).toBe('negro');

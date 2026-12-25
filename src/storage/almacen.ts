@@ -14,6 +14,8 @@ export interface Miniatura {
   editado: string;
   /** data: URL */
   imagen: string;
+  /** Con qué versión del guante se tomó: si cambia su aspecto, se vuelve a tomar. */
+  aspecto?: number;
 }
 
 /** Tiempo que se conserva un archivo que ya no usa ningún diseño: en otra ventana todavía se puede deshacer. */

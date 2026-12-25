@@ -220,7 +220,7 @@ function PanelRevisar({ e, nivel }: Props) {
 /** Título de un grupo de la lista, con lo que se puede hacer con todo el grupo. */
 const Cabeza = ({ titulo, accion, guia, onAccion }: { titulo: string; accion?: string; guia?: string; onAccion?(): void }) => (
   <div className="flex min-h-12 items-center gap-2 pl-3 pr-1">
-    <h2 className="min-w-0 flex-1 text-[16.5px] font-semibold leading-5 max-[389px]:text-[15px]">{titulo}</h2>
+    <h2 className="titulo min-w-0 flex-1 text-[16.5px] leading-5 max-[389px]:text-[15px]">{titulo}</h2>
     {accion && <button type="button" data-guia={guia} onClick={onAccion} className="h-11 shrink-0 rounded-full bg-panel-2 px-3.5 text-[15px] font-semibold active:bg-white/20">{accion}</button>}
   </div>
 );

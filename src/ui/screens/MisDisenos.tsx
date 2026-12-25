@@ -9,6 +9,7 @@ import { AvisoActualizacion } from '../components/AvisoActualizacion';
 import { BarraAbajo } from '../components/Barras';
 import { pinturaChica } from '../components/Escenario';
 import { Accion, Hoja } from '../components/Hoja';
+import { Logotipo } from '../components/Logotipo';
 import { MenuDiseno } from '../components/MenuDiseno';
 import { Muestra, PRINCIPAL, Redondo } from '../components/Piezas';
 import { elegirArchivo } from '../elegirArchivo';
@@ -34,8 +35,10 @@ export function MisDisenos({ tono }: { tono(zonas: Diseno['zonas']): string }) {
   return (
     <div className="mis-disenos absolute inset-0 z-10 flex flex-col">
       <header className="pt-seguro">
-        <div className="mx-auto flex h-16 max-w-[1100px] items-center pl-5 pr-2">
-          <h1 ref={titulo} tabIndex={-1} className="flex-1 text-[28px] font-semibold leading-none outline-none!">Mis diseños</h1>
+        {/* 13 px alrededor del logotipo: el área de seguridad del manual para 120 px de ancho. */}
+        <div className="mx-auto flex h-[74px] max-w-[1100px] items-center gap-[13px] pl-[13px] pr-2">
+          <Logotipo />
+          <h1 ref={titulo} tabIndex={-1} className="titulo min-w-0 flex-1 text-right text-[22px] leading-none outline-none! max-[359px]:text-[19px]">Mis diseños</h1>
           <Redondo etiqueta="Importar y exportar" onClick={() => setRespaldo(true)}><Ellipsis size={26} strokeWidth={2.4} /></Redondo>
         </div>
       </header>
@@ -83,7 +86,7 @@ function Banda({ d, hex, onAbrir, onMenu }: { d: Diseno; hex: string; onAbrir():
     <div className="banda relative overflow-hidden rounded-[24px]" style={{ background: pinturaChica(hex) }}>
       <button type="button" onClick={onAbrir} aria-label={`Abrir ${d.nombre}. ${paso}, ${detalle}`} className="flex h-[136px] w-full text-left active:bg-white/5">
         <span className="flex w-[46%] min-w-0 flex-col pb-4 pl-4 pt-4">
-          <span className="line-clamp-2 text-[19px] font-semibold leading-[23px] wrap-anywhere">{d.nombre}</span>
+          <span className="titulo line-clamp-2 text-[19px] leading-[23px] wrap-anywhere">{d.nombre}</span>
           <span className="mt-auto block text-[15px] font-medium leading-5">{paso}</span>
           <span className="block text-sm leading-5 text-white/80">{detalle}</span>
           <span className="mt-2 flex h-1 w-[104px] gap-1" aria-hidden>

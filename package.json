@@ -13,7 +13,6 @@
     "iconos": "tsx scripts/iconos.ts"
   },
   "dependencies": {
-    "@fontsource-variable/saira": "^5.3.1",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
@@ -25,6 +24,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource-variable/hanken-grotesk": "^6.0.0",
     "@gltf-transform/cli": "^4.5.1",
     "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/vite": "^4.3.5",

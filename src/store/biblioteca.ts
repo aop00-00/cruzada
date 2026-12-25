@@ -39,8 +39,9 @@ interface Origen {
 
 export type Biblioteca = ReturnType<typeof crearBiblioteca>;
 
-/** Las primeras miniaturas llevaban fondo gris (JPG): se vuelven a sacar. */
-const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.editado && !m.imagen.startsWith('data:image/jpeg');
+/** Se sube cuando el guante cambia de aspecto aunque el diseño sea el mismo, para volver a tomar las miniaturas. 2: el óvalo con su proporción oficial. */
+const ASPECTO = 2;
+const alCorriente = (m: Miniatura | undefined, d: Diseno) => m?.editado === d.editado && m.aspecto === ASPECTO;
 
 const porFecha = (a: Diseno, b: Diseno) => b.editado.localeCompare(a.editado);
 
@@ -259,7 +260,7 @@ export function crearBiblioteca({ almacen, molde, catalogo, retratar, alFallar, 
   };
 
   async function ponerMiniatura(d: Diseno, imagen: string) {
-    const m = { editado: d.editado, imagen };
+    const m = { editado: d.editado, imagen, aspecto: ASPECTO };
     poner({ miniaturas: { ...leer().miniaturas, [d.id]: m } });
     await almacen.guardarMiniatura(d.id, m);
   }

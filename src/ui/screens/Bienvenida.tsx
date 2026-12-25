@@ -1,3 +1,4 @@
+import { Logotipo } from '../components/Logotipo';
 import { PRINCIPAL } from '../components/Piezas';
 import { elegirArchivo } from '../elegirArchivo';
 import { importar } from '../entregar';
@@ -18,7 +19,9 @@ export function Bienvenida() {
     <main className="bienvenida absolute inset-0 z-10 flex flex-col overflow-hidden">
       <div className="portada absolute inset-0" aria-hidden><img src={PORTADA} alt="" fetchPriority="high" /></div>
       <div className="pb-seguro relative mt-auto px-5">
-        <h1 className="titular">Diseña tu guante tocándolo</h1>
+        {/* Debajo del guante, que es blanco: encima no se lee. */}
+        <div className="firma pb-[13px]"><Logotipo /></div>
+        <h1 className="titulo titular">Diseña tu guante tocándolo</h1>
         {/* Aquí cae la flecha de la guía. */}
         <div className="h-[108px] [@media(max-height:700px)]:h-[100px]" />
         <button type="button" data-guia="nuevo" onClick={() => void abrirDiseno(servicios, null)} className={PRINCIPAL}>Hacer un guante</button>

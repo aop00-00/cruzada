@@ -9,7 +9,7 @@ export function AvisoActualizacion() {
       <span className="grow basis-32">Hay una versión nueva de la app.</span>
       <div className="flex flex-wrap justify-end">
         <button className="min-h-11 px-3 font-medium text-neutral-600" onClick={() => useUI.setState({ actualizar: null })}>Después</button>
-        <button className="min-h-11 rounded-lg bg-neutral-900 px-4 font-semibold text-white" onClick={actualizar}>Actualizar</button>
+        <button className="min-h-11 rounded-lg bg-marca px-4 font-semibold text-white" onClick={actualizar}>Actualizar</button>
       </div>
     </div>
   );

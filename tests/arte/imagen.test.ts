@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abrir, abrirColores, adentro, ajustar, caminos, cercania, componentes, desenfocar, esqueleto } from '../../src/arte/mapas';
-import { paleta } from '../../src/arte/colores';
+import { lejania, paleta } from '../../src/arte/colores';
 import { ErrorDeImagen, preparar } from '../../src/arte/preparar';
 import { elegirTinta, pintarTono } from '../../src/arte/tono';
 import { acercar, hojaDeSvg } from '../../src/arte/imagen';
@@ -151,9 +151,11 @@ describe('preparar una imagen', () => {
       const v = Math.round(claro - ((claro - oscuro) * x) / 199);
       return Math.hypot(x - 100, y - 80) < 60 ? ROJO : [v, v, v, 255];
     });
-    const p = preparar(hoja(250, 208), REGLAS);
-    expect(p.fondo).toBe('orilla');
-    expect([pixel(p.color, 2, 2)[3], pixel(p.color, p.color.ancho - 3, 2)[3]]).toEqual([0, 0]);
+    for (const [claro, oscuro] of [[250, 208], [238, 205]] as const) { // la segunda, con poca luz: la mitad del papel sale gris
+      const p = preparar(hoja(claro, oscuro), REGLAS);
+      expect(p.fondo).toBe('orilla');
+      expect([pixel(p.color, 2, 2)[3], pixel(p.color, p.color.ancho - 3, 2)[3]]).toEqual([0, 0]);
+    }
   });
 
   it('una bandera conserva sus cuadros blancos, pero se pueden quitar', () => {
@@ -233,6 +235,17 @@ describe('colores de una imagen', () => {
       return [10 + 200 * k, 10 + 20 * k, 10 + 20 * k, 255];
     }));
     expect(Math.max(...colores.map((c) => c[0]))).toBeGreaterThan(200);
+  });
+
+  it('un punto de otro color en un escudo lleva su propio hilo', () => {
+    const borde = (d: number) => Math.max(0, Math.min(1, d + 0.5)), mezcla = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i]! - v) * k);
+    for (const punto of [[214, 20, 28], [10, 130, 60]]) {
+      const colores = paleta(pinta(240, 240, (x, y) => {
+        const r = Math.hypot(x - 120, y - 120), [cr, cg, cb] = mezcla(mezcla([18, 38, 110], [255, 255, 255], borde(90 - r)), punto, borde(6 - Math.hypot(x - 120, y - 170)));
+        return [cr!, cg!, cb!, r < 118 ? 255 : 0];
+      }));
+      expect(Math.min(...colores.map((c) => lejania(c, punto)))).toBeLessThan(25);
+    }
   });
 
   it('de un degradado toma el centro de cada parte, no una punta', () => {

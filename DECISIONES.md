@@ -233,7 +233,7 @@ El pellizco para zoom queda para H3.
 - **La imagen se lee a 1600 puntos.** Si el dibujo ocupa poco de una hoja grande, se lee otra
   vez sólo esa parte, para que no llegue borroso.
 - **Un fondo blanco se quita solo** si rodea casi todo el dibujo u ocupa las cuatro esquinas,
-  aunque sea la foto de una hoja con luz dispareja. No si las esquinas son cuadros completos:
+  aunque sea la foto de una hoja con luz dispareja o algo oscura. No si las esquinas son cuadros completos:
   puede ser una bandera o una etiqueta. Ése, uno de otro color o el de una foto lo decide quien
   diseña con un botón. «Quitar huecos» quita también el que quedó encerrado, como el centro de
   una «O». No usa IA: compara colores.

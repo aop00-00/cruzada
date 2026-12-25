@@ -67,21 +67,29 @@ export function paleta(d: Dibujo, maximo = 8): Color[] {
   }
   return centros
     .map((_, i) => ({ c: limpio(puntos.filter((q) => masCercano(q.c, centros) === i)), n: peso[i]! }))
-    .filter((x) => x.n >= total * 0.004)
+    .filter((x) => x.n >= total * 0.001)
     .sort((a, b) => b.n - a.n)
     .map((x) => x.c);
 }
 
-/** El color de un grupo: el de su parte más poblada. El promedio de todo lo ensucian las orillas mezcladas, sobre todo en los detalles chicos. */
+/**
+ * El color de un grupo: el de su parte más poblada. El promedio de todo lo ensucian las orillas mezcladas, sobre todo en los
+ * detalles chicos. Por lo mismo cuenta más un color que se repite mucho que muchos que se repiten poco.
+ */
 function limpio(grupo: { c: Color; n: number }[]): Color {
   let mejor: Color = [0, 0, 0], nota = 0;
   const varios = grupo.slice(0, 80); // los que más se repiten
   for (const a of varios) {
     const s = [0, 0, 0, 0];
-    for (const { c, n } of varios) if (lejania(a.c, c) < MISMO / 2) [c[0], c[1], c[2], 1].forEach((v, i) => (s[i]! += v * n));
-    if (s[3]! > nota) {
-      nota = s[3]!;
-      mejor = [s[0]! / nota, s[1]! / nota, s[2]! / nota];
+    let peso = 0;
+    for (const { c, n } of varios) {
+      if (lejania(a.c, c) > MISMO / 2) continue;
+      [c[0], c[1], c[2], 1].forEach((v, i) => (s[i]! += v * n));
+      peso += n * n;
+    }
+    if (peso > nota) {
+      nota = peso;
+      mejor = [s[0]! / s[3]!, s[1]! / s[3]!, s[2]! / s[3]!];
     }
   }
   return mejor;

@@ -1,6 +1,6 @@
 import type { Dibujo } from '../engine3d/tipos';
 import { cajaVisible, extender, recortar, redimensionar, VISIBLE } from './dibujo';
-import { esClaro, fondoLiso, quitarFondo, type Color } from './fondo';
+import { fondoLiso, quitarFondo, type Color } from './fondo';
 import { elegirTinta, pintarTono, type Tono } from './tono';
 
 /** Qué hacer con el fondo liso de una imagen: dejarlo, quitar el de alrededor, o también el encerrado en los huecos. */
@@ -53,10 +53,13 @@ export function opaca(d: Dibujo): Dibujo {
   return { ...d, datos: s };
 }
 
+/** De aquí para arriba, los tres canales: el papel blanco de una foto con poca luz sale algo gris. */
+const PAPEL = 214;
+
 /** Color del fondo y qué hacer con él. Si no se ha decidido (`pedido`), uno blanco se quita solo. */
 export function decidirFondo(d: Dibujo, pedido?: Fondo | null): { liso: Color | null; fondo: Fondo | null } {
   const f = fondoLiso(d);
-  return { liso: f && f.color, fondo: f && (pedido ?? (f.seguro && esClaro(f.color) ? 'orilla' : 'dejar')) };
+  return { liso: f && f.color, fondo: f && (pedido ?? (f.seguro && Math.min(...f.color) >= PAPEL ? 'orilla' : 'dejar')) };
 }
 
 /** Quita el fondo, recorta lo que sobra y le da tamaño al dibujo. */

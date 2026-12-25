@@ -315,6 +315,6 @@ apartan.
 
 - **La portada sale sólo cuando no hay nada guardado.** Su guante es el de fábrica fotografiado con el
   mismo motor, no una imagen aparte ni hecha con IA.
-- **El guante 3D se empieza a cargar después de la portada,** para no hacerla esperar.
+- **El guante 3D se empieza a cargar después de la portada o de la lista,** para no hacerlas esperar.
 - **Sin WebGL** la app usa el guante plano: se pintan y se revisan sus dos lados, y no se ofrecen
   logos. La guía se adapta.

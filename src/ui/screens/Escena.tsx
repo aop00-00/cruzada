@@ -65,7 +65,7 @@ export function Escena() {
     dondeAntes.current = donde;
   }, [donde]);
 
-  const elGuante = useEsperar(pantalla !== 'bienvenida'), listo = ruta.actual === 'mandar', enColumna = alLado && conGuante;
+  const elGuante = useEsperar(conGuante), listo = ruta.actual === 'mandar', enColumna = alLado && conGuante;
   const texto = textoQueSeEscribe(e);
   const controles = enEditor ? (
     <BarraAbajo ref={barra} enColumna={enColumna} abierta={abierto} renglon={<RenglonEditor e={e} modo={modo} />}><Dock e={e} modo={modo} /></BarraAbajo>
@@ -170,7 +170,7 @@ function useLienzo({ W, H, techo, barra }: Medidas, alLado: boolean) {
   return { caja, fijar, mover };
 }
 
-/** Falso hasta que la página termine de cargar, salvo que ya haga falta: el guante 3D no compite con la portada. */
+/** Falso hasta que la página termine de cargar, salvo que ya haga falta: el guante 3D no compite con la portada ni con la lista. */
 function useEsperar(yaHaceFalta: boolean): boolean {
   const [si, setSi] = useState(yaHaceFalta);
   useEffect(() => {

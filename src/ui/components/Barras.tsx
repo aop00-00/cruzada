@@ -112,7 +112,7 @@ interface PropsBarra {
 /** La barra: un renglón que dice qué se está cambiando (si hace falta) y, debajo, los controles. Es la misma en todas las pantallas. */
 export const BarraAbajo = forwardRef<HTMLDivElement, PropsBarra>(function BarraAbajo({ renglon, abierta = false, enColumna = false, children }, ref) {
   return (
-    <div ref={ref} data-barra data-abierta={abierta || undefined} className={enColumna ? 'shrink-0 px-2' : 'barra absolute inset-x-0 bottom-0 z-30 px-2'}>
+    <div ref={ref} tabIndex={-1} role="group" aria-label="Controles" data-barra data-abierta={abierta || undefined} className={`outline-none! ${enColumna ? 'shrink-0 px-2' : 'barra absolute inset-x-0 bottom-0 z-30 px-2'}`}>
       <div className={enColumna ? 'py-1.5' : 'mx-auto max-w-[480px] rounded-[26px] bg-panel p-1.5'}>
         {renglon && <div data-linea="barra" className="linea flex h-[54px] items-center">{renglon}</div>}
         {children}

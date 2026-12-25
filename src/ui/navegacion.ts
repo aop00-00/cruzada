@@ -45,18 +45,21 @@ let ignorando = false;
 
 /**
  * Quien toca dos veces seguidas le daría a lo que quedó debajo del dedo: pintaría una zona al abrir un diseño, o confirmaría «Eliminar».
- * Ese segundo toque no cuenta, salvo que siga ahí lo mismo (deshacer varias veces).
+ * Ese segundo toque no cuenta, salvo que siga ahí lo mismo (deshacer varias veces), aunque el panel lo haya vuelto a dibujar.
  */
 function ignorarSegundo(e: MouseEvent) {
   if (e.type === 'click' && !e.detail) return; // del teclado o de un lector de pantalla
   const t = e.target as Element, en = t.closest('button') ?? t;
   // `timeStamp` es la hora del toque, no la de cuando se atiende: en un equipo lento el aviso llega tarde.
-  if (e.type === 'pointerdown') ignorando = !!toque && en !== toque.en && e.timeStamp - toque.hora < 350 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 24;
+  if (e.type === 'pointerdown') ignorando = !!toque && !esElMismo(en, toque.en) && e.timeStamp - toque.hora < 350 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 24;
   if (ignorando) {
     e.stopPropagation();
     e.preventDefault();
   } else if (e.type === 'click') toque = { hora: e.timeStamp, x: e.clientX, y: e.clientY, en };
 }
+
+const nombre = (e: Element) => e.getAttribute('aria-label');
+const esElMismo = (a: Element, b: Element) => a === b || (!!nombre(a) && nombre(a) === nombre(b));
 
 export function irAMisDisenos() {
   if ((history.state as Paso | null)?.desdeLista) return history.back();

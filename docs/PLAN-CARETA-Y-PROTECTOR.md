@@ -87,6 +87,11 @@ Cada producto es una carpeta `public/moldes/<id>/` con `molde.json` y `3d/`. El 
 - `piezas[].tipo` agrega `tela` (resorte y correas: lleva UV en unidades y `textura` repetible, RG normal y B
   altura; `escalaTextura` = repeticiones por unidad) y `herraje` (hebillas: plástico o metal liso, color fijo).
 - `vivo` es piel que no recibe logos; `piel` sí los recibe.
+- `modelo3d.estudio` (nuevo, opcional): la luz propia del producto, medida contra sus fotos. Lleva `fondo`, `cajas`
+  (lámparas), `orilla`, `clave`, `difusa`, `claros`, `sombra` y `metalNegro`. Sin él, el producto se ve con la luz del
+  guante, que no cambió. Con él, las agujetas enseñan su trenza y el óvalo de hule lleva su costura alrededor.
+- `piezas[].pulido` (nuevo, opcional, 0 a 1): cuánto brilla un ribete, como el cuero rojo de las fotos. No cambia su
+  color, no actúa en mate y en negro va a la cuarta parte para que no se vea gris. Sólo cuenta si hay `estudio`.
 - Las rutas pueden apuntar a otro molde (`../agujeta/3d/grano.webp`) para no duplicar archivos.
 - Peso por producto: GLB ≤ 1.3 MB con meshopt y ≤ 150 mil triángulos.
 

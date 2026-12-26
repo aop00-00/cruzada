@@ -13,6 +13,8 @@ export interface Pieza3D {
   textura?: string;
   /** Tela: cuántas veces se repite su textura en cada unidad. */
   escalaTextura?: number;
+  /** De 0 a 1: cuánto brilla como vivo pulido, con un reflejo angosto de su mismo tono. En mate no se nota. Sólo si el producto trae su estudio. */
+  pulido?: number;
 }
 
 export type Vec3 = [number, number, number];

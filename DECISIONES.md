@@ -444,6 +444,15 @@ El plan y el contrato entre los modelos y la app están en [docs/PLAN-CARETA-Y-P
   - En la ficha, el punto de cada línea se queda fuera del logo, las puntas se apartan entre sí y lo que apenas asoma en
     una vista se numera sólo en la otra.
   - Los nombres largos van en dos renglones, porque el final dice de qué lado es la parte.
+- **La careta y el protector llevan su propia luz de estudio,** medida contra las fotos: con la del guante el negro salía
+  plano. El negro no se aclaró; lo que cambia son los reflejos.
+- **Los ribetes brillan, las cintas de las orejas casi no.** Con el mismo brillo la cinta parecía ampollada y su cara de
+  adentro se veía rosa.
+- **El rojo es el del catálogo** (`#C8102E`), aunque el de las fotos se ve más vivo. Falta que Iván diga cuál es.
+- **El resorte del protector va cosido sobre el ribete de atrás,** como en la foto de la espalda. De lado asoma de él una
+  línea negra delgada que la foto no enseña.
+- **La silueta de los costados del protector pasa apenas** (0.951 con mínimo de 0.95): si se mueven las correas o el corte
+  de la pierna, hay que volver a correr `verificar.py`.
 - **Con menos de 360 px de ancho,** «Guíame» queda sólo con su ícono, para que quepa el nombre del diseño. Vale para los tres.
 - **Sin WebGL sólo se diseña el guante.** La careta y el protector no tienen respaldo plano: se ven apagados, con la
   razón escrita, y sus diseños guardados no se pierden.

@@ -82,9 +82,11 @@ VENT = toca('frente', _v, -_hv); VENT[:, 1] += .22 * np.clip((5.2 - VENT[:, 1]) 
 VENT[0, 0] = VENT[-1, 0] = UF
 # costuras
 C_LADO = curva(de_lado([(702, 168), (676, 196), (654, 232), (645, 270), (642, 330), (644, 400), (650, 470), (654, 560), (650, 650), (637, 750), (627, 850), (626, 940), (631, 1050)]), 500)     # pomulo con panel de la oreja
-C_FRENTE = curva(np.r_[de_lado([(748, 160), (775, 190), (810, 238), (846, 300), (876, 366), (896, 430), (906, 480)]), VENT[[np.argmin(np.linalg.norm(VENT - toca('frente', [(258, 511)], -.97), axis=1))]]], 400)     # frente con pomulo
+# frente con pomulo: arriba manda la foto de lado y abajo la de frente, donde baja en diagonal hacia la esquina de la ventana
+C_FRENTE = curva(np.r_[de_lado([(748, 160), (775, 190), (810, 238), (843, 300)]), toca('frente', [(171, 340), (187, 393), (206, 440), (228, 482)], -.08), VENT[[np.argmin(np.linalg.norm(VENT - toca('frente', [(258, 511)], -.97), axis=1))]]], 400)
 C_TIRA = curva(de_lado([(262, 180), (260, 240), (256, 330), (252, 450), (250, 600), (249, 830)]), 200)     # tira de la agujeta
 C_CORTA = curva(de_lado([(334, 740), (343, 790), (348, 830), (351, 900), (352, 960)]), 80)     # costura corta bajo la oreja
+OVALO = dict(y=9.30, ax=2.311, bx=1.1126)      # ovalo del frente: altura del centro y semiejes. El blanco mide .365 del ancho de la careta, como en la foto de frente
 # oreja en el marco de la foto de lado: dona (contorno de fuera) y hoyo de almendra
 DONA = (de_lado([(483, 581)])[0] - [.16, 0], 2.78, 3.93)      # centro (u, y) y semiejes en u y en y
 CINTA_Y = 6.58     # centro de la cinta: entre lo que dicen la foto de lado y la de atras

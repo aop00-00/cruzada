@@ -18,6 +18,8 @@ export interface MaterialPieza {
   material: MeshPhysicalMaterial;
   pulso: { value: number };
   relieve: { value: number };
+  /** Cuánto se refuerza el reflejo de la lámpara en un vivo pulido (ver `Pieza3D.pulido`). */
+  pulido: { value: number };
 }
 
 /** Superficies de las piezas que no llevan acabado elegible. */
@@ -101,14 +103,17 @@ export function fragPiel(relieve = '', arrugas = '1.0') {
 `;
 }
 
+/** Con estudio propio, el cordón es trenza brillante: sus hilos se ven uno por uno aunque sea negro. Sin él, el del guante. */
+const CORDON: Partial<Superficie> = { rugosidad: 0.42, metal: 0, barniz: 0, lustre: 0.1, relieve: 1 };
+
 /** Trenza de la agujeta sobre su propio mapeo (u a lo largo, v alrededor). */
-const FRAG_TRENZA = /* glsl */ `
+const fragTrenza = (fuerza: string) => /* glsl */ `
 {
   vec3 t = texture2D(uGrano, vec2(vUvPieza.x * 1.35, vUvPieza.y * 2.0)).xyz;
   vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
   vec2 s0 = dFdx(vUvPieza), s1 = dFdy(vUvPieza);
   vec3 T = normalize(q0 * s1.y - q1 * s0.y + vec3(1e-6)), B = normalize(-q0 * s1.x + q1 * s0.x + vec3(1e-6));
-  normal = normalize(normal + (T * (t.x - 0.5) + B * (t.y - 0.5)) * 1.5);
+  normal = normalize(normal + (T * (t.x - 0.5) + B * (t.y - 0.5)) * ${fuerza});
   cavidad = 0.62 + 0.45 * t.z;
 }
 `;
@@ -203,7 +208,7 @@ const FRAG_PULSO = /* glsl */ `
 /** `escala`: repeticiones por unidad de la textura de una tela. */
 export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPiel, textura?: Texture, escala = 1): MaterialPieza {
   const pulso = { value: 0 };
-  const relieve = { value: 1 };
+  const relieve = { value: 1 }, pulido = { value: 0 };
   // clearcoat y sheen arrancan en >0 para que three compile una sola variante: cambiar de acabado no recompila.
   const material = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, clearcoat: 0.001, sheen: 0.001, sheenRoughness: 0.45, envMapIntensity: 1 });
   if (tipo === 'satin') {
@@ -216,7 +221,8 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
   if (tipo === 'hule') material.map = textura ?? null;
   const v = tex.ventana;
   const esPiel = tipo === 'piel' || tipo === 'vivo';
-  const detalle = esPiel ? fragPiel() : tipo === 'agujeta' ? FRAG_TRENZA : tipo === 'hule' ? FRAG_HULE : tipo === 'tela' && textura ? FRAG_TELA : '';
+  const brilla = esPiel && !!tex.estudio;
+  const detalle = esPiel ? fragPiel() : tipo === 'agujeta' ? fragTrenza(tex.estudio ? '2.6' : '1.5') : tipo === 'hule' ? FRAG_HULE : tipo === 'tela' && textura ? FRAG_TELA : '';
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       uPieza: { value: matriz },
@@ -226,7 +232,7 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
       uVentana: { value: new Vector4(...v) },
       uRelieve: relieve,
       uPulso: pulso,
-    }, esPiel ? uniformesDeLados(tex) : {});
+    }, esPiel ? uniformesDeLados(tex) : {}, brilla ? { uPulido: pulido } : {});
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
       .replace(
@@ -240,12 +246,12 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
         #endif`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${esPiel && tex.lados ? DECL_LADOS : ''}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${esPiel && tex.lados ? DECL_LADOS : ''}${brilla ? 'uniform float uPulido;\n' : ''}`)
       .replace('#include <map_fragment>', tipo === 'hule' ? 'diffuseColor.rgb *= vec3(texture2D(map, vMapUv).r);' : '#include <map_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${detalle}\ndiffuseColor.rgb *= cavidad;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_PULSO}`)
-      .replace('#include <aomap_fragment>', FRAG_OCLUSION);
+      .replace('#include <aomap_fragment>', brilla ? `${FRAG_OCLUSION}\nreflectedLight.directSpecular *= 1.0 + uPulido * 7.0;` : FRAG_OCLUSION);
     // El detalle se calcula después de leer la rugosidad: el grano la varía un poco, como la piel real.
     if (esPiel) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', 'roughnessFactor = clamp(roughnessFactor - altoGrano * 0.22 * uRelieve, 0.05, 1.0);\n#include <lights_physical_fragment>');
   };
@@ -258,10 +264,10 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
   }
   material.customProgramCacheKey = () => `cruzada-${tipo}${textura ? '-t' : ''}`;
   if (tipo === 'vivo') relieve.value = 0.5;
-  return { material, pulso, relieve };
+  return { material, pulso, relieve, pulido };
 }
 
-const tmp = new Color();
+const tmp = new Color(), blanco = new Color(1, 1, 1);
 
 /** El color con el que refleja una piel. Un negro metálico no es negro puro sino gris muy oscuro: sólo si el producto trae su estudio. */
 export function colorDePiel(c: Color, color: string, metal: number, estudio?: Estudio3D): Color {
@@ -271,13 +277,28 @@ export function colorDePiel(c: Color, color: string, metal: number, estudio?: Es
   return c.setRGB(c.r + k, c.g + k, c.b + k);
 }
 
-export function aplicarSuperficie(m: MaterialPieza, tipo: TipoPieza, color: string, sup: Superficie | null, estudio?: Estudio3D) {
-  const s = { rugosidad: 0.55, metal: 0, barniz: 0, rugosidadBarniz: 0.1, lustre: 0, relieve: 1, ...(sup ?? {}), ...(FIJAS[tipo] ?? {}) };
+export function aplicarSuperficie(m: MaterialPieza, tipo: TipoPieza, color: string, sup: Superficie | null, estudio?: Estudio3D, pulido = 0) {
+  const s: Superficie = { rugosidad: 0.55, metal: 0, barniz: 0, rugosidadBarniz: 0.1, lustre: 0, relieve: 1, ...(sup ?? {}), ...((tipo === 'agujeta' && estudio ? CORDON : FIJAS[tipo]) ?? {}) };
   const mat = m.material;
   colorDePiel(mat.color, color, s.metal, estudio);
   mat.roughness = s.rugosidad;
   // La piel acabada refleja más que un plástico: brillos suaves pero visibles. El tejido, más: son miles de hilos que brillan cada uno.
   mat.ior = tipo === 'tela' ? 2.1 : tipo === 'piel' || (tipo === 'vivo' && estudio) ? 1.75 : 1.5;
+  if (estudio) {
+    if (tipo === 'agujeta') mat.ior = 1.75;
+    // Pulido: refleja más y en una franja angosta, teñida como el cuero rojo de las fotos. No cambia el color ni toca a las demás pieles.
+    // En mate no hay pulido, y en un vivo negro va a la cuarta parte: con todo se vería gris.
+    const tono = tmp.set(color).clone(), max = Math.max(tono.r, tono.g, tono.b, 1e-3);
+    const k = pulido * Math.max(0, Math.min(1, (0.66 - s.rugosidad) / 0.06)) * (1 - s.metal) * (0.25 + 0.75 * Math.min(1, max / 0.3));
+    if (k) {
+      tono.multiplyScalar(1 / max).lerp(blanco, 0.2);
+      s.relieve *= 1 - 0.6 * k; // el grano partiría el reflejo en manchas
+      mat.roughness = Math.min(s.rugosidad, s.rugosidad + (0.3 - s.rugosidad) * k);
+      mat.ior += (2.333 - mat.ior) * k;
+    }
+    mat.specularColor.copy(blanco).lerp(tono, k);
+    m.pulido.value = k;
+  }
   mat.metalness = s.metal;
   mat.clearcoat = Math.max(0.001, s.barniz);
   mat.clearcoatRoughness = s.rugosidadBarniz;

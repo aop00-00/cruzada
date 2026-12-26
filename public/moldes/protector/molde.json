@@ -208,12 +208,12 @@
       "tinteBrillo": 0,
       "gradiente": 0,
       "superficie": {
-        "rugosidad": 0.88,
+        "rugosidad": 0.85,
         "metal": 0,
         "barniz": 0,
         "rugosidadBarniz": 0.5,
-        "lustre": 0,
-        "relieve": 1.1
+        "lustre": 0.02,
+        "relieve": 0.6
       }
     },
     {
@@ -321,7 +321,8 @@
       },
       "z03": {
         "zona": "ribete",
-        "tipo": "vivo"
+        "tipo": "vivo",
+        "pulido": 1
       },
       "z04": {
         "zona": "lenguetas",
@@ -438,14 +439,14 @@
         "relieve": "../agujeta/3d/logo-espada-relieve.webp",
         "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
         "centro": [
-          -6.76,
+          -6.787,
           11.2,
-          1.397
+          1.401
         ],
         "eje": [
-          -0.979,
-          0.075,
-          0.191
+          -0.977,
+          0.1,
+          0.19
         ],
         "medida": [
           1.039,
@@ -572,14 +573,14 @@
         "id": "lado-derecho",
         "nombre": "Derecha",
         "guante": "unico",
-        "giro": 84,
+        "giro": 81,
         "inclinacion": 1
       },
       {
         "id": "lado-izquierdo",
         "nombre": "Izquierda",
         "guante": "unico",
-        "giro": -84,
+        "giro": -81,
         "inclinacion": 1
       },
       {
@@ -607,36 +608,36 @@
     },
     "estudio": {
       "fondo": [
-        0.37,
-        0.28,
-        0.35
+        0.33,
+        0.17,
+        0.33
       ],
       "cajas": [
         {
           "nombre": "lateral izquierda",
           "lugar": [
-            -23,
-            -6,
-            20
+            -25,
+            3,
+            15
           ],
           "medida": [
-            18,
-            34
+            9,
+            30
           ],
-          "intensidad": 2.7
+          "intensidad": 7.6
         },
         {
           "nombre": "lateral derecha",
           "lugar": [
-            23,
-            -6,
-            20
+            25,
+            3,
+            15
           ],
           "medida": [
-            18,
-            34
+            9,
+            30
           ],
-          "intensidad": 2.5
+          "intensidad": 5
         },
         {
           "nombre": "frontal baja",
@@ -662,7 +663,7 @@
             30,
             10
           ],
-          "intensidad": 0.9
+          "intensidad": 1.5
         },
         {
           "nombre": "contraluz izquierdo",
@@ -693,8 +694,8 @@
       ],
       "orilla": 0.6,
       "clave": 0.5,
-      "difusa": 1.5,
-      "claros": 0.95,
+      "difusa": 1.68,
+      "claros": 1.02,
       "sombra": 0.5,
       "metalNegro": 0.07
     }

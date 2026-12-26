@@ -63,8 +63,8 @@ def todas(S, malla_):
         s = np.linspace(-3, 3, 241); d = np.stack([F.d_ext(*en3(a, np.full(len(a), k)).T)[0] for k in s]) - h; j = np.argmax(d > 0, 0); n = np.arange(len(a)); return s[j - 1] + (s[j] - s[j - 1]) * (-d[j - 1, n]) / (d[j, n] - d[j - 1, n] + 1e-9)
     s0 = gaussian_filter1d(cruza(al, .30), 9, mode='wrap'); B = en3(al + nh * .02, s0); NB = F.sup(*(lambda d, th: (F.u_de_th(th), B[:, 1]))(*F.d_ext(*B.T)))[1]; nm = uni(gaussian_filter1d(uni(NA + NB), 14, axis=0, mode='wrap'))
     ct = np.cos(t); nm = uni(nm + (.85 * np.clip(ct, 0, 1) ** 1.5)[:, None] * np.array([1., 0, .30]))      # adelante la dona sube derecho hacia afuera: asi la cinta queda plana, viendo hacia atras, como en la foto de atras
-    ph = np.r_[np.linspace(0, np.pi, 17), [np.pi] * 2]; alto = .72 + .06 * ct - .20 * np.clip(-ct, 0, 1) ** 2; fr = gaussian_filter1d(rng_(3).normal(size=(nt * 3, 4)), 1., axis=0, mode='wrap')
-    w = (1 - np.cos(ph)) / 2; w = w ** .92; hh = np.sin(ph) ** .80; ba = np.linspace(0, 1, 19)
+    ph = np.r_[np.linspace(0, np.pi, 17), [np.pi] * 2]; alto = .71 + .06 * ct - .20 * np.clip(-ct, 0, 1) ** 2; fr = gaussian_filter1d(rng_(3).normal(size=(nt * 3, 4)), 1., axis=0, mode='wrap')
+    w = (1 - np.cos(ph)) / 2; w = w ** .92; hh = np.sin(ph) ** .67; ba = np.linspace(0, 1, 19)
     # frunces: la piel se junta hacia el hoyo; mas marcados en la mitad de adentro
     fase = np.cumsum(1 + .55 * gaussian_filter1d(rng_(5).normal(size=nt), 5, mode='wrap') / .35); fase *= 2 * np.pi * 58 / fase[-1]; fru = (1 - 2 * np.abs(np.sin(fase / 2)) ** .7) * (.7 + .5 * gaussian_filter1d(rng_(6).normal(size=nt), 3, mode='wrap') / .3)
     G = np.zeros((nt, len(ph), 3))
@@ -121,11 +121,16 @@ def todas(S, malla_):
     ue = lambda px_: float(F.de_lado([(px_, 180)])[0, 0]); hil = []
     def presilla(u, d, largo_, alto_, ancho=1.50, lado=1):
         y = float(ZT(u)); p = F.fondo(np.array([u]), np.array([y]), np.array([-.42]), lado)[0]; d = np.array([d[0] * lado, 0, d[1]]); d /= np.linalg.norm(d); w = np.array([d[2], 0, -d[0]]); up = np.array([0, 1., 0]); L_ = largo_
-        c = np.array([[.02, -.40], [.0, -.08], [.06, .32 * alto_], [.34, .76 * alto_], [.84, alto_], [max(L_ - 1.05, 1.02), alto_ * 1.03], [L_ - .34, alto_ * .90], [L_, alto_ * .50], [L_ - .34, alto_ * .10], [L_ - 1.05, -.05], [L_ * .30, -.12], [.24, -.24], [.18, -.40]]); c = curva(c, 300); c = remuestrea(c, .13)
-        C3 = p + c[:, :1] * d + c[:, 1:] * up; tt = uni(np.gradient(C3, axis=0)); nn = uni(np.cross(tt, w)); nn = nn if (nn[len(nn) // 4] @ up) > 0 else -nn; m = ancho / 2
-        pf = [(-m, 0), (-m, .035), (-m * .8, .045), (-m * .4, .06), (0, .065), (m * .4, .06), (m * .8, .045), (m, .035), (m, 0), (m, -.035), (m * .4, -.035), (-m * .4, -.035), (-m, -.035)]
-        G = np.stack([C3 + w * a + nn * h_ for a, h_ in pf], 1); s_ = sabana(G, True); ref = np.stack([nn * np.sign(h_ + 1e-6) for a, h_ in pf], 1); cor.append(s_ if (s_[2] * ref.reshape(-1, 3)).sum() > 0 else (s_[0], s_[1][:, ::-1], -s_[2], s_[3]))
-        for sg in (-1, 1): vivos.append(tubo(C3 + w * sg * (m + .02), .105, .105, lados=8, fuera=nn)); k = slice(4, len(C3) * 45 // 100); hil.append((C3[k] + w * sg * (m - .15) + nn[k] * .056, nn[k]))
+        c = np.array([[.02, -.40], [.0, -.08], [.06, .32 * alto_], [.34, .76 * alto_], [.84, alto_], [max(L_ - 1.05, 1.02), alto_ * 1.03], [L_ - .34, alto_ * .90], [L_, alto_ * .50], [L_ - .34, alto_ * .10], [L_ - 1.05, -.03], [L_ * .30, -.05], [.17, -.11], [.04, -.42]]); c = curva(c, 600); l = largo(c) + .16 * np.r_[0, np.cumsum(np.abs(np.diff(np.unwrap(np.arctan2(*np.gradient(c, axis=0).T[::-1])))))]; q = np.linspace(0, l[-1], int(l[-1] / .155) + 1); c = np.stack([np.interp(q, l, c[:, k]) for k in (0, 1)], 1)      # mas puntos donde dobla
+        # los pies siguen la orilla de la careta a todo lo ancho: asi las puntas de los vivos quedan metidas en el acolchado, sin munones a la vista
+        cae = 1 - paso(c[:, :1] / (.8 * L_)); s = np.linspace(-1.6, 1.6, 321)
+        def en_(a):
+            h_, th = F.d_ext(*(p + w * a + d * s[:, None]).T); i = np.argmin(np.abs(h_ + .42) + .02 * np.abs(s)); return p + w * a + (c[:, :1] + s[i] * cae) * d + (c[:, 1:] + (float(ZT(F.u_de_th(th[i]))) - y) * cae) * up
+        C3 = en_(0.); tt = uni(np.gradient(C3, axis=0)); nn = uni(np.cross(tt, w)); nn = nn if (nn[len(nn) // 4] @ up) > 0 else -nn; m = ancho / 2
+        pf = [(-m, 0), (-m, .045), (-m * .8, .062), (-m * .4, .08), (0, .085), (m * .4, .08), (m * .8, .062), (m, .045), (m, 0), (m, -.035), (m * .4, -.035), (-m * .4, -.035), (-m, -.035)]
+        G = np.stack([en_(a) + nn * h_ for a, h_ in pf], 1); s_ = sabana(G, True); ref = np.stack([nn * np.sign(h_ + 1e-6) for a, h_ in pf], 1); cor.append(s_ if (s_[2] * ref.reshape(-1, 3)).sum() > 0 else (s_[0], s_[1][:, ::-1], -s_[2], s_[3]))
+        for sg in (-1, 1):
+            q = en_(sg * (m + .02)); vivos.append(tubo(q, .095, .095, lados=8, fuera=nn)); k = slice(4, len(C3) * 45 // 100); hil.append((en_(sg * (m - .15))[k] + nn[k] * .072, nn[k])); assert S.sdf(q[[0, -1]]).max() < -.09, 'punta de vivo a la vista'
         cen.append((p + d * (L_ - .62) + up * (alto_ - .30), w * (1 if w[2] >= 0 else -1), ancho))
     ub, uf = ue(378), ue(745)
     for s in (1, -1): presilla(ub, (-.72, .69), 2.25, 12.76 - float(ZT(ub)), lado=s); presilla(uf, (-.94, -.34), 1.95, 12.76 - float(ZT(uf)), lado=s)
@@ -140,12 +145,12 @@ def todas(S, malla_):
     for _ in range(80): d, i = a.query(c); h = (c - a.data[i]) / (d[:, None] + 1e-6) * np.clip(.21 - d, 0, None)[:, None]; c = gaussian_filter1d(c + h, .9, axis=0, mode='wrap')
     c = remuestrea(np.r_[c, c[:1]], .13)[:-1]; CORDON = c; lz.append(tubo(c, .175, .175, lados=12, cerrado=True, fuera=np.tile([0, 1., 0], (len(c), 1)))); P['correas'] = deTubo(suma(*cor))
     P['agujetas'] = dict(deTubo(suma(*lz)), cordon=CORDON); log('agujetas y correas')
-    # solapa de adentro en las esquinas de atras
-    us = np.linspace(.44, 3.1, 40); yt = np.interp(us, [.44, .62, .95, 1.5, 2.3, 3.1], [11.45, 11.88, 12.12, 12.18, 11.98, 11.40]); yt = gaussian_filter1d(yt, 2, mode='nearest'); sol = []
+    # solapa de adentro en las esquinas de atras; termina bajo el pie de la correa, que le tapa la punta
+    us = np.linspace(.44, 4.15, 56); yt = np.interp(us, [.44, .62, .95, 1.5, 2.3, 3.1, 3.6, 4.15], [11.45, 11.88, 12.12, 12.18, 11.98, 11.52, 11.40, 11.36]); yt = gaussian_filter1d(yt, 2, mode='nearest'); sol = []
     G = []
-    for k_, hh_ in ((0, -.62), (1, -.76)): G.append(np.stack([F.fondo(us, np.full(40, 9.6) + (yt - 9.6) * f_, hh_ + .42 * (1 - f_) ** 2) for f_ in (0, .4, .8, 1)] if k_ == 0 else [F.fondo(us, np.full(40, 9.6) + (yt - 9.6) * f_, hh_ + .42 * (1 - f_) ** 2) for f_ in (1, .8, .4, 0)], 1))
+    for k_, hh_ in ((0, -.62), (1, -.76)): G.append(np.stack([F.fondo(us, np.full(56, 9.6) + (yt - 9.6) * f_, hh_ + .42 * (1 - f_) ** 2) for f_ in (0, .4, .8, 1)] if k_ == 0 else [F.fondo(us, np.full(56, 9.6) + (yt - 9.6) * f_, hh_ + .42 * (1 - f_) ** 2) for f_ in (1, .8, .4, 0)], 1))
     G = np.concatenate(G, 1); s_ = sabana(G, True); nf = F.sup(us, yt)[1]; s_ = s_ if (s_[2].reshape(G.shape)[:, 1] * nf).sum() > 0 else (s_[0], s_[1][:, ::-1], -s_[2], s_[3]); k_ = P['forro']; P['forro'] = deTubo(suma((k_['v'], k_['f'], k_['n']), s_, espejo(s_)))
-    c = np.r_[F.fondo(us[:1], np.linspace(9.6, yt[0], 8)[:-1], -.69 + .42 * np.linspace(1, 0, 8)[:-1] ** 2), F.fondo(us, yt, -.69), F.fondo(us[-1:], np.linspace(yt[-1], 9.6, 9)[1:], -.69 + .42 * np.linspace(0, 1, 9)[1:] ** 2)]; c = remuestrea(suave(c, 1), .12); t_ = tubo(c, .12, .12, lados=8, fuera=np.tile([.4, .3, -1.], (len(c), 1))); vivos += [t_, espejo(t_)]
+    c = np.r_[F.fondo(us[:1], np.linspace(9.6, yt[0], 8)[:-1], -.69 + .42 * np.linspace(1, 0, 8)[:-1] ** 2), F.fondo(us, yt, -.69), F.fondo(us[-1:], yt[-1] - np.linspace(0, .75, 9)[1:], -.69 + .42 * paso(np.linspace(0, 1, 9)[1:]))]; c = remuestrea(suave(c, 1), .12); t_ = tubo(c, .12, .12, lados=8, fuera=np.tile([.4, .3, -1.], (len(c), 1))); vivos += [t_, espejo(t_)]
     P['ribete'] = deTubo(suma(*vivos)); P['ribete']['orilla'] = len(vivos[0][0])      # vertices del lazo de la orilla; lo demas es de las correas
 
     # ---------- puntadas, del color de la zona donde van ----------
@@ -193,7 +198,7 @@ def igual(N, n, m):
 def cruza1(S, p, e):
     """s donde el rayo p + s e pasa de fuera al interior de la careta, del lado del forro."""
     s = np.linspace(.6, -2.6, 321); q = p + s[:, None] * e; d, th = F.d_ext(*q.T); g_ = -(d + lee(C.GRUESO, F.u_de_th(th), q[:, 1])); return s[np.argmax(g_ > 0)]
-OV = dict(y=9.25, ax=2.15, bx=1.035)
+OV = F.OVALO
 def ovalo(S):
     """Hule con volumen, igual al del guante, pegado a la curva del frente."""
     ax, bx = OV['ax'], OV['bx']; rr = np.r_[np.linspace(0, .93, 9), .955, .975, .99, 1.0, 1.0]; hz = np.r_[np.full(9, .085), .083, .074, .056, .03, -.05]; na = 96; th = np.linspace(0, 2 * np.pi, na + 1); X, Y = ax * rr[:, None] * np.cos(th), bx * rr[:, None] * np.sin(th)

@@ -6,6 +6,7 @@ import sys; sys.path[:0] = [__file__.rsplit('/', 1)[0], __file__.rsplit('/', 2)[
 import re, numpy as np, cv2
 from PIL import Image
 from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinates
+from scipy.spatial import cKDTree
 R = __file__.rsplit('/', 3)[0]; OUT = R + '/public/moldes/careta/3d/'; G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
 
 # ---------- logo CRUZADA BOXING, del trazo original ----------
@@ -42,22 +43,23 @@ if 'logos' in sys.argv[1:]: logos(); sys.exit()
 def ondas(n, ciclos, semilla, ancho=.28):
     """Ruido que se repite sin costura, con ese numero de ondas por lado. Desviacion 1."""
     k = np.fft.fftfreq(n) * n; q = np.hypot(*np.meshgrid(k, k)); a = np.fft.ifft2(np.fft.fft2(np.random.default_rng(semilla).normal(size=(n, n))) * np.exp(-((q - ciclos) / (ancho * ciclos)) ** 2)).real; return a / a.std()
-def surcos(a, w, paso_):
-    """Raya de ancho parejo w donde el ruido cambia de signo. paso_: unidades por pixel."""
-    g = np.hypot(np.roll(a, -1, 0) - np.roll(a, 1, 0), np.roll(a, -1, 1) - np.roll(a, 1, 1)) / 2 / paso_; return np.exp(-(a / (np.sqrt(g ** 2 + (.35 * g.mean()) ** 2) * w)) ** 2)
+def celdas(n, k, semilla):
+    """Celdas disparejas que se repiten sin costura, unas k por lado: distancia al centro y a la orilla de la celda (en anchos de celda) y numero de celda."""
+    r = np.random.default_rng(semilla); p = r.uniform(0, k, (k * k, 2)); q = np.stack(np.meshgrid(*[np.arange(n) * k / n] * 2, indexing='ij'), -1).reshape(-1, 2)
+    for _ in range(2): i = cKDTree(p, boxsize=k).query(q)[1]; e = (q - p[i] + k / 2) % k - k / 2; m = np.bincount(i, minlength=len(p)).clip(1); p = (p + .8 * np.stack([np.bincount(i, e[:, j], len(p)) / m for j in (0, 1)], 1)) % k
+    q = (q + .13 * np.stack([ondas(n, k * 1.1, semilla + j).ravel() for j in (1, 2)], 1)) % k; d, i = cKDTree(p, boxsize=k).query(q, k=2); return d[:, 0].reshape(n, n), (d[:, 1] - d[:, 0]).reshape(n, n), i[:, 0].reshape(n, n)
 def grano():
-    """Como en las fotos: rayitas cortas y onduladas marcadas en la piel, a una decima de unidad una de otra, parejas en todo el cuadro. Cada raya es un surco angosto con el labio apenas alzado."""
-    n = 512; u = 1 / .62 / n; h = np.zeros((n, n))
-    for c, w, s_, f in ((9.5, .0085, 3, 1.), (13.5, .0068, 8, .55)):      # dos tamanos de raya; otro ruido las corta para que no hagan una red
-        corte = ondas(n, c * .9, s_ + 40); r = surcos(ondas(n, c, s_), w, u) * (.12 + .88 / (1 + np.exp(-(corte + .35) * 5))); h = np.minimum(h, -f * r)
-    h = h + .10 * ondas(n, 24, 5) + .05 * ondas(n, 44, 6); h -= gaussian_filter(h, .030 / u, mode='wrap') * .55; d = lambda e: (np.roll(h, -1, e) - np.roll(h, 1, e)) / 2; gx, gy = d(1), -d(0); k = .5 / np.percentile(np.hypot(gx, gy), 98.5); z = h - np.median(h)
-    q = np.stack([.5 - np.clip(gx * k, -.5, .5), .5 - np.clip(gy * k, -.5, .5), np.clip(.56 + z * .55, 0, 1)], 2); q[..., 2] += .5 - q[..., 2].mean(); Image.fromarray((q.clip(0, 1) * 255 + .5).astype(np.uint8)).save(OUT + 'grano.webp', quality=86, method=6)
+    """Poro fino y parejo: bolitas disparejas de unas siete centesimas de unidad, separadas por surcos angostos que a ratos se pierden. Sin rayas largas que se enrosquen."""
+    n = 512; k = 23; c, o, i = celdas(n, k, 3); r = np.random.default_rng(9); surco = np.exp(-(o / .17) ** 2) * (.45 + .55 / (1 + np.exp(-(ondas(n, 15, 43) + .3) * 3)))
+    h = -surco - .55 * np.minimum(c, .75) ** 2 + .16 * r.uniform(-1, 1, k * k)[i] + .05 * ondas(n, 60, 5); h = gaussian_filter(h, 1.1, mode='wrap'); h -= gaussian_filter(h, 16, mode='wrap')
+    d = lambda e: (np.roll(h, -1, e) - np.roll(h, 1, e)) / 2; gx, gy = d(1), -d(0); k_ = .5 / np.percentile(np.hypot(gx, gy), 98.5); z = (h - np.median(h)) * .8
+    q = np.stack([.5 - np.clip(gx * k_, -.5, .5), .5 - np.clip(gy * k_, -.5, .5), np.clip(.56 + z * .40, 0, 1)], 2); q[..., 2] += .5 - q[..., 2].mean(); Image.fromarray((q.clip(0, 1) * 255 + .5).astype(np.uint8)).save(OUT + 'grano.webp', quality=86, method=6)
 if 'grano' in sys.argv[1:]: grano(); sys.exit()
 
 # ---------- piel ----------
 # De las fotos solo se toman los frunces del aro de la oreja, y nada mas a lo largo del aro: asi la luz de la foto no se vuelve bulto. Lo demas
 # (cuarteado fino, frunces de las orillas y linea de cada costura) se calcula sobre la forma, parejo en toda la piel y con el mismo tamano en las cuatro vistas.
-_arg = sys.argv; sys.argv = _arg[:2]; import pickle, forma as F, construir as C; from comun import largo; from scipy.spatial import cKDTree; sys.argv = _arg
+_arg = sys.argv; sys.argv = _arg[:2]; import pickle, forma as F, construir as C; from comun import largo; sys.argv = _arg
 P = pickle.load(open(sys.argv[1] + '/piezas.pkl', 'rb')); PX = 88; VENTANA = (-7.2, 7.2, 0., 13.2); LADOS = (-6.8, 6.8, 0., 13.2); K = list(P)       # ventanas en unidades; el visor usa las mismas
 suave = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1)); entre = lambda q, a, b, m: suave((q - a) / m) * suave((b - q) / m); raya = lambda d, w: np.exp(-(d / w) ** 2)
 def frente_de(v):
@@ -75,7 +77,7 @@ def cuarteado(H, W, largo_, semilla):
     r = np.random.default_rng(semilla); k = largo_ * PX; f = lambda a, b: gaussian_filter(r.normal(size=(H, W)), (a, b)); n = lambda q: q / q.std(); p = [n(n(f(k * a, k * b)) - .75 * n(f(k * a * 2.2, k * b * 2.2))) for a, b in ((.7, 1.5), (1.5, .7))]
     m = suave(.5 + .45 * n(f(k * 9, k * 9))); q = n(p[0] * np.sqrt(m) + p[1] * np.sqrt(1 - m)); return -raya(q, .30) * (.45 + .55 * suave(.5 + .4 * n(f(k * 4, k * 4))))
 # frunces de las orillas: surcos que cruzan la costura. Ruido estirado hacia afuera de la costura; el surco va donde cambia de signo.
-_r = np.random.default_rng(11); RU = np.stack([gaussian_filter(_r.normal(size=(6000, 160)), (s_, 14), mode='wrap') for s_ in (4.2, 7.5)]); RU /= RU.std((1, 2), keepdims=True)
+_r = np.random.default_rng(11); RU = np.stack([gaussian_filter(_r.normal(size=(6000, 160)), (s_, 14), mode='wrap') for s_ in (4.2, 7.5, 2.4)]); RU /= RU.std((1, 2), keepdims=True)
 def frunce(s, d, k):
     """Altura de los frunces a s unidades a lo largo de la costura y d hacia afuera: suma de dos tamanos."""
     n = cv2.remap(RU[k].astype(np.float32), (np.clip(d, 0, 3.1) * 50).astype(np.float32), ((s * 100) % 5990).astype(np.float32), cv2.INTER_LINEAR); return .5 * np.tanh(n) - raya(n, .33)
@@ -97,7 +99,7 @@ def cerca(curva_, u, y):
 _g = P['orejas']['aro']; NT, NW = 2400, 110; _a = lambda n, m: np.linspace(0, n - 1, m); _ii, _jj = np.meshgrid(_a(len(_g), NT), _a(17, NW), indexing='ij'); ARO = np.stack([cv2.remap(_g[..., i].astype(np.float32), _jj.astype(np.float32), _ii.astype(np.float32), cv2.INTER_LINEAR) for i in range(3)], -1); ARBOL = cKDTree(ARO.reshape(-1, 3))
 def frunces_del_aro(v):
     foto = np.array(Image.open(R + f'/referencia/v3/careta-{v}.webp').convert('RGB')).astype(np.float32).max(2); p = ARO * ([-1, 1, 1] if v == 'lado-derecho' else [1, 1, 1]); q = F.proyecta(v, p.reshape(-1, 3)).reshape(NT, NW, 2).astype(np.float32); L = np.log(cv2.remap(foto, q[..., 0], q[..., 1], cv2.INTER_CUBIC).clip(0, 200) + 14)
-    m = (np.abs(ARO[..., 1] - F.CINTA_Y) > 1.22).astype(np.float32); f = lambda a, s: gaussian_filter(a, s, mode=('wrap', 'nearest')); b = lambda a, s: f(a * m, s) / (f(m, s) + 1e-3); h = (b(L, (1.2, 4)) - b(L, (10, 4))) * m; h = np.tanh(h / (np.sqrt(b(h * h, (70, 14))) + 1e-3) * .7); w = suave((f(m, (12, 0)) - .5) / .45) * m
+    m = (np.abs(ARO[..., 1] - F.CINTA_Y) > 1.22).astype(np.float32); f = lambda a, s: gaussian_filter(a, s, mode=('wrap', 'nearest')); b = lambda a, s: f(a * m, s) / (f(m, s) + 1e-3); h = (b(L, (.9, 6)) - b(L, (9, 6))) * m; h = np.tanh(h / (np.sqrt(b(h * h, (70, 14))) + 1e-3) * .55); w = suave((f(m, (12, 0)) - .5) / .45) * m
     return (h * w + np.roll(h, 330, 0) * (1 - w)).astype(np.float32) * (.30 + .70 * suave((np.linspace(0, 1, NW)[None] - .12) / .5)).astype(np.float32)
 AROS = [frunces_del_aro('lado-derecho'), frunces_del_aro('lado-izquierdo')]
 CON_FRUNCE = ('frente', 'ladoder', 'ladoizq', 'atras', 'tiras')
@@ -110,16 +112,19 @@ for v, nombre in (('lado-derecho', 'derecha'), ('lado-izquierdo', 'izquierda'), 
     f += .55 * frunce(y * 1. + otro + 7, lado, 0) * entre(lado, .03, .62, .22) * (sl > 0) + .22 * frunce(y + otro + 12, lado, 0) * entre(lado, .03, .4, .15) * (sl < 0) * suave((dona - .4) / .3)
     f += .60 * frunce(np.arctan2((y - C.cv_) / C.RB, (u - C.cu) / C.RA) * 3.4 + otro + 21, np.maximum(dona - .34, 0), 1) * entre(dona, .36, 1.0, .25) * (sl < -.1)
     f += .50 * frunce(u + otro + 5, -borde, 0) * entre(-borde, .22, .85, .3) * (y > 9) * (u > 9.5) + .35 * frunce(u + y + otro + 40, -borde, 1) * entre(-borde, .25, .9, .3) * (u < 9.5)
-    alto += .0052 * f * piel
+    # rayitas finas que cruzan cada costura y se borran a media unidad, como en las fotos
+    r_ = .8 * frunce(y + .35 * lado + otro + 3, lado, 2) * entre(lado, .04, .75, .25) + .8 * frunce(y + .5 * frente + otro + 27, frente, 2) * entre(frente, .04, .7, .25) * (y > 6.9)
+    r_ += frunce(u + .45 * borde + otro + 15, -borde, 2) * entre(-borde, .25, 1.0, .35) * (y > 9) * (l(C.S_TIRA) > 0) + .7 * frunce(np.arctan2((y - C.cv_) / C.RB, (u - C.cu) / C.RA) * 3.4 + otro + 33, np.maximum(dona - .34, 0), 2) * entre(dona, .38, 1.1, .3) * (sl < -.1)
+    alto += (.0052 * f + .0036 * r_) * piel
     # vivos: la piel que los forra tiene cortecitos atravesados, a distancias desiguales; el rollo de los ojos, frunces finos que nacen en su costura
     s_b = cerca(F.BORDE, u, y) + otro; alto -= .0125 * cortes(s_b, borde) * es('ribete') * (np.abs(borde) < .45)
     s_v = s_v + .10 * np.sin(s_v * 2.3); alto += .0100 * frunce(s_v * 1.35 + 9, np.clip((-d.reshape(H, W)) * .8, 0, 3), 0) * es('ojos') * (vent < .6)
     # cintas: cuarteado mas grande que el grano, sobre el largo de la cinta: asi casa en los mapas de atras y de lado
     ci = es('cintas'); q = X[ci] * np.where(X[ci][:, :1] < 0, [-1, 1, 1], 1); m = cKDTree(EJE_C); l_ = largo(EJE_C)[m.query(q[:, [0, 2]], workers=3)[1]]; alto[ci] -= .0065 * map_coordinates(CUARTOS, [(q[:, 1] % 6) * 80, ((l_ + 5 * (X[ci][:, 0] > 0)) % 6) * 80], order=1, mode='grid-wrap')
     # aro de la oreja
-    aro = es('orejas', 'orejas-tapada'); q = X[aro]; i = ARBOL.query(q * np.where(q[:, :1] < 0, [-1, 1, 1], 1), workers=3)[1]; izq = q[:, 0] > 0; alto[aro] += .0085 * np.where(izq, AROS[1].ravel()[i], AROS[0].ravel()[i])
+    aro = es('orejas', 'orejas-tapada'); q = X[aro]; i = ARBOL.query(q * np.where(q[:, :1] < 0, [-1, 1, 1], 1), workers=3)[1]; izq = q[:, 0] > 0; alto[aro] += .0170 * np.where(izq, AROS[1].ravel()[i], AROS[0].ravel()[i])
     # costuras: linea fina hundida. La cavidad la oscurece un poco en cualquier color
-    c = np.maximum.reduce([raya(lado, .030), raya(frente, .026) * suave((y - 6.6) / .5) * suave((vent - .12) / .3), raya(tira, .028), raya(np.abs(u - F.UF), .030) * suave((3.9 - y) / .3), raya(corta, .026) * suave((dona - .37) / .1), raya(dona - .34, .028) * (sl < -.06)]) * piel * suave((-borde - .12) / .2)
+    c = np.maximum.reduce([raya(lado, .030), raya(frente, .034) * suave((y - 6.6) / .5) * suave((vent - .12) / .3), raya(tira, .028), raya(np.abs(u - F.UF), .030) * suave((3.9 - y) / .3), raya(corta, .026) * suave((dona - .37) / .1), raya(dona - .34, .028) * (sl < -.06)]) * piel * suave((-borde - .12) / .2)
     alto -= .015 * c; igual = cv2.morphologyEx(I.astype(np.float32), cv2.MORPH_GRADIENT, np.ones((3, 3))) == 0; igual |= cv2.morphologyEx(np.where(piel, 1., I + 50).astype(np.float32), cv2.MORPH_GRADIENT, np.ones((3, 3))) == 0      # entre una pieza y otra no hay pendiente
     alto = alto.astype(np.float32); dx, dy = cv2.Sobel(alto, cv2.CV_32F, 1, 0, ksize=3) / 8 * PX * igual, -cv2.Sobel(alto, cv2.CV_32F, 0, 1, ksize=3) / 8 * PX * igual
     n = np.stack([.5 - np.clip(dx / 1.24, -.5, .5), .5 - np.clip(dy / 1.24, -.5, .5), .5 + np.clip(alto * 6 - .20 * c, -.45, .3)], 2); Image.fromarray((n * 255 + .5).astype(np.uint8)).save(OUT + f'piel-{nombre}.webp', quality=88, method=6); print(nombre, n.shape, 'pendiente media', round(float(np.hypot(dx, dy)[piel].mean()), 3), 'p99', round(float(np.percentile(np.hypot(dx, dy)[piel], 99)), 3), flush=True)

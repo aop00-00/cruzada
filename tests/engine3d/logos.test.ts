@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, Texture, type MeshPhysicalMaterial } from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Logos } from '../../src/engine3d/logos';
-import type { ArteLogo, Dibujo, EstilosLogos3D, Vec3 } from '../../src/engine3d/tipos';
+import { Logos, puntadasAlrededor } from '../../src/engine3d/logos';
+import type { ArteLogo, Dibujo, EstilosLogos3D, Estudio3D, Vec3 } from '../../src/engine3d/tipos';
 import { pinta } from '../helpers/dibujos';
 import { modeloDelGuante, pielDelGuante } from '../helpers/pielDelGuante';
 
@@ -288,6 +288,33 @@ describe('un producto que no es un par', () => {
     return Object.assign(en, { l });
   };
   const [w, h] = modelo.logos.ovalo!.medida;
+
+  it('con estudio propio, el óvalo de hule lleva su anillo cosido; en otra aplicación, o en el guante, no', () => {
+    const t = new Texture(), grupo = new Group(), geo = new BoxGeometry(w, h, 0.2), estudio: Estudio3D = { fondo: [0, 0, 0], cajas: [], orilla: 1, clave: 1, difusa: 1, claros: 1, sombra: 1, metalNegro: 0 };
+    const l = new Logos(
+      modelo, { pos: new Float32Array([-5, 0, 0, 5, 0, 0, 5, 10, 0, -5, 10, 0]), nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), idx: new Uint32Array([0, 1, 2, 0, 2, 3]), ao: new Uint8Array(16), zonas: ['z01'] },
+      { frente: t, atras: t, grano: t, trenza: t, ventana: modelo.ventana, estudio }, new Map(), new Texture(), new Map([[modelo.logos.ovalo!.malla!, { geo, mallas: [new Mesh(geo)] }]]), [grupo], () => Promise.resolve(t), () => undefined,
+    );
+    const puntadas = (g: Group, id: string) => {
+      const s = { uniforms: {} as Record<string, { value: { x: number } }>, vertexShader: '', fragmentShader: '#include <map_fragment>' };
+      ((g.children.find((c) => c.name === `logo-${id}`) as Mesh).material as MeshPhysicalMaterial).onBeforeCompile(s as never, null as never);
+      return { n: s.uniforms.uAnillo!.value.x, enSombreador: s.fragmentShader.includes('uAnillo') };
+    };
+    const pose = { centro: [0, 5, 0] as Vec3, eje: [0, 0, 1] as Vec3 };
+    l.aplicar(estilos({ ovalo: pose }), null);
+    expect(puntadas(grupo, 'ovalo').n).toBeGreaterThan(40);
+    expect(puntadas(grupo, 'espada').n).toBe(0);
+    l.aplicar(estilos({ ovalo: { ...pose, aplicacion: 'bordado' } }), null);
+    expect(puntadas(grupo, 'ovalo').n).toBe(0);
+    expect(puntadas(izq, 'ovalo')).toEqual({ n: 0, enSombreador: false });
+  });
+
+  it('las puntadas del anillo van parejas: ninguna queda más larga que otra', () => {
+    const [n, k1, k2, k3] = puntadasAlrededor([w, h]), en = (t: number) => ((t + k1 * Math.sin(2 * t) + k2 * Math.sin(4 * t) + k3 * Math.sin(6 * t)) / (2 * Math.PI)) * n;
+    const a = w / 2 + 0.15, b = h / 2 + 0.15, D = 0.01, largos = Array.from({ length: 200 }, (_, i) => { const t = (i / 200) * 2 * Math.PI; return Math.hypot(a * (Math.cos(t + D) - Math.cos(t)), b * (Math.sin(t + D) - Math.sin(t))) / (en(t + D) - en(t)); });
+    expect(Math.max(...largos) / Math.min(...largos)).toBeLessThan(1.1);
+    expect(Math.min(...largos)).toBeGreaterThan(0.12);
+  });
 
   it('ningún logo queda colgando de una orilla de la piel', () => {
     const en = plano([new Group()]);

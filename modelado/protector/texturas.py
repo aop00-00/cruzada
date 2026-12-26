@@ -53,7 +53,7 @@ if __name__ == '__main__':
         h = (h - h.min()) / (h.max() - h.min()); dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, -(np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2; Image.fromarray((np.stack([np.clip(-dx * k, -.5, .5) + .5, np.clip(-dy * k, -.5, .5) + .5, fondo + (1 - fondo) * h], 2) * 255 + .5).astype(np.uint8)).save(OUT + n, quality=88, method=6)
     N = 256; V, U_ = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing='ij'); rng = np.random.default_rng(2); ru = lambda s: (lambda q: q / q.std())(gaussian_filter(rng.normal(size=(N, N)), s, mode='wrap'))
     # resorte: 8 costillas por cuadro (1.52 u), cada una con sus hilos atravesados
-    c = (V * 8) % 1; costilla = np.sin(np.pi * c) ** .42; hilo = .5 + .5 * np.cos(2 * np.pi * (U_ * 32 + .5 * (np.floor(V * 8) % 2) + .10 * np.sin(2 * np.pi * c))); tela(costilla * (.80 + .20 * hilo ** .7) + .018 * ru((1.2, 5)), 'resorte.webp', 11)
+    c = (V * 8) % 1; costilla = np.sin(np.pi * c) ** .42; hilo = .5 + .5 * np.cos(2 * np.pi * (U_ * 32 + .5 * (np.floor(V * 8) % 2) + .10 * np.sin(2 * np.pi * c))); tela(costilla * (.80 + .20 * hilo ** .7) + .018 * ru((1.2, 5)), 'resorte.webp', 14)
     # correa: tejido cerrado; trama fina a lo ancho y urdimbre a lo largo
     a = np.abs(np.sin(np.pi * U_ * 28)) ** .6; b = np.abs(np.sin(np.pi * V * 22)) ** .6; t = (np.floor(U_ * 28) + np.floor(V * 22)) % 2; tela(np.where(t > 0, a * (.62 + .38 * b), b * (.45 + .4 * a)) + .02 * ru(1), 'correa.webp', 6.0)
     if CTRL:

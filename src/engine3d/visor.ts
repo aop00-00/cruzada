@@ -243,7 +243,7 @@ export class Visor3D {
   private vestirZonas(estilos: EstilosZonas3D) {
     for (const [, p] of this.piezas) {
       const e = p.def.zona ? estilos[p.def.zona] : undefined;
-      if (e) aplicarSuperficie(p, p.def.tipo, e.color, e.superficie, this.modelo.estudio);
+      if (e) aplicarSuperficie(p, p.def.tipo, e.color, e.superficie, this.modelo.estudio, p.def.pulido);
     }
     this.logos?.aplicarZonas(estilos);
   }

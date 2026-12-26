@@ -37,7 +37,7 @@ def orilla(w, ancho, hondo): return hondo * (1 - np.sqrt(np.clip(1 - (1 - np.cli
 _arr = paso((VV - 6.2) / 1.2); _med = paso((UU - 13.) / 4.5)      # arriba (frente) y centro
 _arr = gaussian_filter(_arr, 14); _lad = gaussian_filter(1 - _med, 10); HOJ = 1.05 - .05 * _arr + .38 * _lad; FIL = .88 - .27 * _lad; AOJ = gaussian_filter(1.05 - .10 * _arr, 12) + .35 * _lad
 _hondo = 1 - .35 * paso((VV - 9.8) / 1.6); rollo = lambda d, w, h: h * (1 - np.sqrt(1 - (1 - np.clip(d / w, 0, 1)) ** 2)); P_LADO = _hondo * np.where(S_LADO > 0, rollo(C_LADO, .95, .17), rollo(C_LADO, .60, .10))      # rollo: la piel baja redonda y se junta en la costura, sin valle
-P_FRENTE = rollo(C_FRENTE, .60, .07) * paso((VV - 6.9) / 1.6) * paso((C_VENT - .35) / .9)
+P_FRENTE = np.where(S_FRENTE > 0, rollo(C_FRENTE, .70, .13), rollo(C_FRENTE, .50, .09)) * paso((VV - 6.7) / 1.3) * paso((C_VENT - .25) / .8)      # el frente baja redondo hasta la costura: asi se lee la diagonal
 P_TIRA = rollo(C_TIRA, .45, .05); P_DONA = np.where(C_DONA < .34, .15 + .07 * (1 - paso(C_DONA / .16)), rollo(C_DONA - .34, .62, .15)); P_BORDE = .16 * (1 - paso(-C_BORDE / .55)) ** 1.6
 _mm = paso((3.9 - VV) / .3); P_MENTON = rollo(C_MENTON, .45, .10) * _mm
 _fin = .25 + .75 * paso((-C_BORDE - .2) / .55)      # las costuras se aplanan al llegar al ribete

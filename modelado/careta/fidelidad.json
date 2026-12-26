@@ -11,13 +11,13 @@
    "distancia": 36.6,
    "altura": 6.48
   },
-  "silueta_iou_con_correas": 0.9689,
+  "silueta_iou_con_correas": 0.9683,
   "nota": "La foto de frente no ensena las correas de arriba ni el cordon, que si salen en las otras tres: no cuentan en silueta_iou."
  },
  "atras": {
-  "silueta_iou": 0.9554,
-  "desvio_medio_px": 9.17,
-  "p95_px": 27.0,
+  "silueta_iou": 0.9547,
+  "desvio_medio_px": 9.31,
+  "p95_px": 26.99,
   "alto_px": 1056,
   "camara": {
    "centro_x": 624.5,
@@ -28,9 +28,9 @@
   }
  },
  "lado-derecho": {
-  "silueta_iou": 0.9568,
-  "desvio_medio_px": 6.66,
-  "p95_px": 19.4,
+  "silueta_iou": 0.9576,
+  "desvio_medio_px": 6.53,
+  "p95_px": 18.79,
   "alto_px": 952,
   "camara": {
    "centro_x": 631.5,
@@ -41,9 +41,9 @@
   }
  },
  "lado-izquierdo": {
-  "silueta_iou": 0.9601,
-  "desvio_medio_px": 6.22,
-  "p95_px": 18.78,
+  "silueta_iou": 0.9607,
+  "desvio_medio_px": 6.12,
+  "p95_px": 18.67,
   "alto_px": 953,
   "camara": {
    "centro_x": 619.5,

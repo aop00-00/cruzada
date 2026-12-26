@@ -152,6 +152,8 @@ export const Modelo3DSchema = z.object({
       textura: ruta.optional(),
       /** Tela: repeticiones de su textura por unidad. */
       escalaTextura: z.number().positive().optional(),
+      /** Qué tanto brilla como vivo pulido (ver `Pieza3D`). */
+      pulido: z.number().min(0).max(1).optional(),
     }),
   ),
   /** Logos que se pueden mover por la piel. */

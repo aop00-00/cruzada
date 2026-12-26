@@ -21,8 +21,9 @@ centro = lambda t: np.stack([np.interp(t, _l, _c[:, 0]), np.interp(t, _l, _c[:, 
 def tde(p): return _l[np.argmin(np.hypot(_c[:, 0] - p[0], _c[:, 1] - p[1]))]
 T_BASE = tde((.5, 0))      # el punto mas bajo
 
-# Abertura de la pierna, visto de lado (z, y), de atras hacia la punta. Las fotos no coinciden (de frente sube 0.8 mas): se queda cerca de las de lado.
-PIERNA = [(-5.60, 7.26), (-4.6, 7.33), (-3.6, 7.42), (-2.6, 7.53), (-1.8, 7.61), (-.92, 7.65), (-.1, 7.59), (.55, 7.45), (1.15, 7.22), (1.70, 6.96), (2.12, 6.65), (2.33, 6.34), (2.37, 6.05), (2.29, 5.70),
+# Abertura de la pierna, visto de lado (z, y), de atras hacia la punta. Las fotos no coinciden (de frente sube 0.8 mas que de lado): arriba de la
+# lengueta sube 0.35, a medio camino, y asi de frente se ve el corte en diagonal y la lengueta empieza justo debajo.
+PIERNA = [(-5.60, 7.26), (-4.6, 7.33), (-3.6, 7.42), (-2.6, 7.62), (-1.8, 7.79), (-.92, 7.90), (-.1, 7.87), (.55, 7.72), (1.15, 7.48), (1.70, 7.10), (2.12, 6.68), (2.33, 6.34), (2.37, 6.05), (2.29, 5.70),
           (2.15, 5.38), (1.98, 5.05), (1.61, 4.42), (1.09, 3.74), (.49, 3.07), (-.19, 2.41), (-.68, 2.04), (-1.16, 1.75), (-1.70, 1.49), (-2.15, 1.36), (-2.62, 1.31), (-3.05, 1.30)]
 ESCORZO = .35      # las fotos de lado se tomaron unos 8 grados giradas: la orilla cercana sale mas atras de lo que esta
 adelante = lambda z: z + ESCORZO * np.clip((np.asarray(z) + 2.4) / 2.4, 0, 1)
@@ -36,13 +37,13 @@ _par = [((5.12, 6.10), (2.37, 6.05)), ((4.80, 4.90), (2.02, 5.12)), ((4.55, 4.05
 _par = [(c, (float(adelante(z)), y)) for c, (z, y) in _par]; _t = np.array([tde(c) for c, _ in _par]); _d = np.array([np.subtract(e, c) for c, e in _par]); _we = np.hypot(*_d.T); _an = np.unwrap(np.arctan2(_d[:, 1], _d[:, 0]) % (2 * np.pi)); TC = _t[0]
 _an[0] = np.pi; ang = PchipInterpolator(np.r_[-1, _t[0] - .8, _t], np.r_[np.pi, np.pi, _an]); T_Y = lambda y: np.interp(-np.asarray(y, float), -_c[:2600, 1], _l[:2600])
 HOND = 1.6      # la seccion llega a su mayor ancho un poco despues del borde
-_xe = np.array([*ancho([q[1][1] for q in _par[:7]]), 2.20, 1.86, 1.50, 1.18, .86, .80]); HUNDE = .10
+_xe = np.array([*ancho([q[1][1] for q in _par[:7]]), 2.20, 1.84, 1.44, 1.04, .62, .56]); HUNDE = .10
 
 # Faja: medio ancho mayor y medio ancho atras. De la cadera (y = 9) para abajo el frente se cierra poco a poco hacia la copa, y el costado
 # baja casi derecho hasta el ribete: de lado se ve un panel liso, sin escalon, y de frente la correa sale justo de abajo de la esquina.
 _yb = np.array([6.15, 6.5, 6.85, 7.2, 7.5]); _ze = np.interp(_yb, pierna[600:1100, 1][::-1], pierna[600:1100, 0][::-1])
-_alta = np.array([(7.85, 6.22), (8.1, 6.40), (8.35, 6.58), (8.6, 6.75), (8.80, 6.88), (9.02, 6.99), (9.3, 7.06), (9.6, 7.06), (10.2, 7.01), (11.5, 6.90), (13, 6.79), (14.7, 6.68)])
-_yr = np.array([(6.0, 6.78), (7.3, 6.86), (8.0, 6.91), (8.6, 6.94), (9.1, 6.95), (9.6, 6.94), (12, 6.80), (14.7, 6.62)])
+_alta = np.array([(7.85, 6.22), (8.1, 6.40), (8.35, 6.58), (8.6, 6.75), (8.80, 6.91), (9.02, 7.08), (9.25, 7.15), (9.6, 7.14), (10.2, 7.07), (11.5, 6.92), (13, 6.79), (14.7, 6.68)])
+_yr = np.array([(6.0, 6.66), (7.3, 6.69), (8.0, 6.72), (8.45, 6.77), (8.9, 6.90), (9.25, 6.97), (9.6, 6.96), (12, 6.80), (14.7, 6.62)])
 Z_LADO, Z_ATRAS = -.9, -4.85
 def _tabla(ts, vs, suave=0):
     """Curva por los puntos, sin ondas: 'suave' es la desviacion del filtro, en unidades."""

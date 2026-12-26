@@ -109,7 +109,47 @@ vec2 enLogo(vec3 p) {
 }
 `;
 
-const FRAG_COLOR = /* glsl */ `
+/**
+ * El anillo de piel alrededor del óvalo de hule, como en las fotos: el óvalo va hundido, la piel hace un borde y afuera corre la costura.
+ * Se dibuja con la misma piel, inclinada, así que sigue al óvalo a donde vaya. Sólo en productos con su estudio.
+ */
+const DECL_ANILLO = /* glsl */ `
+uniform vec4 uAnillo; // puntadas en la vuelta (0 = sin anillo), y tres términos para repartirlas parejas
+
+/** De un punto a la elipse: distancia (afuera, positiva), ángulo, y hacia dónde queda afuera. */
+vec4 aElipse(vec2 q, vec2 ab) {
+  vec2 p = abs(q), t = vec2(0.70710678);
+  for (int i = 0; i < 3; i++) {
+    vec2 e = vec2(ab.x * ab.x - ab.y * ab.y, ab.y * ab.y - ab.x * ab.x) * t * t * t / ab;
+    vec2 r = ab * t - e, d = p - e;
+    t = clamp((d * length(r) / max(length(d), 1e-5) + e) / ab, 0.0, 1.0);
+    t /= length(t);
+  }
+  vec2 s = vec2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
+  return vec4(length(p - ab * t) * sign(length(p / ab) - 1.0), atan(t.y * s.y, t.x * s.x), normalize(t / ab) * s);
+}
+`;
+
+const FRAG_ANILLO = /* glsl */ `
+  if (uAnillo.x > 0.0) {
+    vec4 el = aElipse(pLogo, uMedida * 0.5);
+    float x = el.x / uEscala, px = fwidth(x);
+    // Perfil: baja al pie del óvalo, sube al borde, cae al surco de la costura y regresa a la piel.
+    float sube = 1.0 - smoothstep(0.0, 0.055, x), cae = smoothstep(0.055, 0.095, x) * (1.0 - smoothstep(0.125, 0.15, x)), regresa = smoothstep(0.15, 0.17, x) * (1.0 - smoothstep(0.17, 0.27, x));
+    float s = el.y + uAnillo.y * sin(2.0 * el.y) + uAnillo.z * sin(4.0 * el.y) + uAnillo.w * sin(6.0 * el.y);
+    float vez = abs(fract(s * uAnillo.x / 6.28318531) - 0.5) * 2.0; // 0 a media puntada, 1 en el hoyo
+    float lejos = smoothstep(0.02, 0.05, px); // de lejos las puntadas no caben en un pixel: queda el surco
+    float hilo = (1.0 - smoothstep(0.62, 0.74, vez)) * (1.0 - smoothstep(0.014, 0.026, abs(x - 0.15))) * (1.0 - lejos);
+    pendiente = el.zw * (0.9 * sube - 1.1 * cae + 0.45 * regresa) * (1.0 - hilo) + el.zw * hilo * clamp((x - 0.15) / 0.02, -1.0, 1.0) * -0.8;
+    float surco = 1.0 - smoothstep(0.0, 0.045, abs(x - 0.15));
+    cavidad = 1.0 - 0.34 * surco * (1.0 - 0.7 * hilo) - 0.4 * (1.0 - smoothstep(0.0, 0.03, x));
+    tinta = uZonaColor[int(vZona + 0.5)];
+    tinta += 0.03 * hilo * max(0.0, 1.0 - 4.0 * max(tinta.r, max(tinta.g, tinta.b))); // el hilo brilla: en piel negra se ve gris
+    cubre = (1.0 - smoothstep(0.24, 0.32, x)) * deFrente;
+  }
+`;
+
+const fragColor = (anillo: string) => /* glsl */ `
 {
   pLogo = enLogo(vObjP);
   vec2 uvL = pLogo / uMedida + 0.5;
@@ -147,7 +187,7 @@ const FRAG_COLOR = /* glsl */ `
   }
   // La sombra larga es para el óvalo con volumen; en los demás ensuciaría los huecos de las letras.
   sombraPie = uSombra * exp(min(dBorde, 0.0) / (mix(0.055, 0.018, uCuerpo) * uEscala)) * smoothstep(-0.245, -0.2, dBorde / uEscala) * deFrente;
-  cubre *= uCuerpo;
+  cubre *= uCuerpo;${anillo}
   float marcoCerca = uMarco * step(max(abs(pLogo.x) - uMedida.x * 0.5, abs(pLogo.y) - uMedida.y * 0.5), ${(MARCO + 0.12).toFixed(2)}) * step(0.0, dot(vObjN, uN) + 0.2);
   if (max(max(cubre, sombraPie), marcoCerca) < 0.004) discard;
   tintaLogo = tinta;
@@ -189,6 +229,20 @@ const FRAG_SALIDA = /* glsl */ `
   gl_FragColor = vec4(outgoingLight * cubre / max(total, 1e-3), total);
 }
 `;
+/** La piel del anillo también recibe la sombra del óvalo. */
+const FRAG_SOMBRA_ANILLO = /* glsl */ `if (uAnillo.x > 0.0) gl_FragColor.rgb *= 1.0 - sombraPie;`;
+
+/** Largo de una puntada con su hueco, y de su centro a la orilla del óvalo (unidades, a escala 1). */
+const PUNTADA = 0.15, COSTURA = 0.15;
+/** Cuántas puntadas caben alrededor de un óvalo, y cómo repartirlas: una elipse no se recorre pareja con el ángulo. */
+export function puntadasAlrededor([ancho, alto]: [number, number]): [number, number, number, number] {
+  const a = ancho / 2 + COSTURA, b = alto / 2 + COSTURA, n = 256, c = [0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) * 2 * Math.PI, v = Math.hypot(a * Math.sin(t), b * Math.cos(t));
+    for (let k = 0; k < 4; k++) c[k]! += ((k ? 2 : 1) * v * Math.cos(2 * k * t)) / n;
+  }
+  return [Math.round((2 * Math.PI * c[0]!) / PUNTADA), c[1]! / c[0]! / 2, c[2]! / c[0]! / 4, c[3]! / c[0]! / 6];
+}
 
 /** Marco de selección: línea blanca con orilla oscura, visible sobre cualquier color. Va después del tono: no es un objeto iluminado. */
 const FRAG_MARCO = /* glsl */ `
@@ -218,7 +272,7 @@ interface Uniformes {
   uCentro: { value: Vector3 }; uT: { value: Vector3 }; uB: { value: Vector3 }; uN: { value: Vector3 };
   uMedida: { value: Vector2 }; uEscala: { value: number }; uCurva: { value: number }; uCuerpo: { value: number };
   uBorde: { value: Vector4 }; uSombra: { value: number }; uArrugas: { value: number }; uGrabado: { value: number }; uReflejo: { value: Vector2 };
-  uRelieve: { value: number }; uMarco: { value: number };
+  uRelieve: { value: number }; uMarco: { value: number }; uAnillo: { value: Vector4 };
 }
 
 /** Texturas que se piden hasta que una aplicación las usa. */
@@ -333,7 +387,7 @@ export class Logos {
       uCentro: { value: new Vector3() }, uT: { value: new Vector3() }, uB: { value: new Vector3() }, uN: { value: new Vector3() },
       uMedida: { value: new Vector2() }, uEscala: { value: 1 }, uCurva: { value: 0 }, uCuerpo: { value: 1 },
       uBorde: { value: new Vector4() }, uSombra: { value: 0 }, uArrugas: { value: 1 }, uGrabado: { value: 0 }, uReflejo: { value: new Vector2() },
-      uRelieve: { value: 1 }, uMarco: { value: this.marcado.id === id ? this.marcado.fuerza : 0 },
+      uRelieve: { value: 1 }, uMarco: { value: this.marcado.id === id ? this.marcado.fuerza : 0 }, uAnillo: { value: new Vector4() },
     };
     const material = materialLogo(u, this.tex, this.zonaColor, this.zonaSup), geo = new BufferGeometry();
     for (const [n, a] of Object.entries(this.atributos)) geo.setAttribute(n, a);
@@ -665,19 +719,23 @@ export class Logos {
     u.uSombra.value = v.sombra;
     u.uGrabado.value = grabado ? 1 : 0;
     u.uCuerpo.value = conMalla ? 0 : 1;
-    // Grabado: es la misma piel de la zona, sólo que hundida.
-    const zona = grabado ? this.zonaBajo(l) : null;
+    const anillo = conMalla && !!this.tex.estudio, dePiel = grabado || anillo;
+    if (anillo) u.uAnillo.value.set(...puntadasAlrededor(l.def.medida));
+    else u.uAnillo.value.set(0, 0, 0, 0);
+    if (anillo) u.uArrugas.value = 1;
+    // Grabado, y el anillo del óvalo: es la misma piel de la zona, sólo que hundida.
+    const zona = dePiel ? this.zonaBajo(l) : null;
     const sz = (zona && this.zonas3d[zona]?.superficie) || sup;
-    u.uRelieve.value = grabado ? sz.relieve : sup.relieve;
+    u.uRelieve.value = dePiel ? sz.relieve : sup.relieve;
     u.uReflejo.value.set(tec === 'plano' ? sup.metal : 0, tec === 'plano' ? sup.barniz : 0);
     m.roughness = sz.rugosidad;
     m.metalness = sz.metal;
-    m.ior = grabado ? 1.75 : 1.5;
+    m.ior = dePiel ? 1.75 : 1.5;
     m.clearcoat = Math.max(0.001, sz.barniz);
     m.clearcoatRoughness = sz.rugosidadBarniz;
     m.sheen = Math.max(0.001, sz.lustre);
     m.sheenRoughness = 0.4;
-    m.sheenColor.set((grabado && zona && this.zonas3d[zona]?.color) || (s.colores[0] ?? '#FFFFFF')).lerp(new Color(1, 1, 1), 0.35);
+    m.sheenColor.set((dePiel && zona && this.zonas3d[zona]?.color) || (s.colores[0] ?? '#FFFFFF')).lerp(new Color(1, 1, 1), 0.35);
     if (l.malla && l.malla.visible !== conMalla) {
       l.malla.visible = conMalla;
       if (conMalla) l.malla.doblar(l, this.superficie, esOriginal(l.pose, l.def));
@@ -1031,10 +1089,10 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
         vObjP = position; vObjN = normal; vAO = aAO.r; vZona = aAO.g * 255.0;
         vEspejo = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${tex.lados ? DECL_LADOS : ''}`)
-      .replace('#include <map_fragment>', FRAG_COLOR)
+      .replace('#include <common>', `#include <common>\n${FRAG_DECL}${tex.lados ? DECL_LADOS : ''}${tex.estudio ? DECL_ANILLO : ''}`)
+      .replace('#include <map_fragment>', fragColor(tex.estudio ? FRAG_ANILLO : ''))
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        if (uGrabado > 0.5) { vec3 zs = uZonaSup[int(vZona + 0.5)]; roughnessFactor = zs.x; metalnessFactor = zs.y; }`)
+        if (${tex.estudio ? 'uGrabado + uAnillo.x' : 'uGrabado'} > 0.5) { vec3 zs = uZonaSup[int(vZona + 0.5)]; roughnessFactor = zs.x; metalnessFactor = zs.y; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float cavLogo = cavidad;
         ${fragPiel(FRAG_VOLUMEN, 'uArrugas')}
@@ -1042,7 +1100,7 @@ function materialLogo(u: Uniformes, tex: TexturasPiel, zonaColor: Vector3[], zon
         diffuseColor.rgb *= cavidad;`)
       .replace('#include <lights_physical_fragment>', 'roughnessFactor = clamp(roughnessFactor - altoGrano * 0.22 * uRelieve, 0.05, 1.0);\n#include <lights_physical_fragment>')
       .replace('#include <aomap_fragment>', `${FRAG_OCLUSION}\n${FRAG_REFLEJO}`)
-      .replace('#include <opaque_fragment>', FRAG_SALIDA)
+      .replace('#include <opaque_fragment>', tex.estudio ? `${FRAG_SALIDA}${FRAG_SOMBRA_ANILLO}` : FRAG_SALIDA)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${FRAG_MARCO}`);
   };
   m.defines = { ...m.defines, ...constantesDeLados(tex), ZONAS: Math.max(1, zonaColor.length) };

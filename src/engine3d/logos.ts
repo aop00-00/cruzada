@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { CapaDelLogo } from './capa';
 import { aLogo, curvaturaDe, dot, marcoDe, por, suma, type Marco } from './colocacion';
-import { constantesDeLados, DECL_LADOS, FRAG_OCLUSION, fragPiel, uniformesDeLados, type TexturasPiel } from './materiales';
+import { colorDePiel, constantesDeLados, DECL_LADOS, FRAG_OCLUSION, fragPiel, uniformesDeLados, type TexturasPiel } from './materiales';
 import { SuperficiePiel, type DatosPiel } from './superficie';
 import type { ArteLogo, Dibujo, EstiloLogo3D, EstilosLogos3D, EstilosZonas3D, Modelo3D, PoseLogo, Tecnica, Vec3 } from './tipos';
 
@@ -378,7 +378,7 @@ export class Logos {
     this.piel.zonas.forEach((z, i) => {
       const s = e[z];
       if (!s) return;
-      c.set(s.color);
+      colorDePiel(c, s.color, s.superficie.metal, this.tex.estudio);
       this.zonaColor[i]!.set(c.r, c.g, c.b);
       this.zonaSup[i]!.set(s.superficie.rugosidad, s.superficie.metal, s.superficie.relieve);
     });

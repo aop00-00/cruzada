@@ -331,13 +331,13 @@
         "zona": "correas",
         "tipo": "tela",
         "textura": "3d/correa.webp",
-        "escalaTextura": 2
+        "escalaTextura": 0.625
       },
       "z06": {
         "zona": "resorte",
         "tipo": "tela",
         "textura": "3d/resorte.webp",
-        "escalaTextura": 2
+        "escalaTextura": 0.6579
       },
       "z07": {
         "zona": "tiras",
@@ -409,7 +409,7 @@
         "centro": [
           0.0,
           11.42,
-          5.739
+          5.736
         ],
         "eje": [
           0.0,
@@ -438,14 +438,14 @@
         "relieve": "../agujeta/3d/logo-espada-relieve.webp",
         "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
         "centro": [
-          -6.669,
+          -6.76,
           11.2,
-          1.402
+          1.397
         ],
         "eje": [
-          -0.959,
-          0.096,
-          0.267
+          -0.979,
+          0.075,
+          0.191
         ],
         "medida": [
           1.039,
@@ -566,21 +566,21 @@
         "nombre": "Frente",
         "guante": "unico",
         "giro": 0,
-        "inclinacion": 6
+        "inclinacion": 3
       },
       {
         "id": "lado-derecho",
         "nombre": "Derecha",
         "guante": "unico",
         "giro": 84,
-        "inclinacion": 0
+        "inclinacion": 1
       },
       {
         "id": "lado-izquierdo",
         "nombre": "Izquierda",
         "guante": "unico",
         "giro": -84,
-        "inclinacion": 0
+        "inclinacion": 1
       },
       {
         "id": "atras",
@@ -604,6 +604,99 @@
         "lado-izquierdo",
         "atras"
       ]
+    },
+    "estudio": {
+      "fondo": [
+        0.37,
+        0.28,
+        0.35
+      ],
+      "cajas": [
+        {
+          "nombre": "lateral izquierda",
+          "lugar": [
+            -23,
+            -6,
+            20
+          ],
+          "medida": [
+            18,
+            34
+          ],
+          "intensidad": 2.7
+        },
+        {
+          "nombre": "lateral derecha",
+          "lugar": [
+            23,
+            -6,
+            20
+          ],
+          "medida": [
+            18,
+            34
+          ],
+          "intensidad": 2.5
+        },
+        {
+          "nombre": "frontal baja",
+          "lugar": [
+            0,
+            -16,
+            26
+          ],
+          "medida": [
+            28,
+            20
+          ],
+          "intensidad": 1
+        },
+        {
+          "nombre": "alta",
+          "lugar": [
+            0,
+            24,
+            20
+          ],
+          "medida": [
+            30,
+            10
+          ],
+          "intensidad": 0.9
+        },
+        {
+          "nombre": "contraluz izquierdo",
+          "lugar": [
+            -15,
+            2,
+            -28
+          ],
+          "medida": [
+            14,
+            40
+          ],
+          "intensidad": 1.2
+        },
+        {
+          "nombre": "contraluz derecho",
+          "lugar": [
+            15,
+            2,
+            -28
+          ],
+          "medida": [
+            14,
+            40
+          ],
+          "intensidad": 1.2
+        }
+      ],
+      "orilla": 0.6,
+      "clave": 0.5,
+      "difusa": 1.5,
+      "claros": 0.95,
+      "sombra": 0.5,
+      "metalNegro": 0.07
     }
   }
 }

@@ -105,6 +105,18 @@ export const LogoSchema = z.object({
   escala: z.tuple([z.number().positive(), z.number().positive()]),
 });
 
+/** La luz propia de un producto. Cada valor se explica en `Estudio3D` (engine3d/tipos.ts). */
+const EstudioSchema = z.object({
+  fondo: z.tuple([z.number().min(0), z.number().min(0), z.number().min(0)]),
+  cajas: z.array(z.object({ nombre: z.string().min(1), lugar: vec3, medida: z.tuple([z.number().positive(), z.number().positive()]), intensidad: z.number().positive() })),
+  orilla: z.number().min(0).max(1),
+  clave: z.number().min(0),
+  difusa: z.number().positive(),
+  claros: z.number().min(0),
+  sombra: z.number().min(0).max(1),
+  metalNegro: z.number().min(0).max(1),
+});
+
 /** Reglas para los logos y textos que agrega quien diseña. */
 export const PropiosSchema = z.object({
   /** Aplicación con la que llegan. */
@@ -150,6 +162,8 @@ export const Modelo3DSchema = z.object({
   vistas: z.array(z.object({ id: z.string().min(1), nombre: z.string().min(1), guante: z.enum(['izquierdo', 'derecho', 'par', 'unico']), giro: grados, inclinacion: grados })).min(1),
   /** Centro y tamaño de lo que debe caber en pantalla en cualquier giro. Sin él, las medidas del guante. */
   encuadre: z.object({ centro: z.tuple([z.number(), z.number()]), alto: z.number().positive(), ancho: z.number().positive() }).optional(),
+  /** Sin él, el estudio del guante. */
+  estudio: EstudioSchema.optional(),
   /** La hoja para el proveedor: qué vistas lleva siempre. */
   ficha: z.object({ vistas: z.array(z.string().min(1)).min(1) }).optional(),
 });

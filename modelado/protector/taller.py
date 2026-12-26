@@ -54,7 +54,7 @@ def orilla(q, p):
     """Distancia de cada punto a la orilla del poligono."""
     a, b = q[None], np.roll(q, -1, 0)[None]; t = np.clip(((p[:, None] - a) * (b - a)).sum(2) / ((b - a) ** 2).sum(2), 0, 1); return np.linalg.norm(p[:, None] - a - (b - a) * t[..., None], axis=2).min(1)
 def placa(q, mapa, grueso, perfil=((0, 0), (.012, .55), (.035, .86), (.07, 1.)), bulto=None, celda=.2, extra=None, atras=True, uv0=(0, 0)):
-    """Placa de piel de contorno convexo q (s, w) con el canto redondo. mapa(s, w) -> punto, normal. bulto(s, w, d) suma altura a la cara de afuera."""
+    """Placa de piel de contorno convexo q (s, w) con el canto redondo. mapa(s, w) -> punto, normal. bulto(s, w, d) suma altura a la cara de afuera. grueso: numero o funcion de (s, w)."""
     P, H_ = [], []
     for d, h in perfil: P.append(mete(q, d)); H_.append(np.full(len(q), h))
     dl = perfil[-1][0]; ex = [mete(q, d) for d in (dl + .045, dl + .1)]; P += ex; H_ += [np.ones(len(q))] * 2; borde = mete(q, dl + .1); n = len(q)
@@ -62,7 +62,7 @@ def placa(q, mapa, grueso, perfil=((0, 0), (.012, .55), (.035, .86), (.07, 1.)),
     if len(g): g = g[cKDTree(borde).query(g)[0] > celda * .5]
     if extra is not None: g = np.r_[g[cKDTree(extra).query(g)[0] > .07], extra]
     pl = np.concatenate(P + ([g] if len(g) else [])); hh = np.concatenate(H_ + ([np.ones(len(g))] if len(g) else [])); tri = Delaunay(pl).simplices; a = np.cross(np.c_[pl[tri[:, 1]] - pl[tri[:, 0]], np.zeros(len(tri))], np.c_[pl[tri[:, 2]] - pl[tri[:, 0]], np.zeros(len(tri))])[:, 2]; tri = tri[np.abs(a) > 1e-9]; a = a[np.abs(a) > 1e-9]; tri = np.where(a[:, None] > 0, tri, tri[:, ::-1])
-    c, nn = mapa(pl[:, 0], pl[:, 1]); d = orilla(q, pl); ex = bulto(pl[:, 0], pl[:, 1], d) if bulto else 0; up = c + nn * (hh * grueso / 2 + ex * (hh > .99))[:, None]
+    c, nn = mapa(pl[:, 0], pl[:, 1]); d = orilla(q, pl); grueso = grueso(pl[:, 0], pl[:, 1]) if callable(grueso) else grueso; ex = bulto(pl[:, 0], pl[:, 1], d) if bulto else 0; up = c + nn * (hh * grueso / 2 + ex * (hh > .99))[:, None]
     v = up; f = tri; uv = pl + uv0
     if atras:      # la cara de adentro comparte el canto
         dn = c - nn * (hh * grueso / 2)[:, None]; m = len(pl); idx = np.r_[np.arange(n), np.arange(m, 2 * m - n)]; v = np.r_[up, dn[n:]]; f = np.r_[tri, idx[tri][:, ::-1]]; uv = np.r_[uv, uv[n:]]

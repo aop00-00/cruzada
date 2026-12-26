@@ -295,7 +295,7 @@
         "barniz": 0,
         "rugosidadBarniz": 0.5,
         "lustre": 0,
-        "relieve": 0.6
+        "relieve": 1.8
       }
     },
     {
@@ -306,12 +306,12 @@
       "tinteBrillo": 0,
       "gradiente": 0,
       "superficie": {
-        "rugosidad": 0.56,
+        "rugosidad": 0.52,
         "metal": 0,
         "barniz": 0,
         "rugosidadBarniz": 0.4,
         "lustre": 0.2,
-        "relieve": 0.35
+        "relieve": 1.8
       }
     },
     {
@@ -327,7 +327,7 @@
         "barniz": 0.25,
         "rugosidadBarniz": 0.42,
         "lustre": 0.6,
-        "relieve": 0.3
+        "relieve": 1.2
       }
     },
     {
@@ -343,7 +343,7 @@
         "barniz": 1,
         "rugosidadBarniz": 0.06,
         "lustre": 0,
-        "relieve": 0.2
+        "relieve": 0.7
       }
     },
     {
@@ -359,7 +359,7 @@
         "barniz": 0.35,
         "rugosidadBarniz": 0.18,
         "lustre": 0,
-        "relieve": 0.4
+        "relieve": 1.0
       }
     }
   ],
@@ -382,7 +382,7 @@
     ],
     "pielDerecha": "3d/piel-derecha.webp",
     "pielIzquierda": "3d/piel-izquierda.webp",
-    "grano": "../agujeta/3d/grano.webp",
+    "grano": "3d/grano.webp",
     "trenza": "../agujeta/3d/trenza.webp",
     "encuadre": {
       "centro": [
@@ -520,14 +520,14 @@
         "relieve": "../agujeta/3d/logo-espada-relieve.webp",
         "puntadas": "../agujeta/3d/logo-espada-puntadas.webp",
         "centro": [
-          -6.325,
+          -6.323,
           2.8,
           1.62
         ],
         "eje": [
-          -0.971,
+          -0.968,
           0.0,
-          0.239
+          0.251
         ],
         "medida": [
           0.96,
@@ -549,14 +549,14 @@
         "relieve": "3d/logo-boxing-relieve.webp",
         "puntadas": "3d/logo-boxing-puntadas.webp",
         "centro": [
-          -5.997,
+          -5.738,
           6.58,
-          -2.25
+          -2.32
         ],
         "eje": [
-          -0.793,
+          -0.765,
           0.0,
-          -0.609
+          -0.644
         ],
         "medida": [
           3.6,
@@ -578,14 +578,14 @@
         "relieve": "3d/logo-boxing-relieve.webp",
         "puntadas": "3d/logo-boxing-puntadas.webp",
         "centro": [
-          5.997,
+          5.738,
           6.58,
-          -2.25
+          -2.32
         ],
         "eje": [
-          0.793,
+          0.765,
           0.0,
-          -0.609
+          -0.644
         ],
         "medida": [
           3.6,
@@ -744,6 +744,99 @@
         "lado-izquierdo",
         "atras"
       ]
+    },
+    "estudio": {
+      "fondo": [
+        0.2,
+        0.15,
+        0.22
+      ],
+      "cajas": [
+        {
+          "nombre": "lateral izquierda",
+          "lugar": [
+            -23,
+            2,
+            19
+          ],
+          "medida": [
+            9,
+            40
+          ],
+          "intensidad": 6.6
+        },
+        {
+          "nombre": "lateral derecha",
+          "lugar": [
+            23,
+            2,
+            19
+          ],
+          "medida": [
+            9,
+            40
+          ],
+          "intensidad": 6.2
+        },
+        {
+          "nombre": "frontal baja",
+          "lugar": [
+            0,
+            -16,
+            26
+          ],
+          "medida": [
+            26,
+            16
+          ],
+          "intensidad": 0.9
+        },
+        {
+          "nombre": "alta",
+          "lugar": [
+            0,
+            24,
+            20
+          ],
+          "medida": [
+            30,
+            8
+          ],
+          "intensidad": 1.8
+        },
+        {
+          "nombre": "contraluz izquierdo",
+          "lugar": [
+            -15,
+            2,
+            -28
+          ],
+          "medida": [
+            14,
+            40
+          ],
+          "intensidad": 1.8
+        },
+        {
+          "nombre": "contraluz derecho",
+          "lugar": [
+            15,
+            2,
+            -28
+          ],
+          "medida": [
+            14,
+            40
+          ],
+          "intensidad": 1.8
+        }
+      ],
+      "orilla": 0.6,
+      "clave": 0.7,
+      "difusa": 1.5,
+      "claros": 0.95,
+      "sombra": 0.75,
+      "metalNegro": 0.07
     }
   }
 }

@@ -2,7 +2,7 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from taller import *
 import silueta as F
-SAL = sys.argv[1]; PASO = float(sys.argv[2]) if len(sys.argv) > 2 else .16; piezas = {}; HILO = {}
+SAL = sys.argv[1]; PASO = float(sys.argv[2]) if len(sys.argv) > 2 else .165; piezas = {}; HILO = {}
 def cose(zona, ps): HILO.setdefault(zona, []).extend(ps)
 
 # ---------- cuerpo ----------
@@ -11,71 +11,77 @@ _f = lambda a: np.stack([np.interp(np.linspace(0, len(a) - 1, len(a) * 12), np.a
 redondo = lambda d, D: np.sqrt(1 - (1 - np.clip(d / D, 0, 1)) ** 2)
 ruido_ = np.random.default_rng(11); _q = gaussian_filter(ruido_.normal(size=(90, 160)), (2.2, 2.6)); _q /= _q.std()
 def ruido(t, h): return map_coordinates(_q, [t / .25 + 2, h / .22 + 80], order=3, mode='nearest')
-TE = .34      # grueso del borde, ya cosido
+TE = .08      # grueso del borde, ya cosido: por atras el ribete es una linea delgada
 def perfil(t, h, S):
     """Cuanto se hunde la cara de afuera cerca de los bordes y donde queda la de adentro."""
     dl = ARB.query(S)[0]; da = np.clip(t - F.T_ALTO, 0, None); dr = np.clip(S[:, 2] - F.Z_FIN, 0, None) + 9 * (t > F.TC); fin = np.clip((F.TMAX - t) / 3.2, 0, 1); chico = np.interp(t, [15, 18.2, 20.2], [1, .62, .2])
-    rl, ra, rr = redondo(dl, 1.05 * chico), redondo(da, .75), redondo(dr, .65); hund = ((np.interp(t, [6.8, 9.5], [.20, .16]) * chico * (1 - rl)) ** 2 + (.15 * (1 - ra)) ** 2 + (.20 * (1 - rr)) ** 2) ** .5
-    te = np.interp(t, [16, 19.5], [TE, .24]); grueso = np.interp(t, [0, 9, 12, 15.5, 18, 19.5], [1.0, 1.05, 1.08, .92, .56, .26]); r = np.minimum(np.minimum(redondo(dl, 1.25 * chico), redondo(da, 1.0)), redondo(dr, .9)); return hund, (hund + te) * (1 - r) + np.maximum(grueso, te + hund) * r, rl
+    rl, ra, rr = redondo(dl, 1.05 * chico), redondo(da, .75), redondo(dr, .65); hund = ((np.interp(t, [6.8, 9.5], [.14, .11]) * chico * (1 - rl)) ** 2 + (.15 * (1 - ra)) ** 2 + (.07 * (1 - rr)) ** 2) ** .5
+    te = TE + .10 * np.exp(-(da / .5) ** 2); grueso = np.interp(t, [0, 9, 12, 15.5, 18, 19.5], [1.0, 1.05, 1.08, .92, .56, .26]); r = np.minimum(np.minimum(redondo(dl, 1.25 * chico), redondo(da, 1.0)), redondo(dr, .9)); return hund, (hund + te) * (1 - r) + np.maximum(grueso, te + hund) * r, rl
 def costura(h): a = np.abs(h); return -.075 * np.exp(-(h / .024) ** 2) + .026 * np.exp(-((a - .075) / .034) ** 2) - .030 * np.exp(-((a - .155) / .028) ** 2) + .026 * np.exp(-((a - .235) / .045) ** 2)      # surco fino, dos lomos, y las puntadas hundidas en su canal
+fuera_punta = lambda t: 1 - np.exp(-((t - F.T_BASE) / 1.3) ** 4)      # en la punta la costura se empareja con la piel: ahi hacia muescas en la orilla
 def cara(t, h, lado):
     S = F.superficie(t, h); N = F.normal(t, h); hund, hondo, rl = perfil(t, h, S)
     if lado > 0:
-        return S + N * (-hund + costura(h) * (1 - .6 * np.exp(-((t - F.T_BASE) / 1.1) ** 2)) + (.006 * ruido(t, h)) * np.clip(rl, 0, 1))[:, None]
+        return S + N * (-hund + costura(h) * fuera_punta(t) + (.006 * ruido(t, h)) * np.clip(rl, 0, 1))[:, None]
     return S - N * (hondo + .8 * costura(h) - .012 * ruido(t + 3, h * .9 + 1))[:, None]
 def malla(paso, finas):
     ts = np.r_[np.arange(F.T_ALTO, F.T_FIN, paso), F.T_FIN]; w = np.arange(finas[-1] + paso * .7, F.HMAX, paso * 1.05); hs = np.r_[-w[::-1], -np.array(finas[::-1]), 0, finas, w]; T, H_ = np.meshgrid(ts, hs, indexing='ij'); v = np.stack([T.ravel(), H_.ravel()], 1); f = rejilla(len(ts), len(hs))
     m, _ = divide((v, f), lambda p: np.abs(p[:, 1]) - F.h_lim(p[:, 0]) + .02); m, _ = divide(m, lambda p: F.g_pierna(F.superficie(*p.T))); m, _ = divide(m, lambda p: F.Z_FIN - F.superficie(*p.T)[:, 2] - 9 * (p[:, 0] > F.TC)); return m
 def limpia_mallas(v, f):      # quita triangulos sin area que deja el corte
     a = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1); return f[a > 1e-7]
+def relaja(v, f, n=8):
+    """Alisa la malla sin mover su orilla: donde la curva cierra mas que el grueso, la cara de adentro se doblaba sobre si misma y abria rendijas."""
+    from scipy.sparse import coo_matrix
+    e = np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]; A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(v), len(v))).tocsr(); r, q = A.nonzero(); w = np.asarray(A[r, q]).ravel(); fijo = np.zeros(len(v), bool); fijo[r[w < 1.5]] = True; fijo |= ARB.query(v)[0] < .25; g = np.asarray(A.sum(1)).ravel() + 1e-9; v = v.copy()
+    for _ in range(n): m = (A @ v) / g[:, None]; v[~fijo] = .5 * v[~fijo] + .5 * m[~fijo]
+    return v
 def sin_dobleces(p, v, f):
-    """Quita las astillas del corte que quedaron volteadas; las tapa el ribete."""
-    for _ in range(3): n = normales(v, f); g = U(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])); f = f[((g[:, None] * n[f]).sum(2).min(1) > .1) | (np.abs(p[f][:, :, 1]).max(1) < .3)]
+    """Quita las astillas del corte que quedaron volteadas junto a la orilla; las tapa el ribete."""
+    orilla_ = ARB.query(v)[0] < .35
+    for _ in range(3): n = normales(v, f); g = U(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])); f = f[((g[:, None] * n[f]).sum(2).min(1) > .1) | (np.abs(p[f][:, :, 1]).max(1) < .3) | ~orilla_[f].all(1)]
     return f
 p, f = malla(PASO, [.016, .038, .072, .108, .135, .155, .175, .205, .245, .32, .42]); v = cara(*p.T, 1); f = limpia_mallas(v, f); f = sin_dobleces(p, v, orienta(v, f, F.normal(*p.T))); n = normales(v, f); denso = lambda v, n, f: (np.r_[v, v[f].mean(1), (v[f] + v[np.roll(f, 1, 1)]).reshape(-1, 3) / 2], U(np.r_[n, n[f].mean(1), (n[f] + n[np.roll(f, 1, 1)]).reshape(-1, 3) / 2])); PIEL = denso(v, n, f); log('piel', len(f))
 der = p[f][:, :, 1].mean(1) < 0
 for k, m in (('z01', der), ('z02', ~der)): u, i = np.unique(f[m], return_inverse=True); piezas[k] = dict(v=v[u], f=i.reshape(-1, 3), n=n[u])
-p, f = malla(PASO * 1.72, [.03, .085, .165, .28]); v = cara(*p.T, -1); f = limpia_mallas(v, f); f = sin_dobleces(p, v, orienta(v, f, -F.normal(*p.T))); u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3); piezas['z09'] = pieza(v, f); PIEL = [(cKDTree(a), a, b) for a, b in (PIEL, denso(v, piezas['z09']['n'], piezas['z09']['f']))]; log('forro', len(f))
+p, f = malla(PASO * 1.6, [.03, .085, .165, .28]); v = cara(*p.T, -1); f = limpia_mallas(v, f); v = relaja(v, f); f = sin_dobleces(p, v, orienta(v, f, -F.normal(*p.T))); u, f = np.unique(f, return_inverse=True); v, f = v[u], f.reshape(-1, 3); piezas['z09'] = pieza(v, f); PIEL = [(cKDTree(a), a, b) for a, b in (PIEL, denso(v, piezas['z09']['n'], piezas['z09']['f']))]; log('forro', len(f))
 
 # ---------- vivos ----------
 def borde(t, h):
     """Centro del canto cosido, y normal de la piel."""
     S = F.superficie(t, h); N = F.normal(t, h); hund, hondo, _ = perfil(t, h, S); return S - N * ((hund + hondo) / 2)[:, None], N, (hondo - hund) / 2
-def seccion_vivo(a0, a1, half):
-    """Ribete doblado: labio junto a la piel, surco de la costura y rollo."""
-    w = a1 - a0; lab, r = a0 + .30 * w, .70 * w; q = [(a0, half - .05), (a0 + .02, half + .022), (a0 + .15 * w, half + .042), (lab - .03, half + .022), (lab, half - .022), (lab + .04, half + .028), (lab + .33 * r, half + .066), (lab + .66 * r, half * .9 + .03), (lab + .92 * r, half * .5), (a1, 0)]
-    q = np.array(q); return np.r_[q, (q * [1, -1])[::-1][1:]], np.array([lab, half - .012])
+def seccion_vivo(a0, a1, half, por_dentro=.45):
+    """Ribete doblado: labio junto a la piel, surco de la costura y rollo. Por dentro casi no lleva labio: visto por atras es un cordon parejo."""
+    w = a1 - a0; lab, r = a0 + .30 * w, .70 * w; q = [(a0, half - .05), (a0 + .02, half + .022), (a0 + .15 * w, half + .042), (lab - .03, half + .022), (lab, half - .022), (lab + .04, half + .026), (lab + .33 * r, half + .050), (lab + .66 * r, half * .9 + .026), (lab + .92 * r, half * .5), (a1, 0)]
+    q = np.array(q); d = q * [1, -1]; d[:, 0] = np.where(d[:, 0] < .02, .02 + (d[:, 0] - .02) * por_dentro, d[:, 0]); return np.r_[q, d[::-1][1:]], np.array([lab, half - .012])
 ROJAS = []
-def vivo(c, E, N, half, a0, a1, tapa=3, paso_=.2, pts=True):
-    secs = np.stack([seccion_vivo(a0, a1, h)[0] for h in half]); surco = np.stack([seccion_vivo(a0, a1, h)[1] for h in half])
+def vivo(c, E, N, half, a0, a1, tapa=3, paso_=.2, pts=True, chico=.15, por_dentro=.45):
+    secs = np.stack([seccion_vivo(a0, a1, h, por_dentro)[0] for h in half]); surco = np.stack([seccion_vivo(a0, a1, h)[1] for h in half])
     # el labio se asienta sobre la piel (y sobre el forro): sin asomarse a ratos ni flotar
     for lado, (ar, pv, pn) in zip((1, -1), PIEL):
         dl = []
-        for i, meta in ((0, -.03), (1, .016), (2, .042), (3, .036), (4, .020)) if lado > 0 else ((0, -.05), (1, .052), (2, .074), (3, .080), (4, .072)):      # el forro es mas ralo: ahi va un poco mas alto
+        for i, meta in ((0, -.03), (1, .016), (2, .042), (3, .036), (4, .020)) if lado > 0 else ((0, -.05), (1, .028), (2, .046), (3, .050), (4, .044)):
             j = i if lado > 0 else 18 - i; x = c + E * secs[:, j, :1] + N * secs[:, j, 1:]; k = ar.query(x)[1]; d = np.clip(meta - ((x - pv[k]) * pn[k]).sum(1), -.12, .16); d = gaussian_filter1d(np.maximum(d, gaussian_filter1d(d, 1.5)), 1); secs[:, j, 1] += lado * d; dl.append(d)
         for i, w in ((5, .6), (6, .25)): secs[:, i if lado > 0 else 18 - i, 1] += lado * w * dl[-1]
         if lado > 0: surco[:, 1] += dl[-1]
-    e = redondea(len(c), tapa) if tapa else None; piezas.setdefault('_vivo', []).append(barre(c, E, N, secs, esc=e))
+    e = redondea(len(c), tapa, chico) if tapa else None; piezas.setdefault('_vivo', []).append(barre(c, E, N, secs, esc=e))
     if pts:
         g = surco; cs = c + E * g[:, :1] + N * g[:, 1:]; k = max(tapa, 2); ROJAS.extend(puntadas(cs[k:-k], N[k:-k], paso_, .105, .0145))
 def remues(c, N, h, paso): l = largo(c); u = np.linspace(0, l[-1], int(l[-1] / paso) + 1); g = lambda a: np.stack([np.interp(u, l, a[:, k]) for k in range(a.shape[1])], 1); return g(c), U(g(N)), g(h[:, None])[:, 0]
 # arriba
-lim = F.HMAX; hh = np.linspace(0, lim, 1500); z_ = F.superficie(np.full(1500, F.T_ALTO), hh)[:, 2]; HR = float(np.interp(-F.Z_FIN - .0, -z_[600:], hh[600:])); hh = np.linspace(-HR - .17, HR + .17, 1200); tt = np.full(1200, F.T_ALTO); c, N, half = borde(tt, hh); c, N, half = remues(c, N, half, .16); E = U(np.cross(N, np.gradient(c, axis=0))); E *= np.sign(E[:, 1:2]); vivo(c, E, N, half, -.14, .27, tapa=1); 
-# caderas, por atras: baja recto y se redondea arriba y abajo
+lim = F.HMAX; hh = np.linspace(0, lim, 1500); z_ = F.superficie(np.full(1500, F.T_ALTO), hh)[:, 2]; HR = float(np.interp(-F.Z_FIN - .0, -z_[600:], hh[600:])); hh = np.linspace(-HR - .17, HR + .17, 1200); tt = np.full(1200, F.T_ALTO); c, N, half = borde(tt, hh); c, N, half = remues(c, N, half, .16); E = U(np.cross(N, np.gradient(c, axis=0))); E *= np.sign(E[:, 1:2]); vivo(c, E, N, half, -.14, .27, tapa=1, chico=.7); 
+# caderas, por atras: baja recto, de la orilla de arriba al ribete de la pierna, y remata en escuadra
 for s in (1, -1):
-    ts = np.linspace(F.T_ALTO - .02, PI[0, 0] + .02, 200); hs = np.array([np.interp(-F.Z_FIN, -F.superficie(np.full(400, t), np.linspace(11, F.HMAX, 400))[:, 2], np.linspace(11, F.HMAX, 400)) for t in ts]); c, N, half = borde(ts, s * hs); c[:, 1] = np.interp(np.arange(200), [0, 199], [c[0, 1] + .15, c[-1, 1] - .16]); c, N, half = remues(c, N, half, .16); E = U(np.cross(N, np.gradient(c, axis=0))); E *= np.sign(-E[:, 2:3]); vivo(c, E, N, half + .01, -.13, .25, tapa=1)
-    # dobleces de piel que rematan las dos esquinas
-    for i, up in ((0, -.14), (-1, .21)):
-        th, ph = [a.ravel() for a in np.meshgrid(np.linspace(0, np.pi, 11), np.linspace(0, 2 * np.pi, 17), indexing='ij')]; sg = lambda x, e: np.sign(x) * np.abs(x) ** e; d = np.stack([sg(np.sin(th), .5) * sg(np.cos(ph), .6), sg(np.cos(th), .55), sg(np.sin(th), .5) * sg(np.sin(ph), .6)], 1); T = np.array([0, 1., 0]); n_ = U(N[i] - T * (N[i] @ T)); e_ = np.cross(n_, T); cen = c[i] + E[i] * .075 + T * up; v = cen + T * d[:, 1:2] * .21 + n_ * d[:, :1] * (half[i] + .082) + e_ * d[:, 2:] * .19; f = limpia_mallas(v, rejilla(11, 17)); f = orienta(v, f, v - cen); piezas['_vivo'].append(dict(pieza(v, f), uv=np.zeros((len(v), 2))))
+    ts = np.linspace(F.T_ALTO - .02, PI[0, 0] + .02, 200); hs = np.array([np.interp(-F.Z_FIN, -F.superficie(np.full(400, t), np.linspace(11, F.HMAX, 400))[:, 2], np.linspace(11, F.HMAX, 400)) for t in ts]); c, N, half = borde(ts, s * hs); c[:, 1] = np.interp(np.arange(200), [0, 199], [c[0, 1] + .03, c[-1, 1] - .06]); c, N, half = remues(c, N, half, .13); E = U(np.cross(N, np.gradient(c, axis=0))); E *= np.sign(-E[:, 2:3]); vivo(c, E, N, half + .016, -.13, .25, tapa=2, chico=.62)
 # piernas: una sola tira, de una cadera a la otra pasando por la punta
 _hf = PI[-1, 1]; lazo = np.r_[PI, np.stack([np.full(24, F.T_FIN), np.linspace(_hf, -_hf, 26)[1:-1]], 1), PI[::-1] * [1, -1]]
-c, N, half = borde(*lazo.T); c, N, half = remues(c, N, half, .13); k = np.abs(c[:, 0]) < 2.2; q = gaussian_filter1d(c, 2, axis=0); c[k] = q[k]; T = U(np.gradient(c, axis=0)); E = U(np.cross(N, T)); m = len(c) // 6; E *= 1 if F.g_pierna(c[m:m + 1] + E[m] * .1)[0] > F.g_pierna(c[m:m + 1])[0] else -1; vivo(c, E, N, half, -.12, .175, tapa=1)
-piezas['z03'] = une(piezas.pop('_vivo')); log('vivos', len(piezas['z03']['f']))
+c, N, half = borde(*lazo.T); c, N, half = remues(c, N, half, .13); k = np.abs(c[:, 0]) < 2.2; q = gaussian_filter1d(c, 2, axis=0); c[k] = q[k]; T = U(np.gradient(c, axis=0)); E = U(np.cross(N, T)); m = len(c) // 6; E *= 1 if F.g_pierna(c[m:m + 1] + E[m] * .1)[0] > F.g_pierna(c[m:m + 1])[0] else -1; vivo(c, E, N, half, -.21, .075, tapa=1, por_dentro=.24)
+piezas['z03'] = une(piezas.pop('_vivo')); q = piezas['z09']; d = ARB.query(q['v'])[0]; q['v'] = q['v'] - q['n'] * (.075 * np.clip(1 - d / .34, 0, 1))[:, None]      # la orilla del forro se mete bajo el ribete
+log('vivos', len(piezas['z03']['f']))
 
 # ---------- costura del centro ----------
 def sobre_piel(t, h, lado=1): v = cara(t, h, lado); return v, F.normal(t, h) * lado
 for s in (1, -1):
-    t = np.linspace(F.T_ALTO + .18, F.T_FIN - .25, 700); cose('frente-izquierdo' if s > 0 else 'frente-derecho', puntadas(*sobre_piel(t, np.full(700, s * .155)), .155, .112, .036)); cose('forro', puntadas(*sobre_piel(t, np.full(700, s * .165), -1), .20, .11, .0145))
+    t = np.linspace(F.T_ALTO + .18, F.T_FIN - .25, 700); cose('frente-izquierdo' if s > 0 else 'frente-derecho', puntadas(*(lambda p, n: (p - n * (.004 + .016 * (1 - fuera_punta(t)))[:, None], n))(*sobre_piel(t, np.full(700, s * .155))), .155, .112, .026)); cose('forro', puntadas(*sobre_piel(t, np.full(700, s * .165), -1), .20, .11, .0145))
 
 # ---------- ovalo de hule ----------
 from scipy.interpolate import LinearNDInterpolator
@@ -86,43 +92,50 @@ rr = np.r_[np.linspace(0, .93, 11), .955, .975, .99, 1.0, 1.0]; hz = np.r_[np.fu
 g = v.reshape(len(rr), na + 1, 3); n = np.cross(np.gradient(g, axis=0), np.gradient(g, axis=1)); n[:2] = n[2:3]; n = U(n).reshape(-1, 3); n *= np.sign(n[:, 2:] + 1e-6); f = limpia_mallas(v, rejilla(len(rr), na + 1)); piezas['ovalo'] = dict(v=v, f=orienta(v, f, n), n=n, uv=np.stack([.5 + (q[..., 0].ravel() - OV[0]) / (2 * OA), .5 + (q[..., 1].ravel() - OV[1]) / (2 * OB)], 1)); log('ovalo')
 
 # ---------- correas de las piernas (lado izquierdo, +x; el otro es su espejo) ----------
-EJE = curva([(0, .06, -3.46), (.80, .15, -3.44), (1.50, .48, -3.36), (2.27, .97, -3.2), (2.99, 1.52, -3.05), (3.62, 2.10, -2.94), (4.42, 3.0, -2.80), (5.07, 3.98, -2.80), (5.72, 5.0, -2.80), (6.13, 5.72, -2.80), (6.36, 6.35, -2.80), (6.26, 6.85, -2.80), (5.76, 7.35, -2.80), (5.38, 8.1, -2.80)], 900, .002)[::-1]; EJE = remuestrea(EJE, .02); LS = largo(EJE); LT = LS[-1]
+# De frente la correa se ve de la mitad de su ancho porque esta girada: su orilla de adelante queda hacia afuera y se le ve la cara de adentro, lisa.
+# La lengueta, la hebilla y el remate van por la cara de afuera, a la sombra de la correa: de frente no se ven, de lado y por atras si.
+EJE = curva([(0, -.11, -3.42), (.80, -.03, -3.38), (1.50, .32, -3.22), (2.30, .94, -3.02), (3.05, 1.64, -2.87), (3.75, 2.40, -2.80), (4.55, 3.42, -2.83), (5.15, 4.28, -2.93), (5.62, 5.12, -3.05), (5.86, 5.75, -3.14), (5.99, 6.35, -3.22), (6.02, 6.95, -3.28), (5.96, 7.55, -3.31), (5.88, 8.2, -3.31)], 900, .001)[::-1]; EJE = remuestrea(EJE, .02); LS = largo(EJE); LT = LS[-1]
+GIRO = 28.; _TE = U(np.gradient(EJE, axis=0)); _TE[-1] = [-1, 0, 0]; _TE = U(gaussian_filter1d(_TE, 6, axis=0, mode='nearest')); _fu = np.cross(_TE, [0, 0, -1.]); _fu[:, 2] = 0; _fu = U(_fu); _be = -np.radians(gaussian_filter1d(np.interp(EJE[:, 0], [0, .8, 2.0, 3.0], [0, 5, GIRO - 1, GIRO]), 20, mode='nearest')); _WE = np.array([0, 0, -1.]) * np.cos(_be)[:, None] + _fu * np.sin(_be)[:, None]
+_lee = lambda A, s: np.stack([np.interp(s, LS, A[:, k]) for k in range(3)], 1)
 def marco(s, w):
-    """(s hacia abajo por la correa, w a lo ancho hacia atras) -> punto, normal hacia afuera. La cara de afuera mira al costado y un poco atras:
-    de frente solo se ve el reves, liso, como en las fotos; la hebilla y los remates quedan para el costado."""
-    p = np.stack([np.interp(s, LS, EJE[:, k]) for k in range(3)], 1); T = np.stack([np.interp(s, LS, _TE[:, k]) for k in range(3)], 1); W = np.stack([np.interp(s, LS, _WE[:, k]) for k in range(3)], 1); T, W = U(T), U(W); return p + W * np.asarray(w)[:, None], U(np.cross(T, W))
-# arriba la correa entra derecha, por dentro del panel
-_TE = U(np.gradient(EJE, axis=0)); _TE[-1] = [-1, 0, 0]; _TE = U(gaussian_filter1d(_TE, 6, axis=0, mode='nearest')); _fu = np.cross(_TE, [0, 0, -1.]); _fu[:, 2] = 0; _fu = U(_fu); _be = np.radians(gaussian_filter1d(np.interp(EJE[:, 0] * (LS > LT * .3) + 9 * (LS <= LT * .3) - np.clip(LS / LT - .3, None, 0), [0, .8, 1.9, 4.6, 5.9, 9], [0, -4, -27, -25, -13, -13]), 25, mode='nearest') + 13 * np.clip((EJE[:, 1] - 6.7) / .9, 0, 1)); _WE = np.array([0, 0, -1.]) * np.cos(_be)[:, None] + _fu * np.sin(_be)[:, None]
-en_y = lambda y: float(np.interp(-y, -EJE[:, 1], LS))
-ANCHO = .78; s_ = np.linspace(0, LT, int(LT / .16)); c, N = marco(s_, 0 * s_); W = np.stack([np.interp(s_, LS, _WE[:, k]) for k in range(3)], 1); sec = np.array([(-ANCHO, 0), (-ANCHO + .012, .035), (-ANCHO + .05, .05), (-.35, .052), (0, .052), (.35, .052), (ANCHO - .05, .05), (ANCHO - .012, .035)]); sec = np.r_[sec, -sec]
-correa = barre(c, U(W), N, sec, tapas=False); correa['uv'][:, 1] -= ANCHO; piezas['z05'] = une([correa, espejo(correa)])
+    """(s hacia abajo por la correa, w a lo ancho hacia atras) -> punto, normal hacia afuera."""
+    T, W = U(_lee(_TE, s)), U(_lee(_WE, s)); return _lee(EJE, s) + W * np.asarray(w)[:, None], U(np.cross(T, W))
+en_y = lambda y: np.interp(-np.asarray(y, float), -EJE[:, 1], LS)
+ANCHO = .77; TEJ, _k = 1.6, int(round(LT / .16)); s_ = np.arange(_k + 1) * .16; s_[-1] = LT; c, N = marco(s_, 0 * s_); W = _lee(_WE, s_); sec = np.array([(-ANCHO, 0), (-ANCHO + .012, .035), (-ANCHO + .05, .05), (-.35, .052), (0, .052), (.35, .052), (ANCHO - .05, .05), (ANCHO - .012, .035)]); sec = np.r_[sec, -sec]
+correa = barre(c, U(W), N, sec, tapas=False); dobla = lambda x, L: L - np.abs(np.mod(x, 2 * L) - L)      # el mapeo va y viene: la textura nunca se sale de su cuadro
+correa['uv'] = np.stack([dobla(correa['uv'][:, 0], TEJ), np.tile(sec[:, 0] + ANCHO, len(s_))], 1)
 
-capa = lambda d: lambda s, w: (lambda p, n: (p + n * np.broadcast_to(d(s, w) if callable(d) else d, s.shape)[:, None], n))(*marco(s, w))
+# Placas dibujadas como se ven de lado: (y, q), con q hacia atras desde el centro de la correa. Fuera del ancho de la correa la placa deja de girar y sigue
+# paralela al costado: asi la lengueta, que es mas ancha, de frente solo enseña su canto.
+_q = np.linspace(-3, 3, 1201); _pend = -np.tan(np.radians(GIRO)) * (1 - np.clip((np.abs(_q) - .66) / .30, 0, 1) ** 2 * (3 - 2 * np.clip((np.abs(_q) - .66) / .30, 0, 1))); _pend = _pend + .12 * np.clip((_q - .75) / .3, 0, 1) - .07 * np.clip((-_q - .75) / .3, 0, 1); _X = np.cumsum(_pend) * (_q[1] - _q[0]); _X -= np.interp(0, _q, _X)
+def plano(d):
+    """mapa(y negativa, q) -> punto y normal, separado d (numero o funcion de y, q) hacia afuera de la correa."""
+    def m(v, q):
+        y = -np.asarray(v, float); X = np.interp(q, _q, _X); s = en_y(y); nu = _lee(_fu, s)
+        for _ in range(4): s = en_y(y - nu[:, 1] * X); nu = U(_lee(_fu, s))
+        n = U(nu + np.array([0, 0, 1.]) * np.interp(q, _q, _pend)[:, None]); return _lee(EJE, s) + nu * X[:, None] + np.array([0, 0, -1.]) * np.asarray(q)[:, None] + n * np.broadcast_to(d(y, q) if callable(d) else d, y.shape)[:, None], n
+    return m
 def contorno(q, d, mapa, sube, paso=.15, abierto=None, **k):
     """Puntadas a la distancia d de la orilla de una placa."""
     l = mete(q, d); l = np.r_[l, l[:1]]
     if abierto is not None: ok = abierto(l); i = np.argmax(~ok) if (~ok).any() else 0; l = np.roll(l[:-1], -i, 0); ok = np.roll(ok[:-1], -i); l = l[ok]
     p, n = mapa(*remuestrea(l, .03).T); return puntadas(p + n * sube, n, paso, **k)
-P04 = []; hundida = lambda d0, a=.022, s=.035: lambda s_, w, d: -a * np.exp(-((d - d0) / s) ** 2)
-# lengueta redonda de afuera, con un alma roja en el canto
-SB = en_y(3.66); QT = suaviza_poligono([(-.15, -1.40), (-.15, 1.12), (SB, 1.66), (SB, -.52)], [.05, .05, 1.0, 1.0], .12); TAB = capa(lambda s, w: .11 + .165 * np.clip(s / 1.1, 0, 1) ** .8 - .03 * w * w * np.clip(s / 1.1, 0, 1)); P04.append(placa(QT, TAB, .05, bulto=lambda s, w, d: .03 * redondo(d - .16, .5) - .02 * np.exp(-((d - .15) / .035) ** 2), celda=.34))
-cose('r_', contorno(QT, .15, TAB, .025 - .012, .16, lambda l: l[:, 0] > .12, r=.016, lar=.105))
-l = mete(QT, .065); SR_ = en_y(5.75); alma = []      # por detras de la piel y solo hasta media lengueta: de lado no asoma, de frente es la orilla roja
-for m, SR_ in ((l[:, 1] < 0, SR_), (l[:, 1] > 0, en_y(6.2))):
-    q = l[m & (l[:, 0] > .02)]; q = q[np.argsort(q[:, 0])]; q = q[q[:, 0] < SR_ + .3]; u = np.linspace(.03, SR_, int(SR_ / .12)); p, n = TAB(u, np.interp(u, q[:, 0], q[:, 1])); alma.append(barre(p - n * .108, U(np.cross(n, np.gradient(p, axis=0))), n, anillo(.07, .088, 2.6, 8), esc=redondea(len(u), 2, .5)))
-alma = une(alma)
-# piel de adentro, donde nace la correa
-SI = en_y(6.12); QI = suaviza_poligono([(-.1, -.98), (-.1, 1.16), (SI, 1.22), (SI, -.98)], [.05, .05, .16, .16], .06); INT = lambda s, w: (lambda p, n: (p - n * .21, -n))(*marco(s, w)); P04.append(placa(QI, INT, .24, perfil=((0, 0), (.012, .4), (.04, .72), (.09, 1.)), bulto=hundida(.18), celda=.34)); cose('l_', contorno(QI, .18, INT, .12 - .014, .15, lambda l: l[:, 0] > .1))
-# remate cosido de la correa
-S0, S1 = SB + .56, SB + 3.10; QR = suaviza_poligono([(S0, -.90), (S0, .90), (S1, .86), (S1, -.86)], .10, .08); P04.append(placa(QR, marco, .25, perfil=((0, 0), (.012, .4), (.04, .72), (.09, 1.)), bulto=lambda s, w, d: .022 * redondo(d - .15, .4) - .022 * np.exp(-((d - .14) / .035) ** 2), celda=.34))
-cose('r_', contorno(QR, .14, marco, .125 - .012, .165, r=.016, lar=.11)); ATR = lambda s, w: (lambda p, n: (p, -n))(*marco(s, w)); cose('l_', contorno(QR, .14, ATR, .125 - .006, .15)); e = mete(QR, .20)
-a0, a1, b0, b1 = S0 + .16, S1 - .16, -.75, .75
-for u, w in (((a0, b0), (a1, b1)), ((a0, b1), (a1, b0))): cose('l_', puntadas(*(lambda p, n: (p + n * .123, n))(*ATR(*np.linspace(u, w, 90).T)), .15))
-# hebilla: marco de plastico por donde pasa la correa
-def aro_hebilla():
-    q = suaviza_poligono([(-.56, -.86), (-.56, .86), (.56, .86), (.56, -.86)], .20, .08, .2); a = np.radians(-20); x = q @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); s = SB + .28 + x[:, 0]; w = .20 + x[:, 1]; p, n = marco(s, w); p = p + n * np.interp(q[:, 0], [-.52, .5], [.11, .17])[:, None]; T = np.roll(p, -1, 0) - np.roll(p, 1, 0); n = U(gaussian_filter1d(n, 2, axis=0, mode='wrap')); return barre(p, U(np.cross(n, T)), n, anillo(.115, .062, 4, 10), cerrado=True)
+P04, alma = [], []; suave_ = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1)); FINO = ((0, 0), (.008, .6), (.022, 1.)); CANTO = ((0, 0), (.012, .4), (.04, .72), (.09, 1.))
+# lengueta: piel por fuera, alma roja en medio hasta Y_ROJO (de frente es la orilla roja y recta) y piel por dentro. Orillas medidas en la foto de lado.
+Y_L, Y_ROJO = 8.05, 5.93; zf = lambda y: -.98 - .34 * (7.4 - y); zr = lambda y: -3.62 - .34 * (7.4 - y); q_ = lambda y, z: (-y, float(np.interp(-y, -EJE[:, 1], EJE[:, 2])) - z); forma = lambda y0, y1, r: suaviza_poligono([q_(y0, zf(y0)), q_(y0, zr(y0)), q_(y1, zr(y1)), q_(y1, zf(y1))], [.6 if y0 == Y_L else .05, .05, r, r], .1)
+QT = forma(Y_L, 3.66, 1.12); GR = .145; alto_t = lambda y: .058 + GR * (.25 + .75 * suave_((y - 4.9) / .95))      # el grueso de la lengueta se acaba hacia la punta
+TAB = plano(lambda y, q: alto_t(y) + .010); P04.append(placa(QT, TAB, .026, perfil=((0, 0), (.03, .3), (.08, .7), (.15, 1.)), bulto=lambda v, q, d: .016 * redondo(d - .17, .8) - .02 * np.exp(-((d - .16) / .035) ** 2), celda=.3)); cose('r_', contorno(QT, .16, TAB, .013 - .008, .165, lambda l: l[:, 0] > -7.75, r=.017, lar=.11))
+P04.append(placa(mete(forma(Y_L, Y_ROJO - .25, .3), .002), plano(.043), .03, perfil=FINO, celda=.6)); QJ = mete(forma(Y_L, Y_ROJO, .05), .004); QJ[:, 1] = np.minimum(QJ[:, 1], .55); QJ = QJ[np.linalg.norm(QJ - np.roll(QJ, 1, 0), axis=1) > 1e-6]; alma.append(placa(QJ, plano(.058 + GR / 2), GR, perfil=((0, 0), (.01, .5), (.03, .82), (.06, 1.)), celda=.6)); QB = mete(forma(Y_ROJO - .01, 3.70, 1.05), .02); P04.append(placa(QB, plano(lambda y, q: alto_t(y) / 2 + .012), lambda v, q: np.maximum(alto_t(-v) - .10, .012), perfil=FINO, celda=.3))
+# parche liso de adentro, donde nace la correa
+QI = suaviza_poligono([q_(Y_L, -1.30), q_(Y_L, -3.50), q_(6.32, -3.50), q_(6.32, -1.62)], [.05, .05, .08, .08], .05); INT = lambda v, q: (lambda p, n: (p, -n))(*plano(lambda y, q: np.interp(q, [-1.05, -.72], [-.005, -.085]))(v, q)); P04.append(placa(QI, INT, .10, perfil=CANTO, bulto=lambda v, q, d: -.02 * np.exp(-((d - .16) / .035) ** 2), celda=.34)); cose('l_', contorno(QI, .16, INT, .05 - .008, .15, lambda l: l[:, 0] > -7.75))
+# remate cosido de la correa, a escuadra
+QR = suaviza_poligono([(-3.22, -.66), (-3.22, 1.24), (-.95, 1.18), (-.95, -.66)], .07, .05); REM = plano(lambda y, q: .056 + .022 * suave_((q + .62) / .35)); P04.append(placa(QR, REM, .055, perfil=CANTO, bulto=lambda v, q, d: .022 * redondo(d - .15, .4) - .022 * np.exp(-((d - .14) / .035) ** 2), celda=.3)); cose('r_', contorno(QR, .14, REM, .0275 + .004, .165, r=.017, lar=.11))
+# hebilla: marco de plastico inclinado que cuelga de la lengueta, con la cinta que lo sostiene
+gira = lambda q, a, cen: q @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) + cen; CH, AH = np.array([-3.60, .92]), np.radians(-17)
+def aro_hebilla(): q = gira(suaviza_poligono([(-.36, -.60), (-.36, .60), (.36, .60), (.36, -.60)], .12, .05, .2), AH, CH); p, n = plano(.225)(*q.T); T = np.roll(p, -1, 0) - np.roll(p, 1, 0); return barre(p, U(np.cross(n, T)), n, anillo(.088, .05, 5, 12), cerrado=True)
 heb = aro_hebilla(); piezas['hebillas'] = une([heb, espejo(heb)])
-piezas['z03'] = une([dict(piezas['z03'], uv=None), alma, espejo(alma)])
+cinta = placa(gira(suaviza_poligono([(-.62, -.40), (-.62, .34), (.33, .42), (.33, -.42)], .04, .04), AH, CH), plano(lambda y, q: .035 + .165 * suave_((4.10 - y) / .42)), .06, perfil=FINO, celda=.3); cinta['uv'] = cinta['uv'] - cinta['uv'].min(0); piezas['z05'] = une([m for p_ in (correa, cinta) for m in (p_, espejo(p_))])
+alma = une(alma); piezas['z03'] = une([dict(piezas['z03'], uv=None), alma, espejo(alma)])
 
 # trabilla de la punta: abraza la correa y la punta de la copa
 ce, _n = marco(np.array([LT]), np.zeros(1)); W0 = U(_WE[-1]); N0 = _n[0]; a = .78
@@ -134,17 +147,19 @@ for x in (-a + .12, -a + .23, a - .12, a - .23): cl = np.r_[p, p[:1]]; fl = np.r
 piezas['z04'] = une([m for p_ in P04 for m in (p_, espejo(p_))] + TRA); log('correas')
 
 # ---------- espalda: resorte ----------
-YB0, YB1 = 7.625, 14.45; zb = lambda x: -4.95 - .05 * (1 - (np.asarray(x) / 6.6) ** 2); XB = 6.72
-# costillas de verdad por fuera, en fase con las de resorte.webp (una cada 0.125); por dentro va lisa
-yy = np.arange(np.ceil((YB0 + .26) / .125), np.floor((YB1 - .32) / .125) + 1) * .125; costillas = [(y + q * .125, .034 + .034 * a) for y in yy[:-1] for q, a in ((0, 0), (.22, .85), (.5, 1), (.78, .85))]; hem = lambda y0, sg, w: [(y0, 0), (y0 + sg * .012, .05), (y0 + sg * .05, .078), (y0 + sg * w * .6, .088), (y0 + sg * (w - .03), .076), (y0 + sg * w, .046)]
-cara_ = np.array(hem(YB0, 1, .22) + costillas + hem(YB1, -1, .28)[::-1]); dentro = np.array(hem(YB0, 1, .22) + [(y, .056) for y in np.linspace(YB0 + .3, YB1 - .36, 5)] + hem(YB1, -1, .28)[::-1]); sec = np.r_[cara_, (dentro * [1, -1])[::-1][1:-1]]
+# Rodea la espalda con una curva suave y mete sus puntas, redondeadas, dentro del ribete de atras: de lado no asoma nada detras de lo rojo.
+YB0, YB1, XB = 7.625, 14.45, 6.70; zb = lambda x: -5.30 + .60 * (np.abs(np.asarray(x, float)) / XB) ** 2.2; dzb = lambda x: .60 * 2.2 / XB * (np.abs(x) / XB) ** 1.2 * np.sign(x)
+_yp = np.linspace(YB0, YB1, 30); _xp = np.array([np.interp(-F.Z_FIN, -S[:, 2], S[:, 0]) for S in (F.superficie(np.full(500, float(F.T_Y(y))), np.linspace(10, F.HMAX, 500)) for y in np.clip(_yp, 7.5, 14.2))]) - .21      # hasta donde llega, por dentro del ribete
+# costillas de verdad por fuera, en fase con las de resorte.webp (una cada COS); por dentro va lisa
+COS = .19; LR = 8 * COS; yy = np.arange(np.ceil((YB0 + .26) / COS), np.floor((YB1 - .32) / COS) + 1) * COS; costillas = [(y + q * COS, .022 + .066 * a) for y in yy[:-1] for q, a in ((0, 0), (.14, .8), (.4, 1), (.86, .8))]; hem = lambda y0, sg, w: [(y0, 0), (y0 + sg * .012, .05), (y0 + sg * .05, .078), (y0 + sg * w * .6, .088), (y0 + sg * (w - .03), .076), (y0 + sg * w, .046)]
+cara_ = np.array(hem(YB0, 1, .22) + costillas + hem(YB1, -1, .28)[::-1]); dentro = np.array(hem(YB0, 1, .22) + [(y, .056) for y in np.arange(np.ceil((YB0 + .3) / LR), (YB1 - .36) / LR) * LR] + hem(YB1, -1, .28)[::-1]); sec = np.r_[cara_, (dentro * [1, -1])[::-1][1:-1]]
 def resorte(s):
-    x = np.r_[np.linspace(.13, XB - .75, 7), XB - .5, XB - .28, XB - .1, XB]; c = np.stack([s * x, 0 * x, zb(x) + np.interp(x, [XB - .75, XB - .28, XB], [0, .02, .035])], 1); N = U(np.stack([s * 2 * .05 * x / 6.6 ** 2 * -1, 0 * x, -np.ones(len(x))], 1)); e = np.ones((len(x), 2)); e[-4:, 1] = [.85, .55, .3, .15]; m = barre(c, np.tile([0, 1., 0], (len(x), 1)), N, sec, esc=e); return m
-RE = [resorte(s) for s in (1, -1)]
-for m in RE: m['uv'] = m['v'][:, :2].copy()
-piezas['z06'] = une(RE); ATRAS = lambda d: lambda x, y: (np.stack([x, y, zb(x) - d], 1), np.tile([0, 0, -1.], (len(x), 1)))
+    R_ = .34; x = np.r_[.13, .8, LR, 2.3, 2 * LR, 3.8, 3 * LR, 5.3, 4 * LR, XB - R_ * np.array([.8, .55, .33, .16, .05, 0])]; c = np.stack([s * x, 0 * x, zb(x)], 1); N = U(np.stack([s * dzb(x), 0 * x, -np.ones(len(x))], 1)); e = np.ones((len(x), 2)); e[-6:, 1] = [.95, .8, .62, .5, .4, .3]
+    baja = R_ * (1 - np.sqrt(1 - np.clip((x - XB + R_) / R_, 0, 1) ** 2)); k = np.stack([np.stack([np.clip(sec[:, 0], YB0 + b, YB1 - 1.3 * b - g), sec[:, 1]], 1) for b, g in zip(baja, .05 * suave_((x - 5.9) / .8))]); m = barre(c, np.tile([0, 1., 0], (len(x), 1)), N, k, esc=e); m['uv'] = dobla(np.abs(m['v'][:, :2]), LR)
+    m['v'][:, 0] *= 1 + (np.interp(m['v'][:, 1], _yp, _xp) / XB - 1) * np.clip((np.abs(m['v'][:, 0]) - 3) / 3, 0, 1); return m
+piezas['z06'] = une([resorte(s) for s in (1, -1)]); ATRAS = lambda d: lambda x, y: (lambda n: (np.stack([x, y, zb(x)], 1) + n * d, n))(U(np.stack([dzb(x), 0 * x, -np.ones(len(x))], 1)))
 for s in (1, -1):
-    for y in (YB1 - .40, YB1 - .54, YB0 + .30): x = s * np.linspace(1.05, XB - .80, 300); p, n = ATRAS(.066)(x, np.full(300, y)); k = (np.abs(x) < 1.56) | (np.abs(x) > 2.49); [cose('resorte', puntadas(p[j], n[j], .16, .10, .0145)) for j in (k & (np.abs(x) < 2), k & (np.abs(x) > 2))]
+    for y in (YB1 - .40, YB1 - .54, YB0 + .30): x = s * np.linspace(1.05, XB - .35, 300); p, n = ATRAS(.080)(x, np.full(300, y)); k = (np.abs(x) < 1.56) | (np.abs(x) > 2.49); [cose('resorte', puntadas(p[j], n[j], .16, .10, .0145)) for j in (k & (np.abs(x) < 2), k & (np.abs(x) > 2))]
 
 # tiras de piel con perforaciones
 FILAS = [13.34, 12.04, 10.74, 9.44, 8.18]; P07 = []; HOYOS = []
@@ -168,8 +183,9 @@ piezas['orificios'] = une([disco(x, y, .066, .088) for x, y in HOYOS])
 
 # ---------- agujetas ----------
 LZ = []; Zc = lambda x: zb(x) - .125      # cara de las tiras
-def agujeta(p, ra, rb, lados=9, fuera=None, tapas=True, paso=.10, p_=2.6):
-    c = remuestrea(curva(p, 300), paso); u = largo(c) / largo(c)[-1]; ra = np.interp(u, np.linspace(0, 1, len(ra)), ra) if np.ndim(ra) else ra; fu = np.tile([0, 0, -1.], (len(c), 1)) if fuera is None else np.stack([np.interp(u, np.linspace(0, 1, len(fuera)), np.asarray(fuera)[:, k]) for k in range(3)], 1); m = tubo(c, ra, rb, lados=lados, p=p_, fuera=U(fu), tapas=tapas); LZ.append(dict(v=m[0], f=m[1], n=m[2], uv=m[3]))
+cae = lambda p: p + np.array([0, 0, 1.]) * (.80 * suave_((7.62 - p[:, 1:2]) / .45) + .11 * np.clip(6.4 - p[:, 1:2], 0, None))      # el moño cuelga hacia adentro, detras de las correas: de lado no asoma
+def agujeta(p, ra, rb, lados=8, fuera=None, tapas=True, paso=.10, p_=2.6):
+    c = remuestrea(curva(cae(p), 300), paso); u = largo(c) / largo(c)[-1]; ra = np.interp(u, np.linspace(0, 1, len(ra)), ra) if np.ndim(ra) else ra; fu = np.tile([0, 0, -1.], (len(c), 1)) if fuera is None else np.stack([np.interp(u, np.linspace(0, 1, len(fuera)), np.asarray(fuera)[:, k]) for k in range(3)], 1); m = tubo(c, ra, rb, lados=lados, p=p_, fuera=U(fu), tapas=tapas); LZ.append(dict(v=m[0], f=m[1], n=m[2], uv=m[3]))
 for k, y in enumerate(FILAS[:-1]):
     for s in (1, -1):
         al = .05 * (s < 0); xs = np.array([.50, .455, .36, .20, .06, -.02, -.05]) * s; ys = y - np.array([-.03, .03, .14, .36, .57, .70, .80]); zs = Zc(0) + np.array([.10, -.012, -.052, -.055, -.05, .02, .16]) - al * np.array([0, 0, .1, .6, 1, 1, .4]); agujeta(np.stack([xs, ys, zs], 1), [.07, .11, .118, .118, .10, .07], .036)
@@ -180,12 +196,12 @@ for s in (1, -1):
     agujeta(np.array([(.50 * s, 8.21, z0 + .10), (.45 * s, 8.17, z0 - .02), (.32 * s, 8.17, z0 - .07), (.12 * s, 8.14, z0 - .10), (-.04 * s, 8.10, z0 - .10)]), [.07, .11, .11, .09], .045)
     # moño: lazada y cabo
     agujeta(np.array([(-.02 * s, 8.14, z0 - .12), (.17 * s, 8.08, z0 - .16), (.42 * s, 7.70, z0 - .19), (.72 * s, 6.80, z0 - .19), (.93 * s, 5.60, z0 - .16), (1.00 * s, 4.60, z0 - .13), (.90 * s, 4.06, z0 - .11), (.72 * s, 3.95, z0 - .10), (.56 * s, 4.18, z0 - .09), (.53 * s, 5.0, z0 - .08), (.46 * s, 6.4, z0 - .07), (.30 * s, 7.5, z0 - .07), (.05 * s, 8.02, z0 - .07)]), .105, .078, p_=2.2)
-    for dx, dz, fin in ((-.085, .0, 2.62), (.085, .015, 2.62)): agujeta(np.array([(.02 * s, 8.02, z0 - .04), (.10 * s + dx * .4, 7.75, z0 - .03), (.24 * s + dx * .9, 6.9, z0 - .0), (.35 * s + dx, 5.4, z0 + .02 + dz), (.41 * s + dx, 3.9, z0 + .02 + dz), (.42 * s + dx * .7, 3.0, z0 + .02 + dz), (.42 * s + dx * .1, 2.55, z0 + .02)]), .088, .066, lados=9, p_=2.2)
+    for dx, dz, fin in ((-.085, .0, 2.62), (.085, .015, 2.62)): agujeta(np.array([(.02 * s, 8.02, z0 - .04), (.10 * s + dx * .4, 7.75, z0 - .03), (.24 * s + dx * .9, 6.9, z0 - .0), (.35 * s + dx, 5.4, z0 + .02 + dz), (.41 * s + dx, 3.9, z0 + .02 + dz), (.42 * s + dx * .7, 3.0, z0 + .02 + dz), (.42 * s + dx * .1, 2.55, z0 + .02)]), .088, .066, p_=2.2)
 th = np.linspace(0, 2 * np.pi, 20); 
 for y, r in ((8.20, .125), (8.11, .145), (8.01, .13)): p = np.stack([KN[0] + (r + .035) * np.cos(th), y + .02 * np.sin(th), KN[2] - .055 + (r * .72) * np.sin(th)], 1)[:-1]; m = tubo(p, .062, .05, lados=8, cerrado=True, fuera=p - KN - [0, y - KN[1], -.055]); LZ.append(dict(v=m[0], f=m[1], n=m[2], uv=m[3]))
 piezas['z08'] = une(LZ)
 PU = []
-for s in (1, -1): y = np.array([2.72, 2.70, 2.3, 1.80, 1.76, 1.75]); c = np.stack([np.full(6, .42 * s), y, np.full(6, z0 + .02)], 1); PU.append(barre(c, np.tile([1., 0, 0], (6, 1)), np.tile([0, 0, -1.], (6, 1)), anillo(.075, .068, 2, 14), esc=np.array([.9, 1, 1, 1, .85, .5])))
+for s in (1, -1): y = np.array([2.72, 2.70, 2.3, 1.80, 1.76, 1.75]); c = np.stack([np.full(6, .42 * s), y, np.full(6, z0 + .02)], 1); PU.append(barre(cae(c), np.tile([1., 0, 0], (6, 1)), np.tile([0, 0, -1.], (6, 1)), anillo(.075, .068, 2, 14), esc=np.array([.9, 1, 1, 1, .85, .5])))
 piezas['puntas'] = une(PU); log('espalda')
 
 for a, b in (('r_', 'ribete'), ('l_', 'lenguetas')): l = HILO.pop(a); cose(b, l + [espejo(p) for p in l])

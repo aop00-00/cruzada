@@ -1,63 +1,63 @@
 {
  "supuestos": "1 unidad = 2 cm. Cada foto con su propia escala; ovalo, espada y ranura de la espalda cuentan como llenos. iou: camara con perspectiva suave cerca del angulo nominal y proporcion alto/ancho libre (hasta 6 %; atras hasta 30 %, porque esa foto esta achatada). De lado la camara puede girar hasta 12 grados hacia el frente (en las fotos la correa cercana sale mas atras que la lejana) y no se cuentan el moño ni las agujetas, que esas fotos no enseñan. iou_sin_aspecto: misma escala en los dos ejes. iou_ortografica_exacta: angulo exacto y sin perspectiva.",
  "frente-negro": {
-  "iou": 0.9648,
-  "iou_sin_aspecto": 0.9633,
-  "iou_ortografica_exacta": 0.9539,
+  "iou": 0.9681,
+  "iou_sin_aspecto": 0.9627,
+  "iou_ortografica_exacta": 0.9604,
   "camara": {
-   "giro": -0.4,
-   "inclinacion": 2.5,
-   "distancia": 180,
-   "px_por_unidad": 86.3,
-   "alto_entre_ancho": 0.998
+   "giro": -0.3,
+   "inclinacion": 0.5,
+   "distancia": 512,
+   "px_por_unidad": 87.1,
+   "alto_entre_ancho": 0.982
   }
  },
  "frente-dos-colores": {
   "iou": 0.9657,
-  "iou_sin_aspecto": 0.9587,
-  "iou_ortografica_exacta": 0.9425,
+  "iou_sin_aspecto": 0.9517,
+  "iou_ortografica_exacta": 0.9472,
   "camara": {
-   "giro": 0.7,
-   "inclinacion": 2.7,
-   "distancia": 162,
-   "px_por_unidad": 86.8,
-   "alto_entre_ancho": 0.98
+   "giro": 0.6,
+   "inclinacion": 1.6,
+   "distancia": 4102,
+   "px_por_unidad": 87.3,
+   "alto_entre_ancho": 0.966
   }
  },
  "lado-izquierdo": {
-  "iou": 0.9509,
-  "iou_sin_aspecto": 0.9442,
-  "iou_ortografica_exacta": 0.8714,
+  "iou": 0.9553,
+  "iou_sin_aspecto": 0.9545,
+  "iou_ortografica_exacta": 0.8813,
   "camara": {
-   "giro": 81.3,
-   "inclinacion": 1.1,
-   "distancia": 197,
-   "px_por_unidad": 85.6,
-   "alto_entre_ancho": 1.031
+   "giro": 82.4,
+   "inclinacion": 0.9,
+   "distancia": 2203,
+   "px_por_unidad": 88.1,
+   "alto_entre_ancho": 0.999
   }
  },
  "lado-derecho": {
-  "iou": 0.95,
-  "iou_sin_aspecto": 0.9479,
-  "iou_ortografica_exacta": 0.8687,
+  "iou": 0.9509,
+  "iou_sin_aspecto": 0.9494,
+  "iou_ortografica_exacta": 0.879,
   "camara": {
    "giro": -82.2,
-   "inclinacion": 3.2,
-   "distancia": 693,
-   "px_por_unidad": 89.7,
-   "alto_entre_ancho": 1.008
+   "inclinacion": 3.3,
+   "distancia": 2204,
+   "px_por_unidad": 90.6,
+   "alto_entre_ancho": 0.99
   }
  },
  "atras": {
-  "iou": 0.8572,
-  "iou_sin_aspecto": 0.7918,
-  "iou_ortografica_exacta": 0.7774,
+  "iou": 0.8635,
+  "iou_sin_aspecto": 0.79,
+  "iou_ortografica_exacta": 0.7156,
   "camara": {
-   "giro": 182.3,
-   "inclinacion": 0.6,
-   "distancia": 31,
-   "px_por_unidad": 78.8,
-   "alto_entre_ancho": 0.781
+   "giro": 180.1,
+   "inclinacion": 11.2,
+   "distancia": 33,
+   "px_por_unidad": 77.3,
+   "alto_entre_ancho": 0.85
   }
  }
 }

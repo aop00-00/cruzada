@@ -1,13 +1,15 @@
-"""Texturas de la careta: relieve fino de la piel en los ejes del modelo y el logo CRUZADA BOXING (color, relieve y puntadas).
+"""Texturas de la careta: relieve fino de la piel en los ejes del modelo y el grano repetible y el logo CRUZADA BOXING (color, relieve y puntadas).
 uso: texturas.py carpeta   -> los 4 mapas de piel (lee carpeta/piezas.pkl)
-     texturas.py logos     -> solo el logo, sin la geometria"""
+     texturas.py logos     -> solo el logo, sin la geometria
+     texturas.py grano     -> solo el grano repetible"""
 import sys; sys.path[:0] = [__file__.rsplit('/', 1)[0], __file__.rsplit('/', 2)[0]]
 import re, numpy as np, cv2
 from PIL import Image
-from scipy.ndimage import gaussian_filter, distance_transform_edt
+from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinates
 R = __file__.rsplit('/', 3)[0]; OUT = R + '/public/moldes/careta/3d/'; G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
 
 # ---------- logo CRUZADA BOXING, del trazo original ----------
+AIRE = 3.4      # aire de mas entre las letras de BOXING, en unidades del dibujo (el dibujo mide 603.8 de ancho)
 def logos():
     """Usa las mismas herramientas del guante (relieve y bordadora) sobre el SVG de la marca."""
     src = open(R + '/modelado/texturas.py').read(); a, b, c = src.index('def nitido('), src.index('def limpia('), src.index('# ---------- relieve'); d = src.index('crece = lambda'); e = src.index('# Caballero (300 px')
@@ -22,19 +24,41 @@ def logos():
                     for i in range(0, len(p), 3): t_ = np.linspace(0, 1, 17)[1:, None]; a_ = c_[-1]; c_ += list((1 - t_) ** 3 * a_ + 3 * (1 - t_) ** 2 * t_ * p[i] + 3 * (1 - t_) * t_ ** 2 * p[i + 1] + t_ ** 3 * p[i + 2])
                 else: c_ += list(p)
             cs.append(np.round(((np.array(c_) - [x0, y0]) * k + 3) * f * 16).astype(np.int32))
+    # BOXING son letras de tres milimetros: marcadas en la piel se juntaban. Cada letra conserva su trazo y se separa un poco de la que sigue; la G no se mueve.
+    y_ = 185 * k * f * 16; ch = sorted((c for c in cs if c[:, 1].min() > y_), key=lambda c: -c[:, 0].max()); fin = np.inf; n = -1
+    for c in ch:
+        if c[:, 0].max() < fin + 16 * f: n += 1; fin = c[:, 0].min()
+        else: fin = min(fin, c[:, 0].min())
+        c[:, 0] -= round(n * AIRE * k * f * 16)
     cv2.fillPoly(m, cs, 255, cv2.LINE_8, 4); a = cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; a[[0, -1]] = 0; a[:, [0, -1]] = 0
     # Marcado en la piel el trazo se lee mas delgado de lo que es: en la foto va mas grueso. Se engorda parejo hacia afuera (.016 en las letras
-    # grandes, .010 en BOXING) y el dibujo se encoge apenas para que siga cabiendo en su caja.
-    u = W / 3.6; mg = round(.018 * u); a = cv2.warpAffine(a, np.float32([[1 - 2 * mg / W, 0, mg], [0, 1 - 2 * mg / W, mg * H / W]]), (W, H), flags=cv2.INTER_AREA); d = distance_transform_edt(cv2.resize(a, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC) < .5) / 3; gr = np.full((H * 3, 1), .016 * u); gr[int(H * 3 * .81):] = .010 * u; a = cv2.resize(np.clip((gr - d) + .5, 0, 1).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA)
-    ns['guarda']('logo-boxing.webp', np.ones_like(a), a); ns['relieve']('boxing', a, np.zeros_like(a)); q = np.array(Image.open(OUT + 'logo-boxing-relieve.webp')); d = q[..., 0] / 255. - .5; q[..., 0] = np.round((np.where(d > 0, d + .09 * np.tanh(d / .09), d) + .5).clip(0, 1) * 255); Image.fromarray(q).save(OUT + 'logo-boxing-relieve.webp', lossless=True, quality=100, method=6)     # adentro la pared baja al doble de prisa: canto marcado y fondo plano.         # altura 0: el fondo del grabado queda parejo y oscuro, como en la foto
+    # grandes, .009 en BOXING) y el dibujo se encoge apenas para que siga cabiendo en su caja.
+    u = W / 3.6; mg = round(.018 * u); a = cv2.warpAffine(a, np.float32([[1 - 2 * mg / W, 0, mg], [0, 1 - 2 * mg / W, mg * H / W]]), (W, H), flags=cv2.INTER_AREA); d = distance_transform_edt(cv2.resize(a, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC) < .5) / 3; gr = np.full((H * 3, 1), .016 * u); gr[int(H * 3 * .81):] = .009 * u; a = cv2.resize(np.clip((gr - d) + .5, 0, 1).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA)
+    ns['guarda']('logo-boxing.webp', np.ones_like(a), a); ns['relieve']('boxing', a, np.zeros_like(a)); q = np.array(Image.open(OUT + 'logo-boxing-relieve.webp')); d = q[..., 0] / 255. - .5; d = np.where(d > 0, d + .09 * np.tanh(d / .09), d); b_ = int(len(d) * .81); d[b_:] *= np.where(d[b_:] > 0, 2.4, 2.); q[..., 0] = np.round((d + .5).clip(0, 1) * 255); Image.fromarray(q).save(OUT + 'logo-boxing-relieve.webp', lossless=True, quality=100, method=6)     # adentro la pared baja al doble de prisa: canto marcado y fondo plano. En BOXING, todavia mas angosto.      # altura 0: el fondo del grabado queda parejo y oscuro, como en la foto
     f_ = a > .5; b_ = ns['Bordado']('boxing', a); b_.satin(f_, .006); b_.guarda()
 if 'logos' in sys.argv[1:]: logos(); sys.exit()
+
+# ---------- grano de la piel: un cuadro que se repite, con el formato del grano del guante ----------
+def ondas(n, ciclos, semilla, ancho=.28):
+    """Ruido que se repite sin costura, con ese numero de ondas por lado. Desviacion 1."""
+    k = np.fft.fftfreq(n) * n; q = np.hypot(*np.meshgrid(k, k)); a = np.fft.ifft2(np.fft.fft2(np.random.default_rng(semilla).normal(size=(n, n))) * np.exp(-((q - ciclos) / (ancho * ciclos)) ** 2)).real; return a / a.std()
+def surcos(a, w, paso_):
+    """Raya de ancho parejo w donde el ruido cambia de signo. paso_: unidades por pixel."""
+    g = np.hypot(np.roll(a, -1, 0) - np.roll(a, 1, 0), np.roll(a, -1, 1) - np.roll(a, 1, 1)) / 2 / paso_; return np.exp(-(a / (np.sqrt(g ** 2 + (.35 * g.mean()) ** 2) * w)) ** 2)
+def grano():
+    """Como en las fotos: rayitas cortas y onduladas marcadas en la piel, a una decima de unidad una de otra, parejas en todo el cuadro. Cada raya es un surco angosto con el labio apenas alzado."""
+    n = 512; u = 1 / .62 / n; h = np.zeros((n, n))
+    for c, w, s_, f in ((9.5, .0085, 3, 1.), (13.5, .0068, 8, .55)):      # dos tamanos de raya; otro ruido las corta para que no hagan una red
+        corte = ondas(n, c * .9, s_ + 40); r = surcos(ondas(n, c, s_), w, u) * (.12 + .88 / (1 + np.exp(-(corte + .35) * 5))); h = np.minimum(h, -f * r)
+    h = h + .10 * ondas(n, 24, 5) + .05 * ondas(n, 44, 6); h -= gaussian_filter(h, .030 / u, mode='wrap') * .55; d = lambda e: (np.roll(h, -1, e) - np.roll(h, 1, e)) / 2; gx, gy = d(1), -d(0); k = .5 / np.percentile(np.hypot(gx, gy), 98.5); z = h - np.median(h)
+    q = np.stack([.5 - np.clip(gx * k, -.5, .5), .5 - np.clip(gy * k, -.5, .5), np.clip(.56 + z * .55, 0, 1)], 2); q[..., 2] += .5 - q[..., 2].mean(); Image.fromarray((q.clip(0, 1) * 255 + .5).astype(np.uint8)).save(OUT + 'grano.webp', quality=86, method=6)
+if 'grano' in sys.argv[1:]: grano(); sys.exit()
 
 # ---------- piel ----------
 # De las fotos solo se toman los frunces del aro de la oreja, y nada mas a lo largo del aro: asi la luz de la foto no se vuelve bulto. Lo demas
 # (cuarteado fino, frunces de las orillas y linea de cada costura) se calcula sobre la forma, parejo en toda la piel y con el mismo tamano en las cuatro vistas.
 _arg = sys.argv; sys.argv = _arg[:2]; import pickle, forma as F, construir as C; from comun import largo; from scipy.spatial import cKDTree; sys.argv = _arg
-P = pickle.load(open(sys.argv[1] + '/piezas.pkl', 'rb')); PX = 72; VENTANA = (-7.2, 7.2, 0., 13.2); LADOS = (-6.8, 6.8, 0., 13.2); K = list(P)       # ventanas en unidades; el visor usa las mismas
+P = pickle.load(open(sys.argv[1] + '/piezas.pkl', 'rb')); PX = 88; VENTANA = (-7.2, 7.2, 0., 13.2); LADOS = (-6.8, 6.8, 0., 13.2); K = list(P)       # ventanas en unidades; el visor usa las mismas
 suave = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1)); entre = lambda q, a, b, m: suave((q - a) / m) * suave((b - q) / m); raya = lambda d, w: np.exp(-(d / w) ** 2)
 def frente_de(v):
     """Rejilla en los ejes del modelo: punto visible de cada pixel desde ese lado y a que pieza pertenece."""
@@ -55,6 +79,17 @@ _r = np.random.default_rng(11); RU = np.stack([gaussian_filter(_r.normal(size=(6
 def frunce(s, d, k):
     """Altura de los frunces a s unidades a lo largo de la costura y d hacia afuera: suma de dos tamanos."""
     n = cv2.remap(RU[k].astype(np.float32), (np.clip(d, 0, 3.1) * 50).astype(np.float32), ((s * 100) % 5990).astype(np.float32), cv2.INTER_LINEAR); return .5 * np.tanh(n) - raya(n, .33)
+def cortes(s, d):
+    """Rayas finas que cruzan el vivo: una cada .13 a .34 unidades, cada una con su largo, su inclinacion y su fuerza."""
+    r = np.random.default_rng(4); p = np.cumsum(r.uniform(.13, .34, 400)); i = np.clip(np.searchsorted(p, s), 1, 399); o = np.zeros(s.shape); inc, fz, co = r.uniform(-.30, .30, 400), r.uniform(.35, 1, 400), r.uniform(-.12, .12, 400)
+    for j in (i - 1, i): o = np.maximum(o, fz[j] * raya(s - p[j] - inc[j] * d, .017) * (1 - suave((np.abs(d - co[j]) - .10) / .10)))
+    return o
+def cuartos(n=480, lado=6., celda=.27):
+    """Cuarteado de la cinta: celdas de lados casi rectos, con partes de la raya que se pierden. Se repite cada 'lado' unidades."""
+    r = np.random.default_rng(31); p = r.uniform(0, lado, (int((lado / celda) ** 2 * 1.15), 2))
+    for _ in range(3): q = np.stack(np.meshgrid(*[np.arange(240) * lado / 240] * 2, indexing='ij'), -1).reshape(-1, 2); i = cKDTree(p, boxsize=lado).query(q)[1]; e = (q - p[i] + lado / 2) % lado - lado / 2; m = np.bincount(i, minlength=len(p)).clip(1); p = (p + .7 * np.stack([np.bincount(i, e[:, j], len(p)) / m for j in (0, 1)], 1)) % lado
+    q = np.stack(np.meshgrid(*[np.arange(n) * lado / n] * 2, indexing='ij'), -1).reshape(-1, 2); q = q + .028 * np.stack([ondas(n, 34, 35).ravel(), ondas(n, 34, 36).ravel()], 1); d = cKDTree(p, boxsize=lado).query(q % lado, k=2)[0]; return (raya(d[:, 1] - d[:, 0], .030).reshape(n, n) * (.15 + .85 / (1 + np.exp(-(ondas(n, 20, 33) + .5) * 5)))).astype(np.float32)
+CUARTOS = cuartos(); EJE_C = P['cintas']['eje']; EJE_C = np.stack([np.interp(np.linspace(0, len(EJE_C) - 1, 900), np.arange(len(EJE_C)), EJE_C[:, i]) for i in (0, 1)], 1)
 def cerca(curva_, u, y):
     """Largo sobre la curva del punto mas cercano."""
     return largo(curva_)[cKDTree(curva_).query(np.stack([u, y], -1).reshape(-1, 2), workers=3)[1]].reshape(u.shape)
@@ -69,15 +104,18 @@ CON_FRUNCE = ('frente', 'ladoder', 'ladoizq', 'atras', 'tiras')
 for v, nombre in (('lado-derecho', 'derecha'), ('lado-izquierdo', 'izquierda'), ('frente', 'frente'), ('atras', 'atras')):
     X, I = frente_de(v); H, W = I.shape; es = lambda *k: np.isin(I, [K.index(q) for q in k]); d, th = F.d_ext(*X.reshape(-1, 3).T); u = F.u_de_th(th).reshape(H, W); y = X[..., 1]; l = lambda M: C.lee(M, u.ravel(), y.ravel()).reshape(H, W); otro = 25. * (X[..., 0] > 0)      # otro: que un lado no sea el espejo del otro
     vent, dona, borde, lado, sl, frente, tira, corta = [l(M) for M in (C.C_VENT, C.C_DONA, C.C_BORDE, C.C_LADO, C.S_LADO, C.C_FRENTE, C.C_TIRA, C.C_CORTA)]; piel = es(*CON_FRUNCE); s_v = cerca(F.VENT, u, y) + otro
-    alto = .0021 * cuarteado(H, W, .026, 21 + len(nombre))
+    alto = .0010 * cuarteado(H, W, .026, 21 + len(nombre))
     # frunces: esquinas de la ventana, orilla del pomulo, colchon de la oreja y bajo el ribete de arriba
     f = 1.0 * frunce(s_v, vent, 0) * entre(vent, .06, 1.05, .35) * (.18 + .82 * entre(y, 2.9, 6.9, 1.1) * suave((F.UF - 1.6 - u) / 1.6))
     f += .55 * frunce(y * 1. + otro + 7, lado, 0) * entre(lado, .03, .62, .22) * (sl > 0) + .22 * frunce(y + otro + 12, lado, 0) * entre(lado, .03, .4, .15) * (sl < 0) * suave((dona - .4) / .3)
     f += .60 * frunce(np.arctan2((y - C.cv_) / C.RB, (u - C.cu) / C.RA) * 3.4 + otro + 21, np.maximum(dona - .34, 0), 1) * entre(dona, .36, 1.0, .25) * (sl < -.1)
     f += .50 * frunce(u + otro + 5, -borde, 0) * entre(-borde, .22, .85, .3) * (y > 9) * (u > 9.5) + .35 * frunce(u + y + otro + 40, -borde, 1) * entre(-borde, .25, .9, .3) * (u < 9.5)
     alto += .0052 * f * piel
-    # vivos: la piel que los forra se junta en plieguitos atravesados
-    s_b = cerca(F.BORDE, u, y) + otro; alto += .0042 * frunce(s_b + 3, np.full(u.shape, 1.), 0) * es('ribete') * (np.abs(borde) < .45) + .0065 * frunce(s_v * 1.6 + 9, np.clip((-d.reshape(H, W)) * .8, 0, 3), 0) * es('ojos') * (vent < .6)
+    # vivos: la piel que los forra tiene cortecitos atravesados, a distancias desiguales; el rollo de los ojos, frunces finos que nacen en su costura
+    s_b = cerca(F.BORDE, u, y) + otro; alto -= .0125 * cortes(s_b, borde) * es('ribete') * (np.abs(borde) < .45)
+    s_v = s_v + .10 * np.sin(s_v * 2.3); alto += .0100 * frunce(s_v * 1.35 + 9, np.clip((-d.reshape(H, W)) * .8, 0, 3), 0) * es('ojos') * (vent < .6)
+    # cintas: cuarteado mas grande que el grano, sobre el largo de la cinta: asi casa en los mapas de atras y de lado
+    ci = es('cintas'); q = X[ci] * np.where(X[ci][:, :1] < 0, [-1, 1, 1], 1); m = cKDTree(EJE_C); l_ = largo(EJE_C)[m.query(q[:, [0, 2]], workers=3)[1]]; alto[ci] -= .0065 * map_coordinates(CUARTOS, [(q[:, 1] % 6) * 80, ((l_ + 5 * (X[ci][:, 0] > 0)) % 6) * 80], order=1, mode='grid-wrap')
     # aro de la oreja
     aro = es('orejas', 'orejas-tapada'); q = X[aro]; i = ARBOL.query(q * np.where(q[:, :1] < 0, [-1, 1, 1], 1), workers=3)[1]; izq = q[:, 0] > 0; alto[aro] += .0085 * np.where(izq, AROS[1].ravel()[i], AROS[0].ravel()[i])
     # costuras: linea fina hundida. La cavidad la oscurece un poco en cualquier color
@@ -85,4 +123,4 @@ for v, nombre in (('lado-derecho', 'derecha'), ('lado-izquierdo', 'izquierda'), 
     alto -= .015 * c; igual = cv2.morphologyEx(I.astype(np.float32), cv2.MORPH_GRADIENT, np.ones((3, 3))) == 0; igual |= cv2.morphologyEx(np.where(piel, 1., I + 50).astype(np.float32), cv2.MORPH_GRADIENT, np.ones((3, 3))) == 0      # entre una pieza y otra no hay pendiente
     alto = alto.astype(np.float32); dx, dy = cv2.Sobel(alto, cv2.CV_32F, 1, 0, ksize=3) / 8 * PX * igual, -cv2.Sobel(alto, cv2.CV_32F, 0, 1, ksize=3) / 8 * PX * igual
     n = np.stack([.5 - np.clip(dx / 1.24, -.5, .5), .5 - np.clip(dy / 1.24, -.5, .5), .5 + np.clip(alto * 6 - .20 * c, -.45, .3)], 2); Image.fromarray((n * 255 + .5).astype(np.uint8)).save(OUT + f'piel-{nombre}.webp', quality=88, method=6); print(nombre, n.shape, 'pendiente media', round(float(np.hypot(dx, dy)[piel].mean()), 3), 'p99', round(float(np.percentile(np.hypot(dx, dy)[piel], 99)), 3), flush=True)
-if len(sys.argv) < 3: logos()
+if len(sys.argv) < 3: grano(); logos()

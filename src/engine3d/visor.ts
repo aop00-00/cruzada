@@ -175,7 +175,7 @@ export class Visor3D {
     ]);
     if (!this.vivo) return;
     const deTextura = new Map(nombres.map((n, i) => [n, extra[i]!]));
-    const piel: TexturasPiel = { frente: frente!, atras: atras!, grano: grano!, trenza: trenza!, ventana: this.modelo.ventana, ...(lados && { lados }) };
+    const piel: TexturasPiel = { frente: frente!, atras: atras!, grano: grano!, trenza: trenza!, ventana: this.modelo.ventana, ...(lados && { lados }), ...(this.modelo.estudio && { estudio: this.modelo.estudio }) };
 
     const raiz = glb.scene;
     raiz.updateMatrixWorld(true);
@@ -224,12 +224,12 @@ export class Visor3D {
     this.izq.scale.x = -1;
     this.escena.add(this.izq, this.der);
 
-    this.escena.environment = crearEstudio(this.renderer);
-    const clave = new DirectionalLight(0xfffaf2, 1.0);
+    this.escena.environment = crearEstudio(this.renderer, this.modelo.estudio);
+    const clave = new DirectionalLight(0xfffaf2, this.modelo.estudio?.clave ?? 1.0);
     clave.position.set(-9, 13, 14);
     this.escena.add(clave, new AmbientLight(0xffffff, 0.06));
     for (const g of this.grupos) sombraDePiso(g, this.medidas.x, this.unico ? this.medidas.ancho * 1.02 : 9.5, this.unico ? this.medidas.ancho * 0.92 : 7.5);
-    for (const [, p] of this.piezas) if (!p.def.zona) aplicarSuperficie(p, p.def.tipo, p.def.tipo === 'hule' ? '#FFFFFF' : (p.def.color ?? '#222222'), null);
+    for (const [, p] of this.piezas) if (!p.def.zona) aplicarSuperficie(p, p.def.tipo, p.def.tipo === 'hule' ? '#FFFFFF' : (p.def.color ?? '#222222'), null, this.modelo.estudio);
     this.pedir();
     setTimeout(() => void this.logos?.prepararToque(), 400);
   }
@@ -243,7 +243,7 @@ export class Visor3D {
   private vestirZonas(estilos: EstilosZonas3D) {
     for (const [, p] of this.piezas) {
       const e = p.def.zona ? estilos[p.def.zona] : undefined;
-      if (e) aplicarSuperficie(p, p.def.tipo, e.color, e.superficie);
+      if (e) aplicarSuperficie(p, p.def.tipo, e.color, e.superficie, this.modelo.estudio);
     }
     this.logos?.aplicarZonas(estilos);
   }
@@ -778,7 +778,7 @@ export class Visor3D {
   }
 
   private alPerder = (e: Event) => { e.preventDefault(); cancelAnimationFrame(this.raf); this.sucio = false; };
-  private alRecuperar = () => { this.escena.environment = crearEstudio(this.renderer); this.pedir(); };
+  private alRecuperar = () => { this.escena.environment = crearEstudio(this.renderer, this.modelo.estudio); this.pedir(); };
 
   private pedir() {
     if (this.sucio || !this.vivo) return;

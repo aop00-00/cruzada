@@ -4,7 +4,7 @@ import numpy as np, cv2, forma as F
 from comun import *
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, distance_transform_edt
 from scipy.spatial import ConvexHull
-SAL = sys.argv[1]; H = float(sys.argv[2]) if len(sys.argv) > 2 else .05; TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 28500
+SAL = sys.argv[1]; H = float(sys.argv[2]) if len(sys.argv) > 2 else .05; TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 26500
 UF, RV = F.UF, F.RV; rng = np.random.default_rng(7); g = lambda d, w: np.exp(-(d / w) ** 2); paso = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
 def smax(a, b, k): h = np.clip(.5 + .5 * (a - b) / k, 0, 1); return b + (a - b) * h + k * h * (1 - h)
 
@@ -64,13 +64,12 @@ _m = np.zeros((1200, 600), np.uint8); cv2.fillPoly(_m, [np.round(np.stack([(HOYO
 C_HOYO = np.where(_m > 0, -distance_transform_edt(_m), distance_transform_edt(1 - _m)).astype(np.float32) / 100; C_HOYO = cv2.GaussianBlur(C_HOYO, (0, 0), 2)
 def d_hoyo(x, y, z): a = (x - OC[0]) * LAT[0] + (z - OC[2]) * LAT[2]; return map_coordinates(C_HOYO, [np.clip(y, 0, 11.9) * 100, np.clip(a + 3, 0, 5.99) * 100], order=1, mode='nearest')
 
-LIM = np.minimum((OJO + REC + GRUESO) / 2, FIL * HOJ); _u = F.toca('frente', [(300, 490)], F.HV)[0, 0]; NEGRO = paso((VV - 6.96 + .36 * paso((UU - _u + .30) / .5)) / .12) * paso((1.5 - C_VENT) / .4) * paso((UU - _u + 1.2) / .3)      # arriba el frente da la vuelta entero: el rojo de los lados topa con el, como en la foto de frente
-LIM = LIM + .28 * paso((UU - F.UF + 4.2) / 3.4) * paso((5.4 - VV) / 1.2); LIM0 = LIM.astype(np.float32); LIM = (LIM + (GRUESO + .3 - LIM) * NEGRO).astype(np.float32)      # hasta donde llega la piel; de ahi en adelante, borde rojo o forro
+_hr, _ar = F.rollo_ojos(UU, VV)[:2]; _k = paso((C_VENT - .5) / .8); LIM0 = _hr.astype(np.float32); LIM = ((_hr + _ar) * (1 - _k) + (OJO + REC + GRUESO) / 2 * _k).astype(np.float32)      # hasta donde llega la piel: en la ventana, hasta quedar bajo el rollo rojo; de ahi en adelante, forro
 def solido(x, y, z):
     x = np.abs(x); d, th = F.d_ext(x, y, z); s = np.maximum(d, .5).astype(np.float32); k = (d < .45) & (d > -2.3); d = d[k].astype(np.float32); u = F.u_de_th(th[k]).astype(np.float32); y_ = y[k]
     ov = lee(OJO, u, y_); a = d + lee(REC, u, y_) + ov; cv = lee(C_VENT, u, y_); b = -(d + lee(GRUESO, u, y_))
     w = smax(a, b, .10); e = lee(C_BORDE, u, y_); w = smax(w, e - .02, .08); lb, gr = lee(LIM0, u, y_), lee(GRUESO, u, y_); t = (-d - lb) / np.maximum(gr - lb, .2)
-    w = smax(w, -(cv + .20 * np.sin(np.pi * np.clip(t, 0, 1)) - .035 * g(t, .10)), .08 + .42 * paso((t - .5) / .4)); q = (u > 3) & (u < 10); w[q] = smax(w[q], -(d_hoyo(x[k][q], y_[q], z[k][q]) - .12 - .30 * np.clip((-d[q] - .15) / .55, 0, 1)), .06); s[k] = w; s[(~k) & (F.d_ext(x, y, z)[0] < -2)] = .5; return s
+    w = smax(w, -(cv - .12 * paso((t + .05) / .25)), .08 + .42 * paso((t - .5) / .4)); q = (u > 3) & (u < 10); w[q] = smax(w[q], -(d_hoyo(x[k][q], y_[q], z[k][q]) - .12 - .30 * np.clip((-d[q] - .15) / .55, 0, 1)), .06); s[k] = w; s[(~k) & (F.d_ext(x, y, z)[0] < -2)] = .5; return s
 class Espejo(Solido):
     """Solo calcula x >= 0 y refleja."""
     def __init__(s, fn, xm, ry, rz, H):

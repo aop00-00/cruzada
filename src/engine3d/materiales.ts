@@ -1,5 +1,5 @@
 import { Color, DoubleSide, Matrix4, MeshPhysicalMaterial, Vector4, type Texture } from 'three';
-import type { Superficie, TipoPieza } from './tipos';
+import type { Estudio3D, Superficie, TipoPieza } from './tipos';
 
 export interface TexturasPiel {
   frente: Texture;
@@ -9,6 +9,8 @@ export interface TexturasPiel {
   ventana: [number, number, number, number];
   /** La piel vista de lado, si el producto la trae: desde -x, desde +x y su ventana (z0, z1, y0, y1). */
   lados?: { derecha: Texture; izquierda: Texture; ventana: [number, number, number, number] };
+  /** La luz propia del producto, si la trae. */
+  estudio?: Estudio3D;
 }
 
 /** Material de una pieza, con los controles que cambian al vuelo sin recompilar. */
@@ -150,16 +152,20 @@ uniform vec4 uVentanaLados;
 #endif
 `;
 export const uniformesDeLados = ({ lados }: TexturasPiel) => (lados ? { uDerecha: { value: lados.derecha }, uIzquierda: { value: lados.izquierda }, uVentanaLados: { value: new Vector4(...lados.ventana) } } : {});
-export const constantesDeLados = ({ lados }: TexturasPiel): Record<string, string> => (lados ? { CON_LADOS: '' } : {});
+export const constantesDeLados = ({ lados, estudio }: TexturasPiel): Record<string, string> => ({ ...(lados && { CON_LADOS: '', CLAROS_ESTUDIO: (estudio?.claros ?? 0.9).toFixed(4) }), ...(estudio && { DIFUSA_ESTUDIO: estudio.difusa.toFixed(4), SOMBRA_ESTUDIO: estudio.sombra.toFixed(4) }) });
 
 export const FRAG_OCLUSION = /* glsl */ `
 {
+  #ifdef DIFUSA_ESTUDIO
+    reflectedLight.directDiffuse *= DIFUSA_ESTUDIO;
+    reflectedLight.indirectDiffuse *= DIFUSA_ESTUDIO;
+  #endif
   #ifdef CON_LADOS
     // El estudio alumbra desde arriba a la izquierda. En un producto que da la vuelta, un letrero blanco se iba haciendo gris hacia la derecha:
     // lo que recibe menos luz que el frente se acerca a él. Va por el color de la pieza, así que lo negro no se lava, y los brillos no cambian.
     const vec3 LUZ_ = vec3(0.2126, 0.7152, 0.0722);
     float recibe = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, LUZ_) / max(dot(material.diffuseColor, LUZ_), 1e-4);
-    reflectedLight.indirectDiffuse += material.diffuseColor * max(0.0, 0.9 - recibe) * 0.6;
+    reflectedLight.indirectDiffuse += material.diffuseColor * max(0.0, CLAROS_ESTUDIO - recibe) * 0.6;
   #endif
   // Oclusión horneada con rebote de color (Jimenez et al. 2016): la piel clara no se ensucia de gris.
   float ao = clamp(vAO, 0.0, 1.0);
@@ -173,6 +179,9 @@ export const FRAG_OCLUSION = /* glsl */ `
   reflectedLight.directDiffuse *= mix(vec3(1.0), aoC, 0.75);
   float ndv = saturate(dot(normal, normalize(vViewPosition)));
   float so = saturate(pow(ndv + ao, exp2(-16.0 * material.roughness - 1.0)) - 1.0 + ao);
+  #ifdef SOMBRA_ESTUDIO
+    so = mix(1.0, so, SOMBRA_ESTUDIO);
+  #endif
   reflectedLight.indirectSpecular *= so * mix(1.0, cavidad, 0.6);
   reflectedLight.directSpecular *= mix(1.0, so, 0.7);
   #ifdef USE_CLEARCOAT
@@ -254,12 +263,21 @@ export function crearMaterial(tipo: TipoPieza, matriz: Matrix4, tex: TexturasPie
 
 const tmp = new Color();
 
-export function aplicarSuperficie(m: MaterialPieza, tipo: TipoPieza, color: string, sup: Superficie | null) {
+/** El color con el que refleja una piel. Un negro metálico no es negro puro sino gris muy oscuro: sólo si el producto trae su estudio. */
+export function colorDePiel(c: Color, color: string, metal: number, estudio?: Estudio3D): Color {
+  c.set(color);
+  if (!estudio || !metal) return c;
+  const oscuro = Math.max(0, 1 - Math.max(c.r, c.g, c.b) / 0.08), k = estudio.metalNegro * metal * oscuro;
+  return c.setRGB(c.r + k, c.g + k, c.b + k);
+}
+
+export function aplicarSuperficie(m: MaterialPieza, tipo: TipoPieza, color: string, sup: Superficie | null, estudio?: Estudio3D) {
   const s = { rugosidad: 0.55, metal: 0, barniz: 0, rugosidadBarniz: 0.1, lustre: 0, relieve: 1, ...(sup ?? {}), ...(FIJAS[tipo] ?? {}) };
   const mat = m.material;
-  mat.color.set(color);
+  colorDePiel(mat.color, color, s.metal, estudio);
   mat.roughness = s.rugosidad;
-  mat.ior = tipo === 'piel' ? 1.75 : 1.5; // la piel acabada refleja más que un plástico: brillos suaves pero visibles
+  // La piel acabada refleja más que un plástico: brillos suaves pero visibles. El tejido, más: son miles de hilos que brillan cada uno.
+  mat.ior = tipo === 'tela' ? 2.1 : tipo === 'piel' || (tipo === 'vivo' && estudio) ? 1.75 : 1.5;
   mat.metalness = s.metal;
   mat.clearcoat = Math.max(0.001, s.barniz);
   mat.clearcoatRoughness = s.rugosidadBarniz;

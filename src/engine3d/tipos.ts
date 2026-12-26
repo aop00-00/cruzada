@@ -107,6 +107,34 @@ export interface Vista3D {
   inclinacion: number;
 }
 
+/** Caja de luz suave que mira al producto. Unidades del modelo, con el producto en el origen: `x` a la derecha de la cámara, `z` hacia ella. */
+export interface CajaDeLuz {
+  nombre: string;
+  lugar: Vec3;
+  /** Ancho y alto. */
+  medida: [number, number];
+  intensidad: number;
+}
+
+/** La luz propia de un producto. Se queda quieta: gira el producto, como en una mesa de fotos. */
+export interface Estudio3D {
+  /** Luz pareja de alrededor: la del piso, la del horizonte y la del techo. */
+  fondo: Vec3;
+  cajas: CajaDeLuz[];
+  /** Qué parte de cada caja, de la orilla hacia adentro, se va apagando (0 a 1). */
+  orilla: number;
+  /** Fuerza de la lámpara principal, la que marca el volumen en los colores claros. */
+  clave: number;
+  /** Cuánto se multiplica la luz sobre el color, sin tocar los brillos: con las cajas a la fuerza que pide lo negro, lo blanco saldría gris. */
+  difusa: number;
+  /** Luz que un color claro recibe como mínimo, en cualquier giro: lo blanco sigue blanco del lado de la sombra. No cambia los brillos ni aclara lo negro. */
+  claros: number;
+  /** Cuánto apagan los brillos las sombras horneadas: 1, del todo; menos, para que lo negro no se vaya a negro puro en los pliegues. */
+  sombra: number;
+  /** Luz propia del pigmento en un negro metálico: sin ella no tendría qué reflejar y se vería como charol. */
+  metalNegro: number;
+}
+
 export interface Modelo3D {
   glb: string;
   /** Rectángulo x0, x1, y0, y1 (unidades del modelo) que cubren los mapas de piel. */
@@ -125,6 +153,8 @@ export interface Modelo3D {
   vistas: Vista3D[];
   /** Lo que debe caber en pantalla en cualquier giro. Sin él, las medidas del guante. */
   encuadre?: { centro: [number, number]; alto: number; ancho: number };
+  /** Sin él, el estudio del guante. */
+  estudio?: Estudio3D;
 }
 
 /** Propiedades físicas de un acabado. */

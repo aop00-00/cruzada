@@ -14,7 +14,7 @@ fr = lambda px, py: ((px - 616) / SF, (1270 - py) / SF)        # frente -> (x, y
 
 # Linea del centro (perfil del frente, con todo su bulto), de arriba hacia la punta: (z, y). En la foto del lado derecho la copa va mas llena por abajo: queda en el promedio de las dos.
 lleno = lambda p: (p[0] + float(np.interp(p[1], [-.1, .1, .6, 1.2, 1.8, 3, 5, 7.5, 11], [.17, .28, .27, .23, .20, .135, .08, .045, 0])), p[1])
-CENTRO = np.array([(5.70, 14.6), *[lleno(izq(*p)) for p in [(50, 110), (48, 180), (47, 270), (49, 330), (51, 390), (54, 450), (60, 510), (67, 570), (76, 630), (86, 690), (97, 750), (110, 810), (126, 870), (144, 930), (164, 990), (188, 1050), (218, 1110), (253, 1170), (302, 1230), (339, 1260), (392, 1290), (450, 1312), (520, 1321)]], *[izq(*p) for p in [(575, 1311), (610, 1294), (645, 1272), (680, 1248)]], (-1.95, 1.0), (-2.50, 1.06), (-3.0, 1.08)])
+CENTRO = np.array([(5.70, 14.6), *[lleno(izq(*p)) for p in [(50, 110), (48, 180), (47, 270), (49, 330), (51, 390), (54, 450), (60, 510), (67, 570), (76, 630), (86, 690), (97, 750), (110, 810), (126, 870), (144, 930), (164, 990), (188, 1050), (218, 1110), (253, 1170), (302, 1230), (339, 1260), (392, 1290), (450, 1312), (520, 1321)]], (-.20, .045), (-.70, .25), (-1.10, .52), (-1.44, .85), (-1.68, 1.09), (-2.02, 1.20), (-2.50, 1.24), (-3.0, 1.25)])      # sube redonda hasta donde se juntan los ribetes; de ahi en adelante es una lengua plana
 def _curva(p, n, s=0): tck, _ = splprep(np.asarray(p, float).T, s=s, k=3); return np.stack(splev(np.linspace(0, 1, n), tck), 1)
 _c = _curva(CENTRO, 4000, .004); _l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_c, axis=0), axis=1))]; TMAX = _l[-1]
 centro = lambda t: np.stack([np.interp(t, _l, _c[:, 0]), np.interp(t, _l, _c[:, 1])], -1)
@@ -23,25 +23,26 @@ T_BASE = tde((.5, 0))      # el punto mas bajo
 
 # Abertura de la pierna, visto de lado (z, y), de atras hacia la punta. Las fotos no coinciden (de frente sube 0.8 mas): se queda cerca de las de lado.
 PIERNA = [(-5.60, 7.26), (-4.6, 7.33), (-3.6, 7.42), (-2.6, 7.53), (-1.8, 7.61), (-.92, 7.65), (-.1, 7.59), (.55, 7.45), (1.15, 7.22), (1.70, 6.96), (2.12, 6.65), (2.33, 6.34), (2.37, 6.05), (2.29, 5.70),
-          (2.15, 5.38), (1.98, 5.05), (1.61, 4.42), (1.09, 3.74), (.49, 3.07), (-.19, 2.41), (-.68, 2.04), (-1.16, 1.74), (-1.70, 1.45), (-2.15, 1.28), (-2.62, 1.18), (-3.05, 1.14)]
+          (2.15, 5.38), (1.98, 5.05), (1.61, 4.42), (1.09, 3.74), (.49, 3.07), (-.19, 2.41), (-.68, 2.04), (-1.16, 1.75), (-1.70, 1.49), (-2.15, 1.36), (-2.62, 1.31), (-3.05, 1.30)]
 ESCORZO = .35      # las fotos de lado se tomaron unos 8 grados giradas: la orilla cercana sale mas atras de lo que esta
 adelante = lambda z: z + ESCORZO * np.clip((np.asarray(z) + 2.4) / 2.4, 0, 1)
 PIERNA = [(float(adelante(z)), y) for z, y in PIERNA]; pierna = _curva(PIERNA, 1500, .003)
 # Medio ancho del borde de la pierna segun su altura (foto de frente)
-_x = np.array([(.9, 1.86), (1.04, 1.96), (1.38, 2.16), (1.73, 2.34), (2.07, 2.49), (2.42, 2.64), (2.76, 2.77), (3.1, 2.88), (3.45, 3.0), (3.8, 3.12), (4.14, 3.26), (4.49, 3.4), (4.83, 3.54), (5.18, 3.71), (5.52, 3.88), (5.87, 4.09), (6.21, 4.34), (6.56, 4.6), (6.9, 4.9), (7.25, 5.2), (7.6, 5.5)])
+_x = np.array([(.9, 1.86), (1.04, 1.96), (1.38, 2.16), (1.73, 2.34), (2.07, 2.49), (2.42, 2.64), (2.76, 2.77), (3.1, 2.88), (3.45, 3.0), (3.8, 3.12), (4.14, 3.26), (4.49, 3.4), (4.83, 3.54), (5.18, 3.71), (5.52, 3.88), (5.87, 4.09), (6.21, 4.35), (6.56, 4.65), (6.9, 5.0), (7.25, 5.36), (7.6, 5.75)])
 ancho = PchipInterpolator(*_x.T)
 
 # Pareja de cada punto del centro con el borde de la pierna: hacia donde corre la seccion y que tan honda es
-_par = [((5.12, 6.10), (2.37, 6.05)), ((4.80, 4.90), (2.02, 5.12)), ((4.55, 4.05), (1.63, 4.45)), ((4.16, 3.05), (1.02, 3.70)), ((3.62, 2.0), (.49, 3.07)), ((2.90, 1.03), (.0, 2.58)), ((1.87, .35), (-.42, 2.24)), ((.60, .0), (-.95, 1.87)), ((-.45, .28), (-1.42, 1.60)), ((-1.37, .82), (-1.85, 1.39)), ((-1.95, 1.0), (-2.20, 1.27)), ((-2.5, 1.06), (-2.62, 1.18)), ((-3.0, 1.08), (-3.05, 1.16))]
+_par = [((5.12, 6.10), (2.37, 6.05)), ((4.80, 4.90), (2.02, 5.12)), ((4.55, 4.05), (1.63, 4.45)), ((4.16, 3.05), (1.02, 3.70)), ((3.62, 2.0), (.49, 3.07)), ((2.90, 1.03), (.0, 2.58)), ((1.87, .35), (-.42, 2.24)), ((.60, .0), (-.95, 1.87)), ((-.45, .13), (-1.42, 1.62)), ((-1.37, .78), (-1.85, 1.44)), ((-2.02, 1.20), (-2.20, 1.35)), ((-2.5, 1.24), (-2.62, 1.31)), ((-3.0, 1.25), (-3.05, 1.31))]
 _par = [(c, (float(adelante(z)), y)) for c, (z, y) in _par]; _t = np.array([tde(c) for c, _ in _par]); _d = np.array([np.subtract(e, c) for c, e in _par]); _we = np.hypot(*_d.T); _an = np.unwrap(np.arctan2(_d[:, 1], _d[:, 0]) % (2 * np.pi)); TC = _t[0]
 _an[0] = np.pi; ang = PchipInterpolator(np.r_[-1, _t[0] - .8, _t], np.r_[np.pi, np.pi, _an]); T_Y = lambda y: np.interp(-np.asarray(y, float), -_c[:2600, 1], _l[:2600])
-HOND = 1.32      # la seccion llega a su mayor ancho un poco despues del borde
+HOND = 1.6      # la seccion llega a su mayor ancho un poco despues del borde
 _xe = np.array([*ancho([q[1][1] for q in _par[:7]]), 2.20, 1.86, 1.50, 1.18, .86, .80]); HUNDE = .10
 
-# Faja: medio ancho mayor, donde ocurre y medio ancho atras. Abajo de la cadera (y = 9) el costado dobla en una esquina marcada y sigue derecho hasta la curva de la pierna.
+# Faja: medio ancho mayor y medio ancho atras. De la cadera (y = 9) para abajo el frente se cierra poco a poco hacia la copa, y el costado
+# baja casi derecho hasta el ribete: de lado se ve un panel liso, sin escalon, y de frente la correa sale justo de abajo de la esquina.
 _yb = np.array([6.15, 6.5, 6.85, 7.2, 7.5]); _ze = np.interp(_yb, pierna[600:1100, 1][::-1], pierna[600:1100, 0][::-1])
-_alta = np.array([(7.85, 6.0), (8.1, 6.21), (8.35, 6.46), (8.6, 6.71), (8.80, 6.90), (9.02, 7.09), (9.15, 7.13), (9.4, 7.09), (10.2, 7.00), (11.5, 6.90), (13, 6.79), (14.7, 6.68)])
-_yr = np.array([(6.0, 6.5), (7.3, 6.70), (8.0, 6.78), (8.6, 6.82), (8.95, 6.84), (9.5, 6.85), (12, 6.77), (14.7, 6.62)])
+_alta = np.array([(7.85, 6.22), (8.1, 6.40), (8.35, 6.58), (8.6, 6.75), (8.80, 6.88), (9.02, 6.99), (9.3, 7.06), (9.6, 7.06), (10.2, 7.01), (11.5, 6.90), (13, 6.79), (14.7, 6.68)])
+_yr = np.array([(6.0, 6.78), (7.3, 6.86), (8.0, 6.91), (8.6, 6.94), (9.1, 6.95), (9.6, 6.94), (12, 6.80), (14.7, 6.62)])
 Z_LADO, Z_ATRAS = -.9, -4.85
 def _tabla(ts, vs, suave=0):
     """Curva por los puntos, sin ondas: 'suave' es la desviacion del filtro, en unidades."""
@@ -52,19 +53,22 @@ _we0 = np.interp(T_Y(_yb), _l, _c[:, 0]) - _ze
 B = _tabla(np.r_[T_Y([14.7, 11.5, 10.2, 9.4, 8.6, 7.6, 6.85, 6.15]), _t[1:]], np.r_[6.6, 6.5, 6.15, 5.7, 5.2, 4.8, 4.55, 4.25, _we[1:] * HOND], .5)      # baja poco a poco: si cae de golpe se hace una onda abajo de la cintura
 _ae = lambda x, w, b: (x + HUNDE * np.minimum(1, w / 2.2)) / (1 - (1 - np.minimum(w / b, 1)) ** 2) ** .5
 _ta, _va = np.r_[T_Y(_alta[:, 0]), T_Y(_yb), _t[1:]], np.r_[_alta[:, 1], _ae(ancho(_yb), _we0, B(T_Y(_yb))), _ae(_xe[1:], _we[1:], B(_t[1:]))]
-A, FILO = _tabla(_ta, _va, .80), _tabla(_ta, _va, .30)      # al frente la piel corre pareja; la esquina de la cadera solo se marca en el costado
+A, FILO = _tabla(_ta, _va, .80), _tabla(_ta, _va, .42)      # al frente la piel corre pareja; la esquina de la cadera solo se marca en el costado
 _r = _tabla(np.r_[T_Y(_yr[:, 0]), TMAX], np.r_[_yr[:, 1], 6.3], .12)
-P = _tabla(np.r_[T_Y([14.7, 10, 7.5, 6]), _t[2], _t[4], _t[8], TMAX], [2.25, 2.25, 2.08, 2.0, 2.0, 1.9, 1.86, 2.2], .5)
-def _seccion(a, b, p, L, xr, da):
-    """Seccion -> (x, profundidad, largo), una tabla por fila. da: lo que se abre de mas el costado."""
+P = _tabla(np.r_[T_Y([14.7, 12, 10, 7.5, 6]), _t[2], _t[4], _t[8], TMAX], [2.75, 2.6, 2.4, 2.1, 2.0, 2.0, 1.9, 1.86, 2.2], .5)      # arriba el frente es mas plano: de lado la orilla remata en escuadra
+def _seccion(a, b, p, L, xr, da, w0, w1):
+    """Seccion -> (x, profundidad, largo), una tabla por fila. da: lo que se abre de mas el costado. Entre las profundidades w0 y w1 pasa al ancho de atras (xr)."""
     n = 240; th = np.linspace(0, np.pi / 2, n); e = (2 / p)[:, None]; x = a[:, None] * np.sin(th) ** e; w = b[:, None] * (1 - np.cos(th) ** e); k = np.clip((x / a[:, None] - .45) / .55, 0, 1); x = x + da[:, None] * k * k * (3 - 2 * k); a = a + da
-    q = np.linspace(0, 1, 90)[1:]; s = q * q * (3 - 2 * q); w2 = b[:, None] + L[:, None] * q; x2 = a[:, None] + (xr - a)[:, None] * s; x = np.c_[x, x2]; w = np.c_[w, w2]
+    q = np.linspace(0, 1, 90)[1:]; w2 = b[:, None] + L[:, None] * q; x2 = np.repeat(a[:, None], 89, 1); x = np.c_[x, x2]; w = np.c_[w, w2]; q = np.clip((w - w0[:, None]) / (w1 - w0)[:, None], 0, 1); x = x + (xr - a)[:, None] * q ** 3 * (q * (6 * q - 15) + 10)
     l = np.c_[np.zeros(len(a)), np.cumsum(np.hypot(np.diff(x, axis=1), np.diff(w, axis=1)), axis=1)]
     return x, w, l
+def _paso(u, b, L):
+    """Donde empieza y termina el paso al ancho de atras: en la faja, por profundidad (z de 1.9 a -2.1); en la copa, despues del ancho mayor."""
+    k = np.clip((T_Y(6.35) - u) / (T_Y(6.35) - T_Y(7.2)), 0, 1); k = k * k * (3 - 2 * k); z = centro(u)[:, 0]; return b * (1 - k) + (z - 1.9) * k, (b + L) * (1 - k) + (z + 2.1) * k
 def superficie(t, h):
     """Superficie de afuera, sin acolchado del borde: (t, h) -> puntos (n, 3)."""
     t = np.asarray(t, float); h = np.asarray(h, float); u, inv = np.unique(np.round(t, 5), return_inverse=True); inv = inv.ravel(); a, b, p, xr = A(u), B(u), P(u), _r(u); c = centro(u); L = np.maximum(c[:, 0] - b - (Z_ATRAS - .25), .6); L = np.where(u > TC, np.maximum(L, 2), L)
-    x, w, l = _seccion(a, b, p, L, xr, FILO(u) - a); an = ang(u); X = np.empty(len(t)); W = np.empty(len(t)); ah = np.abs(h); o = np.argsort(inv, kind='stable'); cort = np.searchsorted(inv[o], np.arange(len(u) + 1))
+    x, w, l = _seccion(a, b, p, L, xr, FILO(u) - a, *_paso(u, b, L)); an = ang(u); X = np.empty(len(t)); W = np.empty(len(t)); ah = np.abs(h); o = np.argsort(inv, kind='stable'); cort = np.searchsorted(inv[o], np.arange(len(u) + 1))
     for k in range(len(u)):
         i = o[cort[k]:cort[k + 1]]; X[i] = np.interp(ah[i], l[k], x[k]); W[i] = np.interp(ah[i], l[k], w[k]) + np.maximum(ah[i] - l[k, -1], 0)
     return np.stack([np.sign(h) * X, c[inv, 1] + W * np.sin(an[inv]), c[inv, 0] + W * np.cos(an[inv])], 1)
@@ -83,7 +87,7 @@ def g_pierna(p): return map_coordinates(_C, [(p[:, 1] - Y0) * E_, (p[:, 2] - Z0)
 HMAX = 16.6; T_ALTO = float(T_Y(Y_ALTO)); T_FIN = tde((-2.56, 1.06))
 _u = np.linspace(0, TMAX, 300)
 def _lim():
-    x, w, l = _seccion(A(_u), B(_u), P(_u), np.full(300, 2.), _r(_u), FILO(_u) - A(_u)); return np.where(_u > TC - .6, l[:, 239] + np.interp(_u, [TC, TC + 1], [2.2, .6]), HMAX)
+    x, w, l = _seccion(A(_u), B(_u), P(_u), np.full(300, 2.), _r(_u), FILO(_u) - A(_u), *_paso(_u, B(_u), 2.)); return np.where(_u > TC - .6, l[:, 239] + np.interp(_u, [TC, TC + 1], [2.2, .6]), HMAX)
 _hl = _lim()
 def h_lim(t): return np.interp(t, _u, _hl)          # las secciones de la copa no siguen mas alla del borde de la pierna
 def sobre_pierna(paso=.05):

@@ -66,17 +66,23 @@ RV = .20       # radio de los vivos
 UE = .42       # del centro de atras al eje del vivo de la abertura
 # centro del vivo: arriba de atras hacia el frente, y abajo del corte diagonal hacia el frente
 _arr = de_lado([(204, 250), (224, 229), (262, 214), (310, 204), (380, 194), (470, 182), (560, 175), (637, 171), (700, 170), (800, 175), (880, 183), (940, 192)]); ARRIBA = np.r_[_arr, [[UF - 1.3, 11.69], [UF, 11.66]]]
-_aba = de_lado([(218, 752), (260, 805), (330, 902), (383, 975), (406, 1001), (430, 1018), (462, 1026), (520, 1031), (637, 1034), (800, 1031), (900, 1026)]); ABAJO = np.r_[_aba, [[UF - 1.5, .42], [UF, .45]]]
+_aba = de_lado([(218, 752), (260, 805), (330, 902), (383, 975), (406, 1001), (430, 1018), (462, 1026), (520, 1031), (637, 1036), (800, 1036), (900, 1032)]); ABAJO = np.r_[_aba, [[UF - 1.5, .33], [UF, .35]]]
 BORDE = np.r_[curva(ABAJO[::-1], 500), curva([[_aba[0, 0], _aba[0, 1]], [UE + .10, 4.62], [UE, 4.95]], 40)[1:], np.stack([np.full(60, UE), np.linspace(5., 10.5, 60)], 1), curva([[UE, 10.6], _arr[0], _arr[1]], 60), curva(ARRIBA[1:], 500)[1:]]
 BORDE = remuestrea(BORDE, .03); _k = np.arange(len(BORDE)); BORDE[1:-1] = gaussian_filter1d(BORDE, 4, axis=0, mode='nearest')[1:-1]
 # ventana de los ojos: costura entre la piel y el borde rojo, de frente
-HV = -.93      # hundimiento donde esta esa costura
 _v = [(629, 846), (560, 844), (500, 838), (440, 826), (375, 801), (318, 766), (270, 714), (243, 660), (232, 602), (236, 556), (256, 514), (290, 491), (340, 486), (420, 488), (520, 490), (629, 491)]
-VENT = toca('frente', _v, HV); VENT[:, 1] += .33 * np.clip((5.2 - VENT[:, 1]) / 1.2, 0, 1); VENT = curva(VENT, 700);      # el labio de abajo, entre lo que dicen la foto de frente y la de lado
+_s = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+def rollo_ojos(u, y):
+    """Rollo rojo de la ventana segun el lugar: hondura de su costura con la piel, medio fondo, medio grueso y cuanto asoma sobre la orilla de la piel.
+    Ancho a los lados, un filo abajo al centro, y bajo la frente apenas se ve desde abajo y de lado."""
+    u, y = np.asarray(u, float), np.asarray(y, float); l, l2 = 1 - _s((u - 12.6) / 4.2), 1 - _s((u - 12.9) / 4.8); t = _s((y - 6.3) / .5) * _s((u - 13.5) / 1.7); m = lambda a, b, c, l=l: (a + (c - a) * l) * (1 - t) + b * t
+    return m(.95, .86, 1.08), m(.17, .17, .36), m(.17, .17, .27), m(.0, -.05, .27, l2)
+_hv = np.array([.95, .95, .95, .97, 1., 1.04, 1.07, 1.08, 1.08, 1.05, .98, .92, .88, .86, .86, .86])      # la hondura de cada punto medido
+VENT = toca('frente', _v, -_hv); VENT[:, 1] += .22 * np.clip((5.2 - VENT[:, 1]) / 1.2, 0, 1); VENT = curva(VENT, 700)      # el labio de abajo, entre lo que dicen la foto de frente y la de lado
 VENT[0, 0] = VENT[-1, 0] = UF
 # costuras
 C_LADO = curva(de_lado([(702, 168), (676, 196), (654, 232), (645, 270), (642, 330), (644, 400), (650, 470), (654, 560), (650, 650), (637, 750), (627, 850), (626, 940), (631, 1050)]), 500)     # pomulo con panel de la oreja
-C_FRENTE = curva(np.r_[de_lado([(748, 160), (775, 190), (810, 238), (846, 300), (876, 366), (896, 430), (906, 480)]), VENT[[np.argmin(np.linalg.norm(VENT - toca('frente', [(258, 511)], HV), axis=1))]]], 400)     # frente con pomulo
+C_FRENTE = curva(np.r_[de_lado([(748, 160), (775, 190), (810, 238), (846, 300), (876, 366), (896, 430), (906, 480)]), VENT[[np.argmin(np.linalg.norm(VENT - toca('frente', [(258, 511)], -.97), axis=1))]]], 400)     # frente con pomulo
 C_TIRA = curva(de_lado([(262, 180), (260, 240), (256, 330), (252, 450), (250, 600), (249, 830)]), 200)     # tira de la agujeta
 C_CORTA = curva(de_lado([(334, 740), (343, 790), (348, 830), (351, 900), (352, 960)]), 80)     # costura corta bajo la oreja
 # oreja en el marco de la foto de lado: dona (contorno de fuera) y hoyo de almendra
